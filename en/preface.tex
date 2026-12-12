@@ -1,0 +1,110 @@
+\chapter*{Preface}
+\addcontentsline{toc}{chapter}{Preface}
+
+Modern electrical and mechatronic systems draw on many disciplines at once. This book introduces
+nine of them: probability and the description of uncertainty, linear systems, nonlinear dynamics,
+mathematical optimization, state estimation from the noisy measurements of several sensors,
+adaptive filtering of signals from single sensors and entire arrays, optimal control, adaptive
+control, and the learning of decisions through interaction. Every formula is derived or at least
+justified, its meaning is explained, and examples, plots and diagrams show it at work.
+
+\section*{The common thread}
+The title describes the path that information takes through every engineering system that interacts with
+its environment. It starts with a \emph{signal}: a voltage, an echo, a counter reading, always noisy
+and often incomplete. Interpreting it requires a \emph{model} of how it arises. Signal and
+model together yield an \emph{estimate} of the quantity that actually matters, along with its
+uncertainty. On this estimate rests a \emph{decision}: which action is best by a given
+criterion? Finally, the \emph{action} carries the decision out, even when disturbances get in the way: the
+decision says how fast a drone should fly, the action sets the rotor speeds and holds that course against the wind. It
+changes the system and generates new signals, and the chain closes into a loop. The uncertainty never disappears along the way, but whoever can quantify it
+can act with confidence. The diagram lists below each stage the parts that deal with it most.
+
+\begin{center}
+\begin{tikzpicture}[st/.style={fill=haupt,text=white,draw=haupt,rounded corners=2pt,minimum width=22mm,
+    minimum height=7mm,font=\sffamily\small\bfseries,text height=1.7ex,text depth=0.45ex},
+  tl/.style={font=\sffamily\scriptsize,text=haupt!75!black,align=center,text width=22mm}]
+\foreach \n/\t/\p [count=\i] in {Signal/measurement\\with noise/I{,} VI,Model/how does the\\signal arise?/II{,} III{,} VIII,Estimate/state and\\uncertainty/V{,} VI{,} VIII,Decision/what is\\best?/IV{,} VII{,} IX,Action/intervention\\in the system/II{,} III{,} VII{,} VIII} {
+  \node[st] (s\i) at (\i*27mm,0) {\n};
+  \node[tl,below=1.5mm of s\i] {\t\\[1pt]\textcolor{akzent!80!black}{\p}};
+}
+\foreach \i [evaluate=\i as \j using int(\i+1)] in {1,...,4} \draw[-{Stealth},haupt!60,line width=0.8pt] (s\i) -- (s\j);
+\draw[-{Stealth},haupt!40,line width=0.7pt] (s5.north) -- ++(0,4mm) -| node[pos=0.25,above,font=\sffamily\scriptsize,
+  text=haupt!60!black] {The action generates new signals} (s1.north);
+\end{tikzpicture}
+\end{center}
+
+At the beginning of each part, a box ``From signal to action'' marks its place in the chain.
+
+The running example is a \textbf{drone searching for another drone in an unknown region}. All that is
+known about the second drone is that it is still flying somewhere in the area; radio contact has been
+lost. The search drone, a quadcopter, perceives its surroundings with a camera, radar, an altimeter and
+an acceleration sensor. It flies in the wind with a varying payload and faces one decision after another: where to
+search, how fast to fly, which observation to trust, when to return for charging. It appears in every
+part, and the last chapter follows it all the way from
+sensor signal to action. The other examples come from many areas of engineering and are chosen
+so that every calculation can be followed by hand.
+
+\section*{Structure}
+Nine parts build on one another; a tenth ties them together.
+
+\begin{description}[leftmargin=0pt,font=\sffamily\bfseries\color{haupt}]
+\item[Part I: Stochastic Systems.] Probabilities, random variables, the normal distribution and
+  the limit theorems. These are the tools for Parts V and IX.
+\item[Part II: Linear Systems.] State space and transfer function, discrete-time systems,
+  controllability and observability, state feedback with integral action and observers, Bode plot, stability
+  margins and PID control. Almost all later parts build on these concepts.
+\item[Part III: Nonlinear Systems.] Equilibria, the phase plane, limit cycles, Lyapunov stability
+  theory, exact linearization and flatness-based control, and sliding mode control and observation.
+\item[Part IV: System Optimization.] Modelling, linear optimization with the simplex algorithm,
+  unconstrained and constrained nonlinear optimization (Lagrange, KKT, penalty and barrier
+  methods, SQP) and multi-objective optimization.
+\item[Part V: Multi-Sensor Data Fusion.] From the least-squares estimator via the Bayes filter
+  to the Kalman, extended, unscented and particle filters, their evaluation, and the tracking of
+  many objects.
+\item[Part VI: Adaptive Signal Processing.] Wiener filter, LMS and NLMS,
+  adaptive interference cancellation, Karhunen-Loève transform, and beamforming and direction finding with sensor
+  arrays.
+\item[Part VII: Optimal Control.] Numerical integration and Newton methods, dynamic programming and LQR, model predictive control, Hamilton-Jacobi-Bellman
+  and Pontryagin, and algorithmic differentiation.
+\item[Part VIII: Adaptive Control.] Gain scheduling, self-tuning regulators and MRAS, recursive
+  parameter estimation, and pole placement with the Diophantine equation.
+\item[Part IX: Reinforcement Learning.] Markov decision processes, Bellman equations, dynamic
+  programming, model-free learning, neural networks and function approximation, DQN, policy
+  gradient methods with PPO and GRPO, and DDPG, TD3 and SAC.
+\item[Part X: Connections.] The Riccati equation in control and estimation, six derivations of
+  the LQR and five common ideas behind Parts I to IX.
+\end{description}
+
+\section*{Reading aids}
+Four kinds of boxes appear in the text:
+
+\begin{definition}[(blue)]
+introduces a term.
+\end{definition}
+\begin{satz}[(green)]
+states a result worth remembering and applying.
+\end{satz}
+\begin{beispiel}[(blue-green)]
+works through a problem step by step.
+\end{beispiel}
+\begin{merke}
+points out a common mistake or a rule of thumb.
+\end{merke}
+
+All figures with simulation results are reproducible: the scripts \texttt{daten.py},
+\texttt{daten2.py} and \texttt{daten3.py} generate the data, and \LaTeX{} with \texttt{pgfplots}
+draws them.
+
+\section*{Notation}
+Vectors and matrices are set in bold ($\x$, $\bm F$), random variables mostly in upper case ($X$),
+their values in lower case ($x$). $\E$, $\Var$ and $\Cov$ denote expectation, variance and
+covariance, $\N(\mu,\sigma^2)$ the normal distribution. Each part follows the notation customary
+in its field, so some symbols have several meanings. Appendix~\ref{anh:notation} collects all
+symbols and lists those with several meanings, Appendix~\ref{anh:abk} explains the abbreviations. Suggestions for
+further reading and an index can be found at the end of the book.
+
+\bigskip
+\begin{flushright}
+\textit{Tim Straube}\\
+December 2026
+\end{flushright}

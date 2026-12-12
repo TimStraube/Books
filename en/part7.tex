@@ -1,0 +1,287 @@
+% =====================================================================
+\part{Adaptive Control}
+% =====================================================================
+
+\chapter{Basic Structures of Adaptive Control}
+
+A controller with fixed parameters is designed for a particular plant. If the plant changes strongly
+during operation, e.g.\ the mass of a drone with varying payload, the dynamic pressure of an aircraft across
+the flight envelope or the friction of a drive with temperature, control performance suffers, and the loop may even become
+unstable. Adaptive controllers therefore adjust their parameters online from measured data. This
+creates a system with two time scales: a fast control loop and a slow adaptation of its parameters.
+Three basic structures have emerged.
+
+\begin{einordnung}{2,5}
+No model stays right forever. The search drone sometimes flies with only a camera, sometimes with
+additional instruments, its rotors wear, and the thrust drops with battery voltage and in thinner air. Adaptive control therefore runs
+through the chain twice: from the signals it estimates not only the state but continually the model
+itself, and the controller adapts its decision to the new model.
+\end{einordnung}
+
+\section{Gain scheduling}\index{gain scheduling}
+
+If the plant parameters depend on a measurable quantity (speed, altitude, load), one designs a
+controller in advance for each of several operating points and switches or interpolates between them
+during operation based on this \textbf{scheduling variable}\index{scheduling variable}. The adaptation is open-loop: there is no
+feedback as to whether the selected parameters actually fit. In return, gain scheduling reacts
+immediately and is easy to certify; it is standard in flight control.
+
+\section{Self-tuning regulator (indirect)}\index{self-tuning regulator}
+
+The \textbf{self-tuning regulator}\index{self-tuning regulator} (STR) continuously estimates the parameters of a plant model and
+redesigns the controller from them in every step (Figure~\ref{fig:str}). Estimation and design are
+separate; the design treats the estimates as if they were the true parameters
+(\textbf{certainty equivalence principle}\index{certainty equivalence principle}). Because it takes the detour via an explicit model, the
+structure is called \emph{indirect}.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.0cm and 1.6cm]
+  \node[block] (regler) {Controller\\$R,S,T$};
+  \node[block,right=of regler] (strecke) {Plant};
+  \node[block,above=of strecke,fill=akzent!10,draw=akzent] (schaetz) {Parameter\\estimation (RLS)};
+  \node[block,above=of regler,fill=akzent!10,draw=akzent] (entwurf) {Controller\\design};
+  \node[left=1.2cm of regler] (r) {$r$};
+  \node[right=1.4cm of strecke] (y) {$y$};
+  \draw[pfeil] (r) -- (regler);
+  \draw[pfeil] (regler) -- node[above,pos=0.25,font=\scriptsize] {$u$} (strecke);
+  \draw[pfeil] (strecke) -- (y);
+  \coordinate (yk) at ($(strecke.east)!0.5!(y)$);
+  \draw[pfeil] (yk) |- (schaetz.east);
+  \coordinate (uk) at ($(regler.east)!0.5!(strecke.west)$);
+  \draw[pfeil] (uk) |- ($(schaetz.west)+(0,-0.25)$);
+  \draw[pfeil] (schaetz) -- node[above,font=\scriptsize] {$\hat A,\hat B$} (entwurf);
+  \draw[pfeil] (entwurf) -- (regler);
+  \draw[pfeil] (yk) -- ++(0,-1.1) -| (regler.south);
+\end{tikzpicture}
+\caption{Self-tuning regulator: an outer loop estimates the model and designs the controller of the
+inner loop from it.}
+\label{fig:str}
+\end{figure}
+
+\section{Model reference adaptive system (direct)}\index{model reference adaptive system}
+
+In the \textbf{model reference adaptive system}\index{model reference adaptive system} (MRAS), a reference model specifies how the closed
+loop \emph{should} behave. The deviation $e=y-y_m$ between plant and model output drives an adaptation
+law that adjusts the controller parameters $\bm\theta$ directly, without estimating a plant model
+(\emph{direct} structure, Figure~\ref{fig:mras}).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.0cm and 1.6cm]
+  \node[block] (regler) {Controller $\bm\theta$};
+  \node[block,right=of regler] (strecke) {Plant};
+  \node[block,above=of strecke,fill=gruen!10,draw=gruen] (modell) {Reference model};
+  \node[circle,draw=haupt,inner sep=1pt,right=1.2cm of strecke,yshift=0.95cm] (sum) {$-$};
+  \node[block,below=1.1cm of strecke,fill=akzent!10,draw=akzent] (adapt) {Adaptation law};
+  \node[left=1.2cm of regler] (r) {$r$};
+  \draw[pfeil] (r) -- (regler);
+  \coordinate (rk) at ($(r)!0.5!(regler.west)$);
+  \draw[pfeil] (rk) |- (modell);
+  \draw[pfeil] (regler) -- node[above,font=\scriptsize] {$u$} (strecke);
+  \draw[pfeil] (strecke.east) -| node[pos=0.3,below,font=\scriptsize] {$y$} (sum.south);
+  \draw[pfeil] (modell.east) -| node[pos=0.3,above,font=\scriptsize] {$y_m$} (sum.north);
+  \draw[pfeil] (sum.east) -- ++(0.5,0) |- node[pos=0.25,right,font=\scriptsize] {$e$} (adapt.east);
+  \draw[pfeil] (adapt.west) -| node[pos=0.75,left,font=\scriptsize] {$\bm\theta$} (regler.south);
+\end{tikzpicture}
+\caption{Model reference adaptive system: the error relative to the reference model adjusts the
+controller parameters directly.}
+\label{fig:mras}
+\end{figure}
+
+% =====================================================================
+\chapter{Parameter Estimation}\label{kap:rls}\index{parameter estimation}
+% =====================================================================
+
+\section{Models in regression form}
+
+For estimation, the model is brought into a form that is linear in the unknown parameters:
+\[ y(k)=\bm\varphi^\top(k)\,\bm\theta+e(k). \]
+The \textbf{regression vector}\index{regression vector} $\bm\varphi(k)$ contains known quantities, typically past inputs and
+outputs. For a second-order discrete-time model
+$y(k)=-a_1y(k-1)-a_2y(k-2)+b_1u(k-1)+b_2u(k-2)+e(k)$,
+\[ \bm\varphi(k)=\big(-y(k-1),\ -y(k-2),\ u(k-1),\ u(k-2)\big)^\top,\qquad \bm\theta=(a_1,a_2,b_1,b_2)^\top. \]
+The model itself may be nonlinear in $y$; what matters is only linearity in $\bm\theta$.
+
+\section{Least squares and persistent excitation}\index{least squares}
+
+The estimation itself is the least-squares estimator from Part~V, only with different names: stacking $N$
+equations into $\bm Y=\bm\Psi\bm\theta+\bm E$ with rows $\bm\varphi^\top(k)$ in $\bm\Psi$ gives
+$\hat{\bm\theta}=\big[\bm\Psi^\top\bm\Psi\big]^{-1}\bm\Psi^\top\bm Y$. What is new here is that the rows
+come from the operation of the plant and cannot be chosen freely.
+
+\paragraph{Persistent excitation.} $\bm\Psi^\top\bm\Psi$ is only invertible if the input excites the
+plant ``richly enough''. A constant input only reveals the static gain, not the dynamics; a single
+sinusoid suffices for at most two parameters. The term \textbf{persistent excitation}\index{persistent excitation} of order
+$n$ means that the signal contains enough frequencies to determine $n$ parameters. In closed loop this is a
+real problem: a good controller keeps all signals calm and thereby deprives the estimator of
+information.
+
+\section{Recursive least squares with forgetting factor}\index{recursive least squares!with forgetting factor}
+
+For adaptive control, the recursion from Part~V is extended by a \textbf{forgetting factor}\index{forgetting factor} $\lambda\le1$ that discounts old measurements
+exponentially (cost $\sum_k\lambda^{N-k}e^2(k)$):
+\begin{align*}
+\bm K(k)&=\frac{\bm P(k-1)\bm\varphi(k)}{\lambda+\bm\varphi^\top(k)\bm P(k-1)\bm\varphi(k)},\\
+\hat{\bm\theta}(k)&=\hat{\bm\theta}(k-1)+\bm K(k)\big[y(k)-\bm\varphi^\top(k)\hat{\bm\theta}(k-1)\big],\\
+\bm P(k)&=\frac1\lambda\Big[\bm P(k-1)-\bm K(k)\bm\varphi^\top(k)\bm P(k-1)\Big].
+\end{align*}
+$\bm K$ plays the role of the Kalman gain; indeed RLS is a Kalman filter for the constant state
+$\bm\theta$. With $\lambda=1$ all data are weighted equally and $\bm P$ shrinks ever further: the
+estimator becomes ``sluggish'' over time. With $\lambda<1$, $\bm P$ remains large enough to follow
+parameter changes. The memory spans about $1/(1-\lambda)$ steps. The initial value $\bm P(0)$
+determines the initial phase: chosen large (e.g.\ $1000\bm I$), the estimator quickly trusts the
+first measurements.
+
+\paragraph{Danger: windup.} If excitation is weak with $\lambda<1$, $\bm\varphi\bm\varphi^\top$
+contains hardly any information, and $\bm P$ grows exponentially due to the division by $\lambda$
+(``covariance windup''). When a disturbance then arrives, the estimates jump violently. Remedies are
+bounding $\bm P$ or variable forgetting factors.
+
+\begin{beispiel}[RLS with a parameter jump]
+Plant $y(k)=0.8\,y(k-1)+b\,u(k-1)+e(k)$ with noise ($\sigma=0.05$) and random input $u=\pm1$. After
+200 steps, $b$ jumps from $0.5$ to $1$ (e.g.\ a change of load).
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,width=0.93\linewidth,height=5.2cm,xlabel={$k$},ylabel={$\hat b(k)$},xmin=0,xmax=400,ymin=0.2,ymax=1.2,
+    legend pos=south east]
+  \addplot[black,dashed,line width=0.8pt] table[x=k,y=btrue]{daten/rls.dat};
+  \addlegendentry{true}
+  \addplot[haupt,line width=1.1pt] table[x=k,y=b1]{daten/rls.dat};
+  \addlegendentry{$\lambda=1$}
+  \addplot[akzent,line width=1.1pt] table[x=k,y=b95]{daten/rls.dat};
+  \addlegendentry{$\lambda=0.95$}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+Without forgetting ($\lambda=1$) the estimator averages over old and new data and reaches the new
+value only very slowly. With $\lambda=0.95$ (memory about 20 steps) it follows the jump within a few
+steps but is noisier.
+\end{beispiel}
+
+% =====================================================================
+\chapter{Model Reference Adaptive Control}\index{model reference adaptive control}
+% =====================================================================
+
+\section{The MIT rule}\index{mit rule@MIT rule}
+
+The oldest adaptation rule was developed at MIT in the 1960s. To make the cost $J=\frac12e^2$
+small, it adjusts the parameters in the direction of the negative gradient:
+\[ \dot{\bm\theta}=-\gamma\,\frac{\partial J}{\partial\bm\theta}=-\gamma\,e\,\frac{\partial e}{\partial\bm\theta}. \]
+$\gamma>0$ is called the adaptation gain, $\partial e/\partial\bm\theta$ the \textbf{sensitivity
+function}. The latter usually depends on unknown plant parameters and must be approximated.
+
+\begin{beispiel}[Adapting a feedforward gain]
+Plant $\dot y=-y+b\,u$ with unknown gain $b>0$, reference model $\dot y_m=-y_m+r$. Controller
+$u=\theta r$. Perfect adaptation is $\theta^*=1/b$. In the Laplace domain $y=\frac{b\theta}{s+1}r$, so
+\[ \frac{\partial e}{\partial\theta}=\frac{\partial y}{\partial\theta}=\frac{b}{s+1}r=b\,y_m. \]
+The unknown factor $b$ is absorbed into the gain, giving $\dot\theta=-\gamma\,e\,y_m$.
+Figure~\ref{fig:mrac} shows the simulation with $b=2$ and a square-wave reference: with small $\gamma$,
+$\theta$ converges slowly to $0.5$; with large $\gamma$ faster but with overshoot.
+\end{beispiel}
+
+The MIT rule is simple and intuitive. However, it does \emph{not} guarantee stability: with a large
+adaptation gain or large reference amplitudes the adaptive loop can become unstable, because the
+derivation tacitly assumes that $\theta$ changes slowly compared with the plant dynamics.
+
+\section{Design with Lyapunov}
+
+It is more robust to construct the adaptation law such that a Lyapunov function (Part~III) is
+guaranteed to decrease. The recipe: set up the error dynamics, choose a candidate function of control error
+and parameter error $\tilde\theta=\theta-\theta^*$,
+\[ V(e,\tilde\theta)=\tfrac12e^2+\tfrac{1}{2\gamma}\tilde\theta^2, \]
+and determine $\dot\theta$ such that all terms of unknown sign drop out of $\dot V$.
+
+\begin{beispiel}[Lyapunov design for the same task]
+With $u=\theta r$, $\dot e=\dot y-\dot y_m=-e+(b\theta-1)r=-e+b\tilde\theta r$. With
+$V=\frac12e^2+\frac{b}{2\gamma}\tilde\theta^2$ (the factor $b>0$ makes the calculation tidy):
+\[ \dot V=e\dot e+\frac b\gamma\tilde\theta\dot\theta=-e^2+b\tilde\theta\Big(er+\frac1\gamma\dot\theta\Big). \]
+Choosing $\dot\theta=-\gamma\,e\,r$ makes the bracket vanish, and $\dot V=-e^2\le0$. The error is
+bounded and converges to zero, for every $\gamma>0$. Only the sign of $b$ is used, not its value.
+Compared with the MIT rule, $r$ instead of $y_m$ appears in the law, a small change with a large
+effect.
+\end{beispiel}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,width=0.97\linewidth,height=4.6cm,xlabel={$t$ in s},ylabel={$y$},xmin=0,xmax=60,ymin=-1.6,ymax=1.6,
+    legende oben=4]
+  \addplot[black,dashed,line width=0.8pt] table[x=t,y=ym]{daten/mrac.dat};
+  \addlegendentry{$y_m$}
+  \addplot[haupt,line width=1pt] table[x=t,y=y1]{daten/mrac.dat};
+  \addlegendentry{MIT, $\gamma=0.5$}
+  \addplot[rot,line width=1pt] table[x=t,y=y2]{daten/mrac.dat};
+  \addlegendentry{MIT, $\gamma=5$}
+  \addplot[gruen,line width=1pt] table[x=t,y=y3]{daten/mrac.dat};
+  \addlegendentry{Lyapunov, $\gamma=2$}
+\end{axis}
+\end{tikzpicture}\\[2pt]
+\begin{tikzpicture}
+\begin{axis}[buch,width=0.97\linewidth,height=4.2cm,xlabel={$t$ in s},ylabel={$\theta$},xmin=0,xmax=60,ymin=0,ymax=1]
+  \addplot[gray,dashed,line width=0.6pt] coordinates {(0,0.5)(60,0.5)};
+  \addplot[haupt,line width=1pt] table[x=t,y=th1]{daten/mrac.dat};
+  \addplot[rot,line width=1pt] table[x=t,y=th2]{daten/mrac.dat};
+  \addplot[gruen,line width=1pt] table[x=t,y=th3]{daten/mrac.dat};
+\end{axis}
+\end{tikzpicture}
+\caption{MRAC with unknown plant gain $b=2$. Top: the outputs; bottom: the adapted parameter, which
+tends to $\theta^*=1/b=0.5$.}
+\label{fig:mrac}
+\end{figure}
+
+\section{Discrete-time form}
+
+In a computer the adaptation is implemented in discrete time. For a controller with feedback gain
+$k_R$ and prefilter $\rho$ one uses, for example,
+\[ V(k)=e^2(k)+\gamma_1\tilde k_R^2(k)+\gamma_2\tilde\rho^2(k) \]
+and obtains laws of the form
+\[ k_R(k+1)=k_R(k)-\gamma\,e(k)\,u(k),\qquad \rho(k+1)=\rho(k)-\gamma\,e(k)\,r(k). \]
+In discrete time the choice of $\gamma$ is no longer arbitrary: steps that are too large make the
+adaptation oscillate, similar to the step size condition of the LMS algorithm in Part~VI.
+
+% =====================================================================
+\chapter{Self-Tuning Regulator with Pole Placement}\index{self-tuning regulator!with pole placement}
+% =====================================================================
+
+\section{The RST structure}\index{rst controller@RST controller}
+
+Let the plant be described by its transfer function $B(z)/A(z)$. The general linear controller with
+two degrees of freedom has three polynomials:
+\[ R(z)\,u(k)=T(z)\,r(k)-S(z)\,y(k). \]
+$S/R$ is the feedback, $T/R$ the prefilter for the reference. This structure contains state feedback
+with an observer as a special case: the feedback sets the poles of the control loop, the observer
+further poles that cancel in the reference-to-output transfer function.
+
+\section{The Diophantine equation}\index{diophantine equation@Diophantine equation}
+
+Inserting the controller into the loop, the characteristic polynomial is $AR+BS$. Given the desired
+closed-loop poles $A_c(z)$ and observer poles $A_o(z)$, $R$ and $S$ must satisfy the
+\textbf{Diophantine equation}\index{diophantine equation@Diophantine equation}
+\[ A(z)R(z)+B(z)S(z)=A_c(z)\,A_o(z). \]
+Comparing coefficients yields a linear system of equations (with a Sylvester matrix) that is uniquely
+solvable if $A$ and $B$ are coprime and the degrees fit: for $\deg A=n$, e.g.\ $\deg R=\deg S=n-1$ and
+$\deg(A_cA_o)=2n-1$. The prefilter is often chosen as $T=t_0A_o$; then the observer poles cancel in
+the reference transfer function $y/r=BT/(A_cA_o)=t_0B/A_c$, and $t_0$ sets the static gain to 1.
+
+\begin{beispiel}[Pole placement by hand]
+Plant $\dfrac{B}{A}=\dfrac{0.1z+0.05}{z^2-1.6z+0.64}$ (double pole at 0.8). Desired: closed-loop poles
+at 0.5, i.e.\ $A_c=(z-0.5)^2=z^2-z+0.25$, and a deadbeat observer $A_o=z$. Ansatz $R=z+r_1$,
+$S=s_0z+s_1$. Comparing coefficients of $AR+BS=z^3-z^2+0.25z$:
+\begin{align*}
+z^2:&\quad -1.6+r_1+0.1s_0=-1,\\
+z^1:&\quad 0.64-1.6r_1+0.05s_0+0.1s_1=0.25,\\
+z^0:&\quad 0.64r_1+0.05s_1=0.
+\end{align*}
+Solution: $r_1=0.204$, $s_0=3.959$, $s_1=-2.613$. With $T=t_0z$ and $B(1)=0.15$, $A_c(1)=0.25$ it
+follows that $t_0=0.25/0.15=1.667$. The control law reads
+\[ u(k)=-0.204\,u(k-1)+1.667\,r(k)-3.959\,y(k)+2.613\,y(k-1). \]
+In the STR, $A$ and $B$ are estimated by RLS, and this calculation runs in every sampling step with
+the current estimates.
+\end{beispiel}
+
+\begin{merke}
+If the estimated polynomials $\hat A$ and $\hat B$ are almost not coprime (a pole-zero cancellation is
+imminent), the system of equations becomes ill-conditioned and the controller parameters jump. This
+typically happens with poor excitation.
+\end{merke}

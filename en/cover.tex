@@ -1,0 +1,30 @@
+% Cover: one motif on a night-blue background (titelbild.tex): noisy trajectories from a cloud
+% of uncertain measurements settle on a single limit cycle
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+  % background
+  \shade[top color=nacht,bottom color=haupt!85!black]
+    (current page.south west) rectangle (current page.north east);
+  % fine grid
+  \begin{scope}[shift={(current page.south west)}]
+    \draw[white,opacity=0.05,line width=0.3pt,step=7mm] (0,0) grid (21,29.7);
+  \end{scope}
+  \input{titelbild}
+  % accent line and title
+  \fill[akzent] ($(current page.north west)+(2.2,-17.2)$) rectangle ++(1.6,0.14);
+  \node[anchor=north west,text=white,font=\sffamily\bfseries\fontsize{36}{42}\selectfont,align=left]
+    at ($(current page.north west)+(2.1,-17.6)$) {From Uncertain Signals\\[2pt]to Confident Action};
+  \node[anchor=north west,text=white!80!haupt,font=\sffamily\normalsize,align=left,text width=15cm]
+    at ($(current page.north west)+(2.2,-21.6)$)
+    {Stochastic Systems \textperiodcentered{} Linear Systems \textperiodcentered{} Nonlinear Systems\\[2pt]
+     System Optimization \textperiodcentered{} Multi-Sensor Data Fusion\\[2pt]
+     Adaptive Signal Processing \textperiodcentered{} Optimal Control\\[2pt]
+     Adaptive Control \textperiodcentered{} Reinforcement Learning};
+  \node[anchor=south west,text=white,font=\sffamily\bfseries\LARGE,align=left]
+    at ($(current page.south west)+(2.2,2.2)$) {Tim Straube};
+  \node[anchor=south east,text=white!65!haupt,font=\sffamily\small]
+    at ($(current page.south east)+(-2.2,2.2)$) {December 2026};
+\end{tikzpicture}
+\end{titlepage}
+\cleardoublepage

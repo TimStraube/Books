@@ -1,0 +1,112 @@
+\chapter*{Vorwort}
+\addcontentsline{toc}{chapter}{Vorwort}
+
+Moderne elektrische und mechatronische Systeme schöpfen aus vielen Fachgebieten zugleich.
+Dieses Buch führt in neun davon ein: die Beschreibung von Zufall und Unsicherheit,
+die Theorie linearer Systeme, das Verhalten nichtlinearer dynamischer Systeme, die mathematische Optimierung, die Schätzung von Zuständen aus
+verrauschten Messungen mehrerer Sensoren, die adaptive Filterung von Signalen
+einzelner Sensoren und ganzer Sensor-Arrays, die optimale und die adaptive Regelung sowie das Lernen von Entscheidungen durch
+Interaktion. Jede Formel wird hergeleitet oder zumindest begründet, ihre Bedeutung wird
+erklärt, und Beispiele, Plots und Diagramme zeigen ihre Anwendung.
+
+\section*{Der rote Faden}
+Der Titel beschreibt den Weg, den Information in jedem technischen System nimmt, das mit seiner
+Umgebung in Wechselwirkung steht. Am Anfang steht ein \emph{Signal}: eine Spannung, ein Echo, ein
+Zählerstand, immer verrauscht und oft unvollständig. Um es zu deuten, braucht man ein
+\emph{Modell} dafür, wie es entsteht. Aus Signal und Modell gewinnt man eine \emph{Schätzung}
+dessen, was man eigentlich wissen will, zusammen mit ihrer Unsicherheit. Auf der Schätzung beruht
+eine \emph{Entscheidung}: Welche Aktion ist nach einem Kriterium die beste? Die \emph{Handlung}
+schließlich setzt die Entscheidung um, auch gegen Störungen: Die Entscheidung legt fest, wie schnell eine Drohne
+fliegen soll, die Handlung stellt die Rotordrehzahlen ein und hält den Kurs gegen den Wind. Sie verändert das
+System und erzeugt neue Signale, und aus der Kette wird ein Kreis. Die Unsicherheit verschwindet auf diesem Weg nie, aber wer sie
+beziffern kann, kann trotzdem sicher handeln. Im Diagramm stehen unter jeder Stufe die Teile, die sie hauptsächlich behandeln.
+
+\begin{center}
+\begin{tikzpicture}[st/.style={fill=haupt,text=white,draw=haupt,rounded corners=2pt,minimum width=22mm,
+    minimum height=7mm,font=\sffamily\small\bfseries,text height=1.7ex,text depth=0.45ex},
+  tl/.style={font=\sffamily\scriptsize,text=haupt!75!black,align=center,text width=22mm}]
+\foreach \n/\t/\p [count=\i] in {Signal/Messung\\mit Rauschen/I{,} VI,Modell/Wie entsteht\\das Signal?/II{,} III{,} VIII,Schätzung/Zustand und\\Unsicherheit/V{,} VI{,} VIII,Entscheidung/Was ist das\\Beste?/IV{,} VII{,} IX,Handlung/Eingriff in\\das System/II{,} III{,} VII{,} VIII} {
+  \node[st] (s\i) at (\i*27mm,0) {\n};
+  \node[tl,below=1.5mm of s\i] {\t\\[1pt]\textcolor{akzent!80!black}{\p}};
+}
+\foreach \i [evaluate=\i as \j using int(\i+1)] in {1,...,4} \draw[-{Stealth},haupt!60,line width=0.8pt] (s\i) -- (s\j);
+\draw[-{Stealth},haupt!40,line width=0.7pt] (s5.north) -- ++(0,4mm) -| node[pos=0.25,above,font=\sffamily\scriptsize,
+  text=haupt!60!black] {Die Handlung erzeugt neue Signale} (s1.north);
+\end{tikzpicture}
+\end{center}
+
+Ein Kasten \glqq Vom Signal zur Handlung\grqq{} am Anfang jedes Teils zeigt, an welcher Stelle
+der Kette man sich gerade befindet.
+
+Als Leitbeispiel dient eine \textbf{Drohne, die in einer unbekannten Region eine andere Drohne sucht}.
+Der Funkkontakt zur zweiten Drohne ist abgerissen; bekannt ist nur, dass sie irgendwo in dem Gebiet noch fliegt. Die Suchdrohne, ein Quadrocopter, nimmt ihre Umgebung mit Kamera, Radar, Höhenmesser und
+einem Beschleunigungssensor wahr, fliegt mit wechselnder Nutzlast bei Wind und muss laufend entscheiden:
+wo sie sucht, wie schnell sie fliegt, welcher Beobachtung sie traut, wann sie zum Laden zurückkehrt. Sie taucht in allen
+Teilen auf, und das letzte Kapitel verfolgt
+sie einmal vollständig vom Sensorsignal bis zur Handlung. Die übrigen Beispiele stammen aus vielen
+Bereichen der Technik und sind so gewählt, dass man jede Rechnung von Hand nachvollziehen kann.
+
+\section*{Aufbau}
+Das Buch hat neun Teile, die aufeinander aufbauen, und einen zehnten, der sie verbindet.
+
+\begin{description}[leftmargin=0pt,font=\sffamily\bfseries\color{haupt}]
+\item[Teil I: Stochastische Systeme.] Wahrscheinlichkeiten, Zufallsvariablen, die
+  Normalverteilung und die Grenzwertsätze: das Handwerkszeug für die Teile V und IX.
+\item[Teil II: Lineare Systeme.] Zustandsraum und Übertragungsfunktion, zeitdiskrete
+  Systeme, Steuerbarkeit und Beobachtbarkeit, Zustandsregler mit Integralanteil und Beobachter, Bode-Diagramm,
+  Stabilitätsreserven und PID-Regler. Auf diesen Begriffen bauen fast alle weiteren Teile auf.
+\item[Teil III: Nichtlineare Systeme.] Ruhelagen, Phasenebene, Grenzzyklen, die
+  Stabilitätstheorie nach Lyapunov, exakte Linearisierung und flachheitsbasierte Regelung sowie die
+  Sliding-Mode-Regelung und -Beobachtung.
+\item[Teil IV: Systemoptimierung.] Modellbildung, lineare Optimierung mit dem
+  Simplex-Algorithmus, unbeschränkte und beschränkte nichtlineare Optimierung (Lagrange, KKT,
+  Straf- und Barriereverfahren, SQP) sowie multikriterielle Optimierung.
+\item[Teil V: Multi Sensor Data Fusion.] Vom Least-Squares-Schätzer über das
+  Bayes-Filter zu Kalman-, Extended-, Unscented- und Partikelfilter, deren Bewertung und
+  dem Verfolgen vieler Objekte.
+\item[Teil VI: Adaptive Signalverarbeitung.] Wiener-Filter, LMS und NLMS,
+  adaptive Störkompensation, Karhunen-Loève-Transformation sowie Beamforming und Richtungsschätzung
+  mit Sensor-Arrays.
+\item[Teil VII: Optimale Regelung.] Numerische Integration und Newton-Verfahren, dynamische Programmierung und LQR, modellprädiktive Regelung,
+  Hamilton-Jacobi-Bellman und Pontryagin sowie algorithmisches Differenzieren.
+\item[Teil VIII: Adaptive Regelung.] Gain Scheduling, Self-Tuning Regulator und MRAS,
+  rekursive Parameterschätzung und Polvorgabe mit der diophantischen Gleichung.
+\item[Teil IX: Reinforcement Learning.] Markov-Entscheidungsprozesse, Bellman-Gleichungen,
+  dynamische Programmierung, modellfreies Lernen, neuronale Netze und Funktionsapproximation, DQN,
+  Policy-Gradient-Verfahren mit PPO und GRPO sowie DDPG, TD3 und SAC.
+\item[Teil X: Querverbindungen.] Die Riccati-Gleichung in Regelung und Schätzung, sechs
+  Herleitungen des LQR und fünf gemeinsame Ideen hinter den Teilen I bis IX.
+\end{description}
+
+\section*{Lesehilfen}
+Vier Arten von Kästen gliedern den Text:
+
+\begin{definition}[(blau)]
+legt einen Begriff fest.
+\end{definition}
+\begin{satz}[(grün)]
+formuliert ein Ergebnis, das man sich merken und anwenden sollte.
+\end{satz}
+\begin{beispiel}[(blaugrün)]
+rechnet eine Aufgabe Schritt für Schritt durch.
+\end{beispiel}
+\begin{merke}
+hebt einen typischen Fehler oder eine Faustregel hervor.
+\end{merke}
+
+Alle Abbildungen mit Simulationsergebnissen sind reproduzierbar: Die Skripte
+\texttt{daten.py}, \texttt{daten2.py} und \texttt{daten3.py} erzeugen die Daten, \LaTeX{} mit \texttt{pgfplots} zeichnet sie.
+
+\section*{Notation}
+Vektoren und Matrizen sind fett gesetzt ($\x$, $\bm F$), Zufallsvariablen meist groß
+($X$), ihre Werte klein ($x$). $\E$, $\Var$ und $\Cov$ bezeichnen Erwartungswert, Varianz
+und Kovarianz, $\N(\mu,\sigma^2)$ die Normalverteilung. Jeder Teil folgt der in seinem Fachgebiet
+üblichen Schreibweise; dadurch sind manche Symbole mehrfach belegt. Anhang~\ref{anh:notation}
+stellt alle Symbole zusammen und listet die Mehrfachbelegungen, Anhang~\ref{anh:abk} die
+Abkürzungen. Am Ende des Buches stehen weiterführende Literatur und ein Stichwortverzeichnis.
+
+\bigskip
+\begin{flushright}
+\textit{Tim Straube}\\
+im Dezember 2026
+\end{flushright}

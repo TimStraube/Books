@@ -1,0 +1,776 @@
+% =====================================================================
+\part{Systemoptimierung}\label{teil:so}
+% =====================================================================
+
+\chapter{Grundlagen der Optimierung}
+
+Ingenieure optimieren ständig: einen Querschnitt, damit ein Bauteil leicht und trotzdem fest
+ist, einen Fertigungsplan, damit der Gewinn steigt, Reglerparameter, damit die Regelung schnell
+und ruhig ist. Dieser Teil stellt das mathematische Werkzeug dafür bereit. Er bildet die
+Grundlage für die optimale Regelung in Teil~VII, wo dieselben Verfahren auf dynamische Systeme
+angewendet werden, und für viele Algorithmen der übrigen Teile, die sich bei genauem Hinsehen
+als Optimierungsverfahren entpuppen.
+
+\begin{einordnung}{4}
+Eine Entscheidung ist eine Wahl zwischen Alternativen nach einem Kriterium unter
+Nebenbedingungen, mathematisch also ein Optimierungsproblem. Wie viele Teile welchen Typs soll eine
+Fertigung herstellen, wie groß werden die Rotoren der Suchdrohne, welcher
+Kompromiss zwischen Flugzeit und Energie ist der beste? Fast alle späteren Verfahren, vom
+Kalman-Filter bis zur modellprädiktiven Regelung, lösen im Kern ein solches Problem.
+\end{einordnung}
+
+\section{Das allgemeine Optimierungsproblem}\index{optimierungsproblem@Optimierungsproblem}
+
+Gegeben sind ein \textbf{zulässiger Bereich}\index{zulaessiger bereich@zulässiger Bereich} $X$ und eine \textbf{Gütefunktion}\index{guetefunktion@Gütefunktion} (Zielfunktion)
+$f:X\to\R$. Gesucht ist
+\[ \x^*\in X\quad\text{mit}\quad f^*=f(\x^*)=\min_{\x\in X}f(\x). \]
+Von $f$ wird zunächst nur verlangt, dass man es berechnen kann. Das kann eine Formel sein, aber
+auch eine Simulation oder ein Messaufbau. Der Punkt $\x^*$ heißt \textbf{globales Minimum}\index{globales minimum@globales Minimum}, wenn
+$f(\x^*)\le f(\x)$ für alle $\x\in X$ gilt, und \textbf{lokales Minimum}\index{lokales minimum@lokales Minimum}, wenn das nur in einer
+Umgebung von $\x^*$ gilt.
+
+Maximierung ist kein eigener Fall: $\max f(\x)$ und $\min\big(-f(\x)\big)$ haben dieselbe
+Lösung. Wir schreiben deshalb alle Probleme als Minimierung.
+
+\paragraph{Klassifikation.} Der zulässige Bereich entsteht durch Nebenbedingungen. Eine
+Gleichung $g_i(\x)=0$ schränkt auf eine Fläche der Dimension $n-1$ ein, eine Ungleichung
+$h_j(\x)\le0$ schneidet ein Teilgebiet heraus, dessen Rand bei $h_j=0$ liegt.
+\begin{center}
+\begin{tabular}{@{}p{2.6cm}p{6.2cm}p{5.4cm}@{}}
+\toprule
+$X$ & Nebenbedingungen & Bezeichnung\\\midrule
+$X=\R^n$ & keine & unbeschränkte Optimierung\\
+$X\subset\R^n$ & $\bm g(\x)=\bm0$ und/oder $\bm h(\x)\le\bm0$ & beschränkte Optimierung\\
+$X\subset\mathbb Z^n$ & zusätzlich ganzzahlig & diskrete Optimierung\\
+\bottomrule
+\end{tabular}
+\end{center}
+Kombiniert man das mit linearer oder nichtlinearer Gütefunktion, bleiben drei Grundfälle, denen die
+folgenden Kapitel gewidmet sind: lineare Optimierung (nur mit Nebenbedingungen sinnvoll, sonst
+fällt eine lineare Funktion unbegrenzt), unbeschränkte und beschränkte nichtlineare Optimierung.
+Dazu kommt die Optimierung mit mehreren Zielen. Diskrete Optimierung ist ein eigenes Gebiet;
+hier sei nur davor gewarnt, eine kontinuierliche Lösung einfach zu runden: Das Ergebnis kann beliebig schlecht sein.
+
+\section{Konvexität}\index{konvexitaet@Konvexität}
+
+Numerische Verfahren finden im Allgemeinen nur lokale Minima. Für eine wichtige Klasse von Problemen
+genügt das.
+
+\begin{definition}[Konvexe Menge, konvexe Funktion]
+Eine Menge $X$ ist konvex, wenn mit zwei Punkten auch deren Verbindungsstrecke in $X$
+liegt. Eine Funktion $f$ ist konvex, wenn
+$f(\theta\bm a+(1-\theta)\bm b)\le\theta f(\bm a)+(1-\theta)f(\bm b)$ für alle $\theta\in[0,1]$:
+Die Sehne liegt über dem Graphen. Bei zweimal differenzierbarem $f$ ist das gleichwertig zu
+einer positiv semidefiniten Hesse-Matrix.
+\end{definition}
+
+\begin{satz}[Konvexes Optimierungsproblem]
+Ist $f$ konvex, sind die Gleichungsnebenbedingungen affin ($\bm g(\x)=\bm A\x-\bm b$) und alle
+$h_j$ in $\bm h(\x)\le\bm0$ konvex, dann ist das Problem konvex. Jedes lokale Minimum ist dann ein
+globales.
+\end{satz}
+
+Das ist der Grund, warum man Probleme gern konvex formuliert: Ein lokales Verfahren findet
+dann garantiert die beste Lösung. Beispiele konvexer Funktionen sind $x^2$, $e^x$, $|x|$,
+jede affine Funktion $ax+b$ (sie ist zugleich konvex und konkav) und jede Norm; $\cos x$ ist
+es nicht, $\ln x$ ist konkav. Jedes lineare Programm ist konvex.
+
+\section{Modellbildung}\index{modellbildung@Modellbildung}
+
+Der schwierigste Schritt ist oft nicht das Lösen, sondern das Aufstellen des Problems. Man geht in
+drei Schritten vor:
+\begin{enumerate}
+\item \textbf{Optimierungsvariablen}\index{optimierungsvariable@Optimierungsvariable} festlegen: Was darf ich frei wählen?
+\item \textbf{Gütefunktion}\index{guetefunktion@Gütefunktion} aufstellen: Was soll möglichst klein (oder groß) werden?
+\item \textbf{Nebenbedingungen}\index{nebenbedingung@Nebenbedingung} aufstellen: Was muss eingehalten werden? Auch scheinbare
+  Selbstverständlichkeiten gehören dazu, etwa dass Stückzahlen nicht negativ sind. Ein
+  Optimierer kennt keinen gesunden Menschenverstand.
+\end{enumerate}
+
+\paragraph{Nützliche Umformungen.}
+\begin{itemize}
+\item Ein Gleichungssystem $\bm F(\x)=\bm0$ lässt sich als Optimierung lösen:
+  $f(\x)=\bm F(\x)^\top\bm F(\x)=\sum_iF_i^2(\x)$. Ein globales Minimum mit $f^*=0$ ist eine
+  Lösung des Systems.
+\item Eine \emph{streng monoton wachsende} Funktion darf man auf die Gütefunktion anwenden oder
+  von ihr entfernen, ohne die Lösung zu ändern; beispielsweise kann man bei einem Abstand die
+  Wurzel weglassen. Quadrieren ist dagegen nur erlaubt, wenn die Funktion nicht negativ wird.
+\item Eine Ungleichung mit $\ge$ wird durch Multiplikation mit $-1$ zu einer mit $\le$.
+\item Eine Variable ohne Vorzeichenbeschränkung schreibt man als Differenz zweier nicht
+  negativer Variablen, $x=x^+-x^-$.
+\end{itemize}
+
+\begin{beispiel}[Fertigungsplanung]
+Eine Werkstatt fertigt zwei Gehäusetypen. Ein Los vom Typ~1 bringt 200\,€ Deckungsbeitrag,
+eines vom Typ~2 300\,€. Typ~1 braucht eine Stunde auf der Fräse und eine Stunde an der
+Bohrmaschine, Typ~2 eine Stunde Fräsen und drei Stunden Bohren. Pro Schicht stehen vier
+Fräs- und sechs Bohrstunden zur Verfügung. Mit den Losgrößen $x_1,x_2$ und dem Gewinn in
+Hundert Euro:
+\[ \min_{\x}\ -2x_1-3x_2\qquad\text{u.\,d.\,N.}\qquad x_1+x_2\le4,\quad x_1+3x_2\le6,\quad x_1,x_2\ge0. \]
+Gütefunktion und Nebenbedingungen sind linear: ein lineares Programm. Wir lösen es im nächsten
+Kapitel.
+\end{beispiel}
+
+% =====================================================================
+\chapter{Lineare Optimierung}\index{lineare optimierung@Lineare Optimierung}
+% =====================================================================
+
+\section{Standardform und Geometrie}
+
+Ein lineares Programm (LP) in Standardform lautet
+\[ \min_{\x}\ \bm c^\top\x\qquad\text{u.\,d.\,N.}\qquad\bm A\x\le\bm b,\quad\x\ge\bm0 \]
+mit $\bm c,\x\in\R^n$, $\bm A\in\R^{l\times n}$, $\bm b\in\R^l$. Der zulässige Bereich ist ein
+Durchschnitt von Halbräumen, also ein konvexes \textbf{Polyeder}\index{polyeder@Polyeder}, im beschränkten Fall ein
+\textbf{Polytop}\index{polytop@Polytop}. Die Höhenlinien von $\bm c^\top\x$ sind parallele Geraden (Hyperebenen); man
+verschiebt sie in Richtung $-\bm c$, bis sie den zulässigen Bereich gerade noch berühren
+(Abbildung~\ref{fig:lp}).
+
+Daraus ergeben sich drei mögliche Fälle:
+\begin{enumerate}
+\item \textbf{Eindeutige Lösung:}\index{eindeutige loesung@Eindeutige Lösung} Sie liegt immer in einer \textbf{Ecke}\index{ecke@Ecke} des Polyeders.
+\item \textbf{Unendlich viele Lösungen:}\index{unendlich viele loesungen@Unendlich viele Lösungen} Die Höhenlinien sind parallel zu einer Kante; die
+  ganze Kante ist optimal.
+\item \textbf{Keine Lösung:}\index{keine loesung@Keine Lösung} Der Bereich ist in Richtung fallender Gütefunktion unbeschränkt
+  (oder er ist leer).
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.15]
+  \fill[haupt!12] (0,0) -- (4,0) -- (3,1) -- (0,2) -- cycle;
+  \draw[haupt,line width=1pt] (0,0) -- (4,0) -- (3,1) -- (0,2) -- cycle;
+  \draw[haupt!60,dashed] (4,0) -- (5,-1) node[right,font=\scriptsize] {$x_1+x_2=4$};
+  \draw[haupt!60,dashed] (0,2) -- (-1.2,2.4) node[above,font=\scriptsize] {$x_1+3x_2=6$};
+  \foreach \c in {3,6} \draw[gray,line width=0.5pt] (-0.3,{(\c+0.6)/3}) -- ({\c/2+0.3},-0.2);
+  \draw[akzent,line width=1.3pt] (1.5,2) -- (4.5,0);
+  \fill[akzent] (3,1) circle (2.6pt) node[above right,font=\small] {$\x^*=(3,1)$};
+  \draw[-{Stealth},line width=0.9pt,gruen] (1,1.9) -- ++(0.4,0.6) node[above,font=\scriptsize] {$-\bm c$};
+  \draw[-{Stealth}] (-0.3,0) -- (5.6,0) node[right,font=\small] {$x_1$};
+  \draw[-{Stealth}] (0,-0.3) -- (0,2.9) node[above,font=\small] {$x_2$};
+  \node[font=\scriptsize,haupt] at (1.3,0.7) {$X$};
+  \foreach \p in {(0,0),(4,0),(0,2)} \fill[haupt] \p circle (1.6pt);
+\end{tikzpicture}
+\caption{Fertigungsbeispiel: zulässiger Bereich (blau), Höhenlinien von $f=-2x_1-3x_2$ (grau).
+Die Höhenlinie $f=-9$ (grün) berührt den Bereich nur in der Ecke $(3,1)$.}
+\label{fig:lp}
+\end{figure}
+
+\section{Der Simplex-Algorithmus}\index{simplex-algorithmus@Simplex-Algorithmus}
+
+Weil das Optimum in einer Ecke liegt, genügt es, Ecken zu untersuchen. Der
+\textbf{Simplex-Algorithmus}\index{simplex-algorithmus@Simplex-Algorithmus} (Dantzig, 1947) wandert von Ecke zu Ecke entlang der Kanten, und
+zwar immer zu einer Nachbarecke mit kleinerem Gütewert, bis keine bessere Nachbarecke existiert.
+
+\paragraph{Schlupfvariablen.} Zuerst macht man aus den Ungleichungen Gleichungen, indem man für
+jede eine \textbf{Schlupfvariable}\index{schlupfvariable@Schlupfvariable} $x_{S,i}\ge0$ einführt, die angibt, wie viel von der
+Ressource übrig bleibt: $\bm A\x+\bm I\x_S=\bm b$. Mit $\bar\x=(\x,\x_S)$ und
+$\bar{\bm c}=(\bm c,\bm0)$ steht alles in einem \textbf{Tableau}\index{tableau@Tableau}
+\[ \bm T=\left(\begin{array}{c|c}\bm A\ \ \bm I&\bm b\\\hline\bar{\bm c}^\top&0\end{array}\right). \]
+Am Anfang ist $\x=\bm0$, $\x_S=\bm b$: die Ecke im Ursprung (zulässig, wenn $\bm b\ge\bm0$).
+
+\begin{algorithmus}{Simplex-Iteration}
+\begin{enumerate}[leftmargin=1.5em]
+\item \textbf{Pivotspalte $k$:} die Spalte mit dem kleinsten (negativsten) Eintrag der Zielzeile.
+  Ist kein Eintrag negativ, ist das Optimum erreicht.
+\item \textbf{Pivotzeile $q$} (Quotiententest): unter den Zeilen mit $a_{ik}>0$ die mit dem
+  kleinsten Quotienten $b_i/a_{ik}$. Gibt es keine solche Zeile, ist das Problem unbeschränkt.
+\item \textbf{Pivotisieren:}\index{pivotisieren@Pivotisieren} Zeile $q$ durch $a_{qk}$ teilen und mit Zeilenumformungen alle
+  anderen Einträge der Spalte $k$ (auch in der Zielzeile) zu null machen.
+\end{enumerate}
+\end{algorithmus}
+
+Die Spalten, die Einheitsvektoren sind, gehören zu den \textbf{Basisvariablen}\index{basisvariable@Basisvariable}; ihr Wert steht
+in der rechten Spalte. Alle anderen Variablen sind null. Rechts unten steht $-f$. Die Pivotspalte
+bestimmt, welche Variable neu in die Basis kommt (die mit dem steilsten Abstieg), der
+Quotiententest, welche sie verlässt (die zuerst auf null fällt, damit man zulässig bleibt).
+
+\begin{beispiel}[Simplex für die Fertigungsplanung]
+Mit Schlupfvariablen $x_3$ (freie Frässtunden) und $x_4$ (freie Bohrstunden):
+\[
+\begin{array}{cccc|c}
+x_1&x_2&x_3&x_4&\\\hline
+1&1&1&0&4\\
+1&3&0&1&6\\\hline
+-2&-3&0&0&0
+\end{array}
+\quad\xrightarrow[\ q=2\ ]{k=2}\quad
+\begin{array}{cccc|c}
+\tfrac23&0&1&-\tfrac13&2\\[2pt]
+\tfrac13&1&0&\tfrac13&2\\\hline
+-1&0&0&1&6
+\end{array}
+\quad\xrightarrow[\ q=1\ ]{k=1}\quad
+\begin{array}{cccc|c}
+1&0&\tfrac32&-\tfrac12&3\\[2pt]
+0&1&-\tfrac12&\tfrac12&1\\\hline
+0&0&\tfrac32&\tfrac12&9
+\end{array}
+\]
+Im ersten Schritt hat $x_2$ den größten Gewinn pro Los; der Quotiententest $\min(4/1,\,6/3)$
+wählt die Bohrzeile: Die Bohrmaschine ist zuerst ausgelastet. Ergebnis nach dem ersten Schritt:
+Ecke $(0,2)$ mit Gewinn 600\,€. Im zweiten Schritt lohnt noch $x_1$ (Zielzeile $-1$); der
+Quotiententest $\min(2/\tfrac23,\,2/\tfrac13)=3$ wählt die Fräszeile. Danach ist die Zielzeile
+nicht negativ: Optimum $x_1=3$, $x_2=1$, Gewinn 900\,€, beide Maschinen voll ausgelastet
+($x_3=x_4=0$).
+\end{beispiel}
+
+\paragraph{Schattenpreise.} Die Einträge der Zielzeile unter den Schlupfvariablen im
+Endtableau haben eine wirtschaftliche Bedeutung: Eine zusätzliche Frässtunde würde den Gewinn um
+$\tfrac32$ (also 150\,€) erhöhen, eine zusätzliche Bohrstunde um 50\,€. Das sind die Lösungen des
+\emph{dualen} LP und zugleich die Lagrange-Multiplikatoren der Nebenbedingungen
+(Kapitel~\ref{kap:sobeschr}). Eine Nebenbedingung mit positiver Schlupfvariable im Optimum ist
+\emph{nicht bindend}; ihr Schattenpreis ist null, weil von der Ressource ohnehin etwas übrig
+bleibt.
+
+\paragraph{Initialisierung (Phase 1).} Ist ein $b_i<0$ (etwa bei einer Mindestmenge
+$x_1+x_2\ge3$, also $-x_1-x_2\le-3$), ist der Ursprung nicht zulässig. Man führt für solche
+Zeilen \textbf{Hilfsvariablen}\index{hilfsvariable@Hilfsvariable} $x_{R}\ge0$ ein und minimiert zuerst deren Summe mit dem normalen
+Simplex. Ist das Minimum null, hat man eine zulässige Ecke gefunden, streicht die Hilfsspalten,
+setzt die echte Zielzeile ein, bringt deren Einträge über den Basisvariablen auf null und
+rechnet weiter (Phase~2). Ist das Minimum größer als null, ist der zulässige Bereich leer.
+
+\paragraph{Sonderfälle.}
+\begin{itemize}
+\item Alle Einträge der Pivotspalte $\le0$: Das Problem ist unbeschränkt.
+\item Eine Nicht-Basis-Spalte hat im Endtableau den Zielzeilenwert 0: Ein weiterer
+  Basistausch ändert $f$ nicht, es gibt unendlich viele Lösungen (eine ganze Kante).
+\item Ist die Wahl von Pivotzeile oder -spalte nicht eindeutig (Entartung), kann der Algorithmus
+  in einen \emph{Zyklus} geraten und dieselben Tableaus wiederholen. Eine andere Wahl
+  (z.\,B.\ die Regel von Bland: immer der kleinste Index) durchbricht ihn.
+\item Ein negatives $b_i$ während der Iteration bedeutet einen Rechenfehler.
+\end{itemize}
+
+\begin{merke}
+Im ungünstigsten Fall besucht der Simplex-Algorithmus exponentiell viele Ecken. In der Praxis ist
+er dennoch sehr schnell. Innere-Punkte-Verfahren (Karmarkar, 1984), die durch das Innere des
+Polyeders laufen, haben auch im schlechtesten Fall polynomiale Laufzeit; ihre Idee begegnet uns
+in Kapitel~\ref{kap:sobeschr} wieder.
+\end{merke}
+
+% =====================================================================
+\chapter{Unbeschränkte nichtlineare Optimierung}\label{kap:sounbeschr}\index{unbeschraenkte nichtlineare optimierung@Unbeschränkte nichtlineare Optimierung}
+% =====================================================================
+
+\section{Optimalitätsbedingungen}
+
+\paragraph{Eine Variable.} Ist $f$ zweimal stetig differenzierbar, dann gilt:
+\begin{itemize}
+\item \emph{Notwendig} für ein lokales Minimum ist $f'(x^*)=0$. Nicht hinreichend:
+  $f(x)=x^3$ hat bei $0$ eine waagerechte Tangente, aber kein Minimum.
+\item \emph{Hinreichend} ist $f'(x^*)=0$ und $f''(x^*)>0$.
+\item Ist $f''(x^*)=0$, entscheiden höhere Ableitungen ($x^4$ hat ein Minimum, $x^3$ nicht).
+\end{itemize}
+
+\paragraph{Mehrere Variablen.} Die Taylor-Entwicklung um $\x^*$,
+\[ f(\x)\approx f(\x^*)+\nabla f(\x^*)^\top(\x-\x^*)+\tfrac12(\x-\x^*)^\top\bm H_f(\x^*)(\x-\x^*), \]
+enthält den \textbf{Gradienten}\index{gradienten@Gradienten} $\nabla f$ und die \textbf{Hesse-Matrix}\index{hesse-matrix@Hesse-Matrix} $\bm H_f$ der zweiten
+Ableitungen, die symmetrisch ist. Der Gradient zeigt in Richtung des steilsten Anstiegs und steht
+senkrecht auf den Höhenlinien. Im Minimum darf es keine Abstiegsrichtung geben, und die
+quadratische Form muss in alle Richtungen nach oben gekrümmt sein:
+\begin{satz}[Optimalitätsbedingungen ohne Nebenbedingungen]
+Notwendig für ein lokales Minimum: $\nabla f(\x^*)=\bm0$. Hinreichend für ein strenges lokales
+Minimum: $\nabla f(\x^*)=\bm0$ und $\bm H_f(\x^*)$ positiv definit.
+\end{satz}
+
+\paragraph{Definitheit.} Ob eine symmetrische Matrix positiv definit ist, liest man am
+einfachsten an ihren Eigenwerten ab:
+\begin{center}
+\begin{tabular}{@{}lllp{4.2cm}@{}}
+\toprule
+Typ & $\x^\top\bm M\x$ für $\x\ne\bm0$ & Eigenwerte & Stationärer Punkt ist \dots\\\midrule
+positiv definit & $>0$ & alle $>0$ & Minimum\\
+negativ definit & $<0$ & alle $<0$ & Maximum\\
+indefinit & beide Vorzeichen & gemischte Vorzeichen & Sattelpunkt\\
+semidefinit & $\ge0$ bzw.\ $\le0$ & mindestens einer $=0$ & keine Aussage\\
+\bottomrule
+\end{tabular}
+\end{center}
+Für $2\times2$-Matrizen hilft die Formel
+$\lambda_{1,2}=\frac12\big(\spur\bm M\pm\sqrt{\spur^2\bm M-4\det\bm M}\big)$ aus Teil~III; noch
+schneller: $\det\bm M>0$ und $\spur\bm M>0$ bedeutet positiv definit, $\det\bm M<0$ indefinit.
+Nur bei Diagonalmatrizen sind die Diagonalelemente die Eigenwerte.
+
+\begin{beispiel}[Stationäre Punkte klassifizieren]
+$f(\x)=x_1^3-3x_1+x_2^2$. Gradient $\nabla f=(3x_1^2-3,\ 2x_2)^\top=\bm0$ liefert $(1,0)$ und
+$(-1,0)$. Hesse-Matrix $\bm H_f=\operatorname{diag}(6x_1,\ 2)$:
+\begin{itemize}
+\item bei $(1,0)$: $\operatorname{diag}(6,2)$, positiv definit, also lokales Minimum mit $f=-2$;
+\item bei $(-1,0)$: $\operatorname{diag}(-6,2)$, indefinit, also Sattelpunkt.
+\end{itemize}
+Ein globales Minimum gibt es nicht, denn $f\to-\infty$ für $x_1\to-\infty$.
+\end{beispiel}
+
+\paragraph{Quadratische Funktionen.} Für $f(\x)=\frac12\x^\top\bm H\x-\bm b^\top\x+c$ mit
+konstanter, positiv definiter Matrix $\bm H$ ist der einzige stationäre Punkt
+$\x^*=\bm H^{-1}\bm b$ automatisch das globale Minimum. Quadratische Funktionen sind das
+wichtigste Testproblem für Algorithmen, weil sich jede glatte Funktion nahe einem Minimum so
+verhält.
+
+\paragraph{Vorsicht bei Schnitten.} Dass $f$ entlang jeder Geraden durch einen Punkt dort ein
+Minimum hat, beweist noch kein lokales Minimum: Es gibt Funktionen, die entlang gekrümmter Wege,
+etwa einer Parabel, abfallen. Die Bedingungen mit Gradient und Hesse-Matrix sind deshalb der
+sichere Weg.
+
+\section{Abstiegsverfahren}
+
+Meist lässt sich $\nabla f=\bm0$ nicht geschlossen lösen, oder $f$ liegt nur als Simulation vor.
+Dann iteriert man
+\[ \x^{(k+1)}=\x^{(k)}+\alpha^{(k)}\bm s^{(k)} \]
+mit einer \textbf{Abstiegsrichtung}\index{abstiegsrichtung@Abstiegsrichtung} $\bm s^{(k)}$ ($\nabla f^\top\bm s<0$) und einer
+\textbf{Schrittweite}\index{schrittweite@Schrittweite} $\alpha^{(k)}>0$. Man bricht ab, wenn sich $f$ oder $\x$ kaum noch ändert
+oder der Gradient klein ist: $|f^{(k)}-f^{(k+1)}|<\epsilon_F$, $\|\x^{(k)}-\x^{(k+1)}\|<\epsilon_X$,
+$\|\nabla f\|<\epsilon_D$, und begrenzt zusätzlich die Zahl der Iterationen.
+
+\paragraph{Gradientenverfahren.} $\bm s^{(k)}=-\nabla f(\x^{(k)})$, die Richtung des steilsten
+Abstiegs. Mit \emph{exakter} Liniensuche steht jeder neue Gradient senkrecht auf der letzten
+Richtung; bei langgestreckten Höhenlinien läuft das Verfahren deshalb im Zickzack und konvergiert
+nur linear, mit dem Faktor $(\kappa-1)/(\kappa+1)$ pro Schritt, wobei $\kappa=\lambda_{\max}/\lambda_{\min}$
+die Konditionszahl der Hesse-Matrix ist.
+
+\paragraph{Konjugierte Gradienten (CG).} Man mischt in die neue Richtung einen Teil der alten:
+\[ \bm s^{(0)}=-\nabla f^{(0)},\qquad \bm s^{(k)}=-\nabla f^{(k)}+\beta^{(k)}\bm s^{(k-1)},\qquad
+   \beta^{(k)}=\frac{\|\nabla f^{(k)}\|^2}{\|\nabla f^{(k-1)}\|^2}\quad\text{(Fletcher-Reeves)}. \]
+Die Richtungen sind dann bezüglich $\bm H$ \emph{konjugiert}, $\bm s^{(i)\top}\bm H\bm s^{(j)}=0$:
+Ein Schritt macht den Fortschritt der vorigen nicht zunichte. Für eine quadratische Funktion mit
+exakter Liniensuche ist CG nach höchstens $n$ Schritten am Ziel, und das nur mit Gradienten.
+
+\paragraph{Newton-Verfahren.} Die Richtung minimiert die quadratische Taylor-Näherung:
+\[ \bm H_f(\x^{(k)})\,\bm s^{(k)}=-\nabla f(\x^{(k)}),\qquad\alpha^{(k)}=1. \]
+Man löst das Gleichungssystem, statt die Hesse-Matrix zu invertieren. Bei quadratischem $f$ ist
+man nach einem Schritt am Ziel, allgemein konvergiert das Verfahren nahe dem Minimum quadratisch.
+Nachteile: Die Hesse-Matrix ist teuer, sie muss positiv definit sein (sonst ist $\bm s$ keine
+Abstiegsrichtung), und an einem stationären Punkt, etwa einem Sattel, bleibt das Verfahren
+einfach stehen, weil $\nabla f=\bm0$.
+
+\paragraph{Quasi-Newton-Verfahren.} Sie bauen eine Näherung der (inversen) Hesse-Matrix aus den
+beobachteten Gradientenänderungen schrittweise auf. Das bekannteste ist BFGS. Sie verbinden die
+geringen Kosten des Gradientenverfahrens mit fast der Geschwindigkeit des Newton-Verfahrens.
+Für Kleinste-Quadrate-Probleme $f=\frac12\|\bm r(\x)\|^2$ ersetzt das
+\textbf{Gauß-Newton-Verfahren}\index{gauss-newton-verfahren@Gauß-Newton-Verfahren} die Hesse-Matrix durch
+$\bm J^\top\bm J$ und braucht nur die ersten Ableitungen von $\bm r$. Damit die Richtung
+abwärts zeigt, muss die Näherung in jedem Fall positiv definit sein.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,width=10.5cm,height=6.2cm,xlabel={$x_1$},ylabel={$x_2$},xmin=-2.6,xmax=3.4,ymin=-0.9,ymax=2.3,
+    legende oben=3,unbounded coords=jump]
+  \addplot[gray!45,line width=0.5pt,forget plot] table[x=x,y=y]{daten/so_hoehen.dat};
+  \addplot[haupt,mark=*,mark size=1.3pt,line width=0.9pt] table[x=x,y=y]{daten/so_grad.dat};
+  \addlegendentry{Gradient, exakte Liniensuche}
+  \addplot[gruen,mark=square*,mark size=1.6pt,line width=1.1pt] table[x=x,y=y]{daten/so_cg.dat};
+  \addlegendentry{konjugierte Gradienten}
+  \addplot[akzent,dashed,mark=*,mark size=1.6pt,line width=1.1pt] table[x=x,y=y]{daten/so_newton.dat};
+  \addlegendentry{Newton}
+\end{axis}
+\end{tikzpicture}
+\caption{Minimierung von $f=x_1^2+x_1x_2+4x_2^2-3x_1-4x_2$ ab $(-2,2)$. Das Gradientenverfahren
+macht rechte Winkel und braucht viele Schritte, CG ist nach zwei Schritten ($n=2$) im Minimum
+$(\frac43,\frac13)$, Newton nach einem.}
+\label{fig:socg}
+\end{figure}
+
+\paragraph{Ableitungen numerisch.} Liegt $f$ nur als Programm vor, nähert man den Gradienten mit
+Differenzenquotienten,
+$\partial f/\partial x_i\approx\big(f(\x)-f(\x-\delta_i\bm e_i)\big)/\delta_i$. Das kostet $n$
+zusätzliche Auswertungen pro Gradient und ist nur auf etwa die halbe Stellenzahl genau. Exakte
+Ableitungen eines Programms liefert das algorithmische Differenzieren (Teil~VII).
+
+\section{Liniensuche}
+
+Ist die Richtung gewählt, bleibt ein eindimensionales Problem:
+$\tilde f(\alpha)=f(\x^{(k)}+\alpha\bm s^{(k)})\to\min$. Die Ableitung am Start kennt man bereits
+aus der Kettenregel, $\tilde f'(0)=\nabla f^\top\bm s$.
+\begin{itemize}
+\item \textbf{Exakt}\index{exakt@Exakt}: $\tilde f'(\alpha)=0$. Für eine quadratische Funktion ergibt sich
+  $\alpha=-\nabla f^\top\bm s/(\bm s^\top\bm H\bm s)$.
+\item \textbf{Parabelinterpolation}\index{parabelinterpolation@Parabelinterpolation}: Aus $\tilde f(0)$, $\tilde f'(0)$ und einem weiteren Wert
+  $\tilde f(\beta)$ legt man eine Parabel und nimmt deren Minimum. Schnell, wenn $\tilde f$
+  ungefähr quadratisch ist.
+\item \textbf{Goldener Schnitt}\index{goldener schnitt@Goldener Schnitt}: Intervallschachtelung ohne Ableitungen. Man hält zwei
+  Innenpunkte im Verhältnis $\frac12(\sqrt5-1)\approx0.618$, vergleicht ihre Funktionswerte und
+  verwirft den Teil jenseits des schlechteren. Wegen des speziellen Verhältnisses kann ein
+  Innenpunkt im nächsten Schritt wiederverwendet werden, sodass jeder Schritt nur eine neue
+  Auswertung kostet und das Intervall um den Faktor 0.618 schrumpft.
+\item \textbf{Armijo-Regel}\index{armijo-regel@Armijo-Regel}: In der Praxis sucht man oft nicht das exakte Minimum, sondern probiert
+  $\alpha=1,\frac12,\frac14,\dots$, bis $f$ ausreichend gesunken ist:
+  $f(\x+\alpha\bm s)\le f(\x)+\gamma\alpha\nabla f^\top\bm s$ mit kleinem $\gamma$. Das sichert die
+  Konvergenz von Newton-artigen Verfahren auch weit weg vom Optimum.
+\end{itemize}
+
+\begin{beispiel}[Goldener Schnitt]
+Erster Schritt in Abbildung~\ref{fig:socg}: $\bm s=-\nabla f(-2,2)=(5,-10)^\top$, exakt wäre
+$\alpha=\frac16$. Der Goldene Schnitt auf $[0,1]$ liefert die Intervalle $[0,1]$, $[0,0.618]$,
+$[0,0.382]$, $[0,0.236]$, $[0.090,0.236]$, \dots{} und schließt das Optimum nach fünf
+Auswertungen auf ein Intervall der Länge $0.15$ ein.
+\end{beispiel}
+
+\section{Verfahren ohne Ableitungen}
+
+\paragraph{Koordinatensuche.} Man optimiert reihum entlang der Koordinatenachsen. Einfach, aber
+bei schräg liegenden Tälern sehr langsam.
+
+\paragraph{Simplexverfahren nach Nelder und Mead.} (Nicht zu verwechseln mit dem Simplex-Algorithmus
+der linearen Optimierung.) Man arbeitet mit $n+1$ Punkten, einem \glqq Simplex\grqq, im
+$\R^2$ einem Dreieck. Sortiert nach $f(\x^{(1)})\le\dots\le f(\x^{(n+1)})$ wird der schlechteste
+Punkt am Schwerpunkt $\x^{(S)}$ der übrigen gespiegelt:
+\[ \x^{(R)}=\x^{(S)}+(\x^{(S)}-\x^{(n+1)}). \]
+Ist der gespiegelte Punkt sehr gut, versucht man weiter zu gehen (\emph{Expansion}), ist er
+schlecht, geht man weniger weit (\emph{Kontraktion}); hilft nichts davon, zieht man alle Punkte
+zum besten hin zusammen (\emph{Schrumpfen}). So kriecht das Dreieck den Hang hinab, passt
+seine Form dem Gelände an und wird im Minimum klein.
+
+\begin{center}
+\begin{tikzpicture}[scale=1.3]
+  \coordinate (b) at (0,0); \coordinate (g) at (1.6,0.3); \coordinate (w) at (0.5,1.6);
+  \coordinate (s) at ($(b)!0.5!(g)$);
+  \fill[haupt!10] (b) -- (g) -- (w) -- cycle; \draw[haupt,line width=0.9pt] (b) -- (g) -- (w) -- cycle;
+  \coordinate (r) at ($(s)!-1!(w)$); \coordinate (e) at ($(s)!-2!(w)$); \coordinate (c) at ($(s)!-0.5!(w)$);
+  \draw[gray,dashed] (w) -- (e);
+  \draw[akzent,line width=0.8pt,dashed] (b) -- (r) -- (g);
+  \foreach \p/\n/\a in {b/{$\x^{(1)}$ (bester)}/left,g/{$\x^{(2)}$}/right,w/{$\x^{(3)}$ (schlechtester)}/above}
+    {\fill[haupt] (\p) circle (1.8pt) node[\a,font=\scriptsize] {\n};}
+  \fill (s) circle (1.4pt) node[below left,font=\scriptsize] {$\x^{(S)}$};
+  \fill[akzent] (r) circle (1.8pt) node[left,font=\scriptsize] {Reflexion};
+  \fill[gruen] (e) circle (1.8pt) node[right,font=\scriptsize] {Expansion};
+  \fill[tuerkis] (c) circle (1.8pt) node[right,font=\scriptsize] {Kontraktion};
+\end{tikzpicture}
+\end{center}
+
+\paragraph{Evolutionäre Algorithmen.} Eine \emph{Population} von Lösungskandidaten wird bewertet,
+die besten werden ausgewählt (Selektion), paarweise kombiniert (z.\,B.\ gemittelt) und zufällig
+verändert (Mutation). Seltene große Mutationen helfen, lokale Minima zu verlassen. Solche
+Verfahren brauchen viele Funktionsauswertungen, kommen aber mit unstetigen, verrauschten und
+vielgipfeligen Gütefunktionen zurecht.
+
+\paragraph{Simulated Annealing.} Nach dem Vorbild des langsamen Abkühlens eines Metalls akzeptiert
+man von einem Zufallsschritt nicht nur Verbesserungen, sondern auch Verschlechterungen $\Delta f>0$,
+und zwar mit der Wahrscheinlichkeit
+\[ P(\text{Annahme})=e^{-\Delta f/T}. \]
+Bei hoher \glqq Temperatur\grqq{} $T$ springt das Verfahren fast beliebig umher und kann Täler
+verlassen; wird $T$ langsam gesenkt, setzt es sich im tiefsten Tal fest. Dieselbe
+Boltzmann-Gewichtung begegnet uns bei der Softmax-Policy (Teil~IX) und bei MPPI (Teil~VII).
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,width=8cm,height=4.6cm,xlabel={Verschlechterung $\Delta f$},ylabel={$P$(Annahme)},xmin=0,xmax=4,ymin=0,ymax=1.05,legend pos=north east]
+  \addplot[haupt,line width=1.1pt,domain=0:4,samples=60] {exp(-x/2)}; \addlegendentry{$T=2$}
+  \addplot[gruen,line width=1.1pt,domain=0:4,samples=60] {exp(-x/0.7)}; \addlegendentry{$T=0.7$}
+  \addplot[akzent,line width=1.1pt,domain=0:4,samples=60] {exp(-x/0.2)}; \addlegendentry{$T=0.2$}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+
+% =====================================================================
+\chapter{Beschränkte nichtlineare Optimierung}\label{kap:sobeschr}\index{beschraenkte nichtlineare optimierung@Beschränkte nichtlineare Optimierung}
+% =====================================================================
+
+Mit Nebenbedingungen gilt im Minimum im Allgemeinen \emph{nicht} mehr $\nabla f=\bm0$: Der
+Gradient darf ungleich null sein, solange jede Abstiegsrichtung aus dem zulässigen Bereich
+herausführt.
+
+\section{Gleichungsnebenbedingungen}
+
+Betrachtet wird $\min f(\x)$ unter $\bm g(\x)=\bm0$ mit $n$ Variablen und $m<n$ Gleichungen. Es
+gibt drei gleichwertige Wege.
+
+\paragraph{1. Auflösen und Einsetzen.} Man löst die Nebenbedingungen nach $m$ Variablen auf,
+setzt sie in $f$ ein und hat ein unbeschränktes Problem mit $n-m$ Variablen. Das ist der
+schnellste Weg, wenn das Auflösen gelingt, typischerweise bei linearen Nebenbedingungen.
+
+\paragraph{2. Zulässige Variationen.} Eine kleine Verschiebung $\bm d$ hält die Nebenbedingungen
+(in erster Näherung) ein, wenn $\bm J_g(\x^*)\,\bm d=\bm0$; $\bm J_g$ ist die Jacobi-Matrix von
+$\bm g$. Solche $\bm d$ heißen \textbf{zulässige Variationen}\index{zulaessige variation@zulässige Variation}; sie zeigen tangential an die Fläche
+$\bm g=\bm0$. Im Minimum darf $f$ in keine zulässige Richtung fallen:
+\[ \nabla f(\x^*)^\top\bm d=0\qquad\text{für alle $\bm d$ mit } \bm J_g(\x^*)\bm d=\bm0. \]
+
+\paragraph{3. Lagrange-Funktion.} Die Bedingung oben besagt, dass $\nabla f$ senkrecht auf allen
+Tangentialrichtungen steht, also im Raum liegt, den die Gradienten der Nebenbedingungen
+aufspannen: $\nabla f(\x^*)=-\sum_i\lambda_i\nabla g_i(\x^*)$. Mit der \textbf{Lagrange-Funktion}\index{lagrange-funktion@Lagrange-Funktion}
+\[ L(\x,\bm\lambda)=f(\x)+\bm\lambda^\top\bm g(\x) \]
+lautet das ganz kompakt:
+\begin{satz}[Lagrange-Bedingung]
+Ist $\x^*$ ein lokales Minimum (und sind die $\nabla g_i(\x^*)$ linear unabhängig), dann gibt es
+Multiplikatoren $\bm\lambda^*$ mit
+\[ \nabla_{\x}L(\x^*,\bm\lambda^*)=\nabla f(\x^*)+\sum_{i=1}^m\lambda_i^*\nabla g_i(\x^*)=\bm0,\qquad \bm g(\x^*)=\bm0. \]
+\end{satz}
+Das sind $n+m$ Gleichungen für $n+m$ Unbekannte. Der Punkt ist ein Sattelpunkt von $L$, kein
+Minimum, denn $L$ ist linear in $\bm\lambda$. Die drei Wege haben $n-m$, $n$ und $n+m$ Gleichungen;
+der Lagrange-Weg ist der größte, aber der systematischste und der einzige, der sich gut
+verallgemeinern lässt.
+
+\paragraph{Hinreichende Bedingung.} Ist zusätzlich die Hesse-Matrix der Lagrange-Funktion
+$\bm H_L=\nabla^2_{\x}L(\x^*,\bm\lambda^*)$ auf den zulässigen Variationen positiv definit,
+$\bm d^\top\bm H_L\bm d>0$ für alle $\bm d\ne\bm0$ mit $\bm J_g\bm d=\bm0$, liegt ein strenges
+lokales Minimum vor. Anders als ohne Nebenbedingungen muss die Krümmung nur in den erlaubten
+Richtungen positiv sein.
+
+\begin{beispiel}[Getränkedose mit minimalem Blechverbrauch]
+Eine zylindrische Dose soll $V=1000$\,cm$^3$ fassen und dabei möglichst wenig Blech brauchen.
+Variablen: Radius $r$ und Höhe $h$. Gütefunktion: Oberfläche $A=2\pi r^2+2\pi rh$.
+Nebenbedingung: $g=\pi r^2h-V=0$.
+
+\emph{Einsetzen:} $h=V/(\pi r^2)$ gibt $A(r)=2\pi r^2+2V/r$. Aus $A'(r)=4\pi r-2V/r^2=0$ folgt
+$r^3=V/(2\pi)$, also $r=5.42$\,cm und $h=10.84$\,cm. Weil $A''=4\pi+4V/r^3>0$, ist es ein Minimum
+mit $A=554$\,cm$^2$.
+
+\emph{Lagrange:} $L=2\pi r^2+2\pi rh+\lambda(\pi r^2h-V)$.
+\[ \frac{\partial L}{\partial h}=2\pi r+\lambda\pi r^2=0\ \Rightarrow\ \lambda=-\frac2r,\qquad
+   \frac{\partial L}{\partial r}=4\pi r+2\pi h+2\lambda\pi rh=0\ \Rightarrow\ 4\pi r-2\pi h=0. \]
+Also $h=2r$: Die optimale Dose ist so hoch, wie sie breit ist, unabhängig vom Volumen. Mit der
+Nebenbedingung folgt derselbe Radius wie oben.
+
+\emph{Bedeutung von $\lambda$:} Der optimale Blechverbrauch wächst mit dem Volumen wie
+$dA^*/dV=-\lambda=2/r=0.37$\,cm$^2$ pro cm$^3$. Der Multiplikator ist der Preis der
+Nebenbedingung, genau wie der Schattenpreis im LP.
+\end{beispiel}
+
+\section{Ungleichungen: die KKT-Bedingungen}
+
+Mit Ungleichungen $h_j(\x)\le0$ erweitert man die Lagrange-Funktion um Multiplikatoren $\mu_j$:
+\[ L(\x,\bm\lambda,\bm\mu)=f(\x)+\bm\lambda^\top\bm g(\x)+\bm\mu^\top\bm h(\x). \]
+\begin{satz}[Karush-Kuhn-Tucker]
+Ist $\x^*$ ein lokales Minimum (und gilt eine Regularitätsbedingung, z.\,B.\ LICQ), so gibt es
+$\bm\lambda^*,\bm\mu^*$ mit
+\[ \nabla_{\x}L=\bm0,\qquad\bm g(\x^*)=\bm0,\qquad\bm h(\x^*)\le\bm0,\qquad\bm\mu^*\ge\bm0,\qquad\mu_j^*h_j(\x^*)=0\ \ \forall j. \]
+\end{satz}
+Die letzte Bedingung, die \textbf{Komplementarität}\index{komplementaritaet@Komplementarität}, ist der Kern: Entweder liegt das Minimum im
+Inneren bezüglich der Ungleichung ($h_j<0$), dann spielt sie keine Rolle ($\mu_j=0$); oder es liegt
+auf dem Rand ($h_j=0$), dann wirkt sie wie eine Gleichung, deren Multiplikator aber nicht negativ
+sein darf: Die Nebenbedingung darf nur \glqq drücken\grqq, nicht \glqq ziehen\grqq. Die
+KKT-Bedingungen sind notwendig, aber nicht konstruktiv: Man muss raten, welche Ungleichungen aktiv
+sind, und die Fälle durchprobieren.
+
+\begin{beispiel}[Projektion auf eine Halbebene]
+$\min(x_1-2)^2+(x_2-1)^2$ unter $h=x_1+x_2-2\le0$. Das unbeschränkte Minimum $(2,1)$ verletzt die
+Ungleichung, also ist sie aktiv. Aus $\nabla_{\x}L=\big(2(x_1-2)+\mu,\ 2(x_2-1)+\mu\big)=\bm0$ und
+$x_1+x_2=2$ folgt $x_1-2=x_2-1$, also $\x^*=(1.5,\ 0.5)$ und $\mu=1\ge0$: ein KKT-Punkt, und weil
+das Problem konvex ist, das globale Minimum. Geometrisch ist $\x^*$ der Punkt der Halbebene, der
+$(2,1)$ am nächsten liegt.
+\end{beispiel}
+
+\paragraph{LICQ.} Die \emph{Linear Independence Constraint Qualification} fordert, dass die
+Gradienten aller Gleichungen und aller aktiven Ungleichungen in $\x^*$ linear unabhängig
+sind. Ohne eine solche Regularitätsbedingung können die KKT-Bedingungen in einem Minimum
+verletzt sein, etwa wenn sich zwei Nebenbedingungen nur berühren.
+
+\paragraph{Zweite Ordnung.} Wie bei Gleichungen muss außerdem die Hesse-Matrix der
+Lagrange-Funktion auf allen Richtungen, in denen keine aktive Nebenbedingung verletzt wird,
+positiv (semi)definit sein.
+
+\begin{beispiel}[KKT von Hand]
+\[ \min_{x_1,x_2}\ x_1+x_2\quad\text{u.\,d.\,N.}\quad h(\x)=x_1^2+x_2^2-2\le0. \]
+Gesucht ist der Punkt im Kreis mit Radius $\sqrt2$, an dem $x_1+x_2$ am kleinsten ist.
+Lagrange-Funktion: $L=x_1+x_2+\mu(x_1^2+x_2^2-2)$. Stationarität:
+$1+2\mu x_1=0$, $1+2\mu x_2=0$. Wäre $\mu=0$, ergäbe sich $1=0$; also ist $\mu>0$ und die
+Nebenbedingung aktiv: $x_1=x_2=-1/(2\mu)$ und $x_1^2+x_2^2=2$, also $x_1=x_2=-1$ und
+$\mu=\frac12\ge0$. LICQ: $\nabla h=(-2,-2)^\top\ne\bm0$, erfüllt. Weil die Kosten linear und
+der Kreis konvex ist, ist $\x^*=(-1,-1)$ das globale Minimum mit $f^*=-2$. Der
+Schattenpreis $\mu=\frac12$ sagt: Erlaubt man $x_1^2+x_2^2\le2+\Delta$, sinken
+die optimalen Kosten um etwa $\Delta/2$.
+\begin{center}
+\begin{tikzpicture}[scale=1.0]
+  \fill[haupt!10] (0,0) circle (1.414);
+  \draw[haupt,line width=1pt] (0,0) circle (1.414);
+  \foreach \c in {-3,-2,-1,0,1,2} \draw[gray!60,dashed] ({\c/2-1.3},{\c/2+1.3}) -- ({\c/2+1.3},{\c/2-1.3});
+  \draw[akzent,line width=1.2pt] (-2.3,0.3) -- (0.3,-2.3);
+  \fill[akzent] (-1,-1) circle (2.5pt) node[below=9pt,font=\small,akzent!80!black] {$\x^*$};
+  \draw[-{Stealth},line width=0.9pt] (-1,-1) -- (-1.6,-1.6) node[left,font=\scriptsize] {$\nabla h$};
+  \draw[-{Stealth},line width=0.9pt,gruen] (-1,-1) -- (-0.4,-0.4) node[left=2pt,yshift=2pt,font=\scriptsize] {$\nabla f$};
+  \draw[-{Stealth},line width=0.4pt] (-2.4,0) -- (2.2,0) node[right,font=\small] {$x_1$};
+  \draw[-{Stealth},line width=0.4pt] (0,-2.4) -- (0,2.2) node[above,font=\small] {$x_2$};
+  \node[font=\scriptsize,haupt] at (0.6,0.6) {$X$};
+\end{tikzpicture}
+\end{center}
+Gestrichelt: Höhenlinien von $f$; grün die tiefste, die $X$ noch berührt. Im Optimum
+sind $\nabla f$ und $\nabla h$ entgegengesetzt gerichtet, $\nabla f=-\mu\nabla h$.
+\end{beispiel}
+
+In der Literatur schreibt man die Ungleichungen oft als $\bm h\ge\bm0$ und die
+Lagrange-Funktion mit Minuszeichen. Inhaltlich ändert sich nichts; dieses Buch bleibt bei $\bm h\le\bm0$.
+
+\section{Straf- und Barriereverfahren}\index{straffunktion@Straffunktion}
+
+Lagrange und KKT verlangen explizite Formeln und lösen das Problem nicht konstruktiv. Die
+\textbf{Sequential Unconstrained Minimization Technique}\index{sequential unconstrained minimization technique@Sequential Unconstrained Minimization Technique} (SUMT) ersetzt das beschränkte Problem
+deshalb durch eine Folge unbeschränkter Ersatzprobleme, die man mit den Verfahren aus
+Kapitel~\ref{kap:sounbeschr} löst.
+
+\paragraph{Straffunktion.} Verletzungen der Nebenbedingungen werden bestraft:
+\[ \phi(\x,\sigma)=f(\x)+\sigma\sum_ig_i^2(\x)+\sigma\sum_j\big(\max(0,h_j(\x))\big)^2. \]
+Für Ungleichungen darf man nicht einfach quadrieren, sonst würde auch der erlaubte Bereich
+$h_j<0$ bestraft; der $\max$-Term wirkt nur bei Verletzung. Für $\sigma\to\infty$ konvergiert die
+Lösung gegen die des beschränkten Problems. Die Ersatzlösung verletzt die Nebenbedingungen aber
+immer ein wenig, und bei großem $\sigma$ wird das Tal um $\bm g=\bm0$ eng und steil, also numerisch
+schwierig. Deshalb steigert man $\sigma$ schrittweise und startet jeweils bei der vorigen Lösung.
+
+\begin{beispiel}[Strafterm]
+$\min x_1^2+x_2^2$ unter $x_1+x_2=2$, Lösung $(1,1)$. Mit
+$\phi=x_1^2+x_2^2+\sigma(x_1+x_2-2)^2$ ist das Minimum aus Symmetriegründen $x_1=x_2=t$ mit
+$t=2\sigma/(1+2\sigma)$: $0.5$ für $\sigma=0.5$, $0.8$ für $\sigma=2$, $0.95$ für $\sigma=10$. Die
+Nebenbedingung wird erst im Grenzfall erfüllt.
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,width=8.5cm,height=4.8cm,xlabel={$t=x_1=x_2$},ylabel={$\phi$},xmin=0,xmax=1.5,ymin=0,ymax=6,legend pos=north west]
+  \addplot[haupt,line width=1.1pt,domain=0:1.5,samples=60] {2*x^2+0.5*(2*x-2)^2}; \addlegendentry{$\sigma=0.5$}
+  \addplot[gruen,line width=1.1pt,domain=0:1.5,samples=60] {2*x^2+2*(2*x-2)^2}; \addlegendentry{$\sigma=2$}
+  \addplot[akzent,line width=1.1pt,domain=0:1.5,samples=100] {2*x^2+10*(2*x-2)^2}; \addlegendentry{$\sigma=10$}
+  \addplot[gray,dashed] coordinates {(1,0)(1,6)};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+\end{beispiel}
+
+\paragraph{Barrierefunktion.} Statt Verletzungen zu bestrafen, verhindert man sie: Ein Term wie
+$\sigma\sum_j1/(-h_j(\x))$ oder $-\sigma\sum_j\ln(-h_j(\x))$ wird am Rand unendlich groß. Der
+Startpunkt muss zulässig sein, und alle Iterierten bleiben es. Hier lässt man $\sigma\to0$
+gehen.
+
+\begin{beispiel}[Barriere]
+$\min(x-2)^2$ u.\,d.\,N.\ $x\le1$. Das Optimum liegt am Rand, $x^*=1$. Mit Barriere
+$-\sigma\ln(1-x)$ liegt das Minimum bei $x=\wBarrA$ ($\sigma=1$), $\wBarrB$ ($\sigma=0.3$) und
+$\wBarrC$ ($\sigma=0.05$) und nähert sich mit $\sigma\to0$ dem Rand von innen.
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,width=9cm,height=5cm,xlabel={$x$},ylabel={Kosten},xmin=-0.5,xmax=1.02,ymin=0,ymax=8,legend pos=north east]
+  \addplot[black,dashed,line width=0.8pt] table[x=x,y=f]{daten/barriere.dat};
+  \addlegendentry{$(x-2)^2$}
+  \addplot[haupt] table[x=x,y=t1]{daten/barriere.dat};
+  \addlegendentry{$\sigma=1$}
+  \addplot[tuerkis] table[x=x,y=t03]{daten/barriere.dat};
+  \addlegendentry{$\sigma=0.3$}
+  \addplot[akzent] table[x=x,y=t005]{daten/barriere.dat};
+  \addlegendentry{$\sigma=0.05$}
+  \addplot[rot,line width=0.6pt] coordinates {(1,0)(1,8)};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+\end{beispiel}
+
+\begin{merke}
+Drei Wege, Nebenbedingungen zu behandeln: eliminieren (Einsetzen), mit Multiplikatoren
+erfassen (Lagrange, KKT) oder in die Gütefunktion verlagern (Straf- und Barrierefunktionen).
+Aus einer gegebenen Ersatzfunktion $\phi$ liest man die Bestandteile wieder ab: Terme ohne
+$\sigma$ sind $f$, Terme $\sigma(\cdot)^2$ Gleichungen, Terme $\sigma\max(0,\cdot)^2$ Ungleichungen.
+\end{merke}
+
+\section{SQP und Innere-Punkte-Verfahren}\index{sequentielle quadratische programmierung@sequentielle quadratische Programmierung}
+
+Moderne Löser verbinden die Multiplikatoren mit dem Newton-Verfahren. Zwei Verfahren haben sich
+durchgesetzt; beide sind auch die Grundlage der optimalen Regelung in Teil~VII, weil sie schnell
+konvergieren und die Struktur der Probleme gut ausnutzen.
+
+\paragraph{Sequentielle quadratische Programmierung (SQP).} Man wendet das Newton-Verfahren auf die
+KKT-Bedingungen an. In jedem Schritt
+entsteht ein quadratisches Programm (QP): quadratisches Modell der Lagrange-Funktion,
+linearisierte Nebenbedingungen. Seine Lösung liefert die Schrittrichtung, eine Liniensuche die
+Schrittweite.
+
+\paragraph{Innere-Punkte-Verfahren.}\index{innere-punkte-verfahren@Innere-Punkte-Verfahren} Die schwierige Komplementarität $\mu_jh_j=0$ wird zu
+$\mu_jh_j=-\sigma$ mit einem kleinen $\sigma>0$ geglättet. Das ist gleichwertig zur
+logarithmischen Barriere: Im Minimum von
+\[ f(\x)-\sigma\sum_j\ln(-h_j(\x)) \]
+ist $\nabla f+\sum_j\mu_j\nabla h_j=\bm0$ mit $\mu_j=-\sigma/h_j>0$.
+Man löst die geglätteten Probleme mit Newton und verkleinert
+$\sigma$ schrittweise; die Lösungen laufen auf dem \emph{zentralen Pfad} durch das Innere des
+zulässigen Bereichs zum Optimum.
+
+% =====================================================================
+\chapter{Multikriterielle Optimierung}\index{multikriterielle optimierung@Multikriterielle Optimierung}
+% =====================================================================
+
+\section{Pareto-Optimalität}\index{pareto-optimalitaet@Pareto-Optimalität}
+
+Oft gibt es nicht ein Ziel, sondern mehrere, die sich widersprechen: geringe Kosten und geringe
+Verluste, schnelle Regelung und wenig Stellaufwand. Die Gütefunktion ist dann ein Vektor
+$\bm f(\x)=(f_1(\x),\dots,f_p(\x))^\top$, und meist gibt es kein $\x$, das alle Komponenten
+zugleich minimiert.
+
+\begin{definition}[Effiziente Lösung]
+$\hat\x\in X$ heißt \textbf{effizient}\index{effizient} (\textbf{Pareto-optimal}\index{pareto-optimal@Pareto-optimal}), wenn es kein $\x\in X$ gibt, das
+in allen Kriterien mindestens so gut und in einem echt besser ist. Die Menge aller effizienten
+Lösungen ist $X_E$. Ihr Bild im Raum der Kriterien heißt \textbf{nicht dominierte Menge}\index{nicht dominierte menge@nicht dominierte Menge} oder
+\textbf{Pareto-Front}\index{pareto-front@Pareto-Front} $Y_N\subseteq Y=\bm f(X)$.
+\end{definition}
+
+Bei zwei Kriterien ist $Y_N$ der \glqq linke untere Rand\grqq{} des Bildbereichs $Y$
+(Abbildung~\ref{fig:pareto}). Jeder Punkt darauf ist ein fairer Kompromiss; welchen man wählt,
+ist eine Entscheidung, die einem die Mathematik nicht abnimmt. Das Minimum jedes einzelnen Kriteriums
+liegt auf der Front und markiert ihr Ende. Die Front lässt sich im Allgemeinen nur punktweise
+berechnen: indem man das Problem auf ein skalares zurückführt.
+
+\section{Skalarisierung}
+
+\paragraph{Gewichtete Summe.} $\bar f(\x)=\sum_jw_jf_j(\x)$ mit $w_j\ge0$. Bei zwei Kriterien sind
+die Höhenlinien Geraden mit der Steigung $-w_1/w_2$; das Optimum ist der Punkt, an dem eine
+solche Gerade die Front berührt. Verändert man die Gewichte, wandert der Berührpunkt. Schwäche:
+Ist die Front nicht konvex, erreicht man ihre eingebuchteten Teile mit keiner Gewichtung
+(Abbildung~\ref{fig:pareto} rechts).
+
+\paragraph{Gewichtetes Maximum.} $\bar f(\x)=\max_j\big(w_jf_j(\x)\big)$ optimiert das schlechteste
+Kriterium. Es erreicht jeden Punkt der Front, auch bei nicht konvexer Form; die Funktion hat aber
+Knicke, und die Lösung liegt gerade dort.
+
+\paragraph{Flexible Schranken.} $\bar f(\x)=e^{f_1(\x)/w_1}+e^{f_2(\x)/w_2}$ ist eine glatte
+Alternative: Unterhalb von $w_j$ steigt ein Term kaum, oberhalb dominiert er. Die $w_j$ wirken wie
+weiche Obergrenzen.
+
+\paragraph{Abstand zum Utopiepunkt.} Der Utopiepunkt $(f_1^*,\dots,f_p^*)$ vereint die
+Einzeloptima und ist meist unerreichbar. Man minimiert den Abstand dazu,
+$\bar f(\x)=\sum_j\big(f_j(\x)-f_j^*\big)^2$.
+
+\paragraph{Ein Ziel als Nebenbedingung.} Man optimiert ein Kriterium und begrenzt die anderen,
+etwa: minimale Kosten bei höchstens 2\,\% Verlusten.
+
+\begin{beispiel}[Kabelquerschnitt]
+Ein Kabel mit Querschnitt $A$ (in normierten Einheiten) kostet $f_1=A$ und verursacht
+Leitungsverluste $f_2=1/A$. Weil es nur eine Variable gibt, ist der ganze Bildbereich effizient: Die Front ist die Hyperbel
+$f_2=1/f_1$, und sie ist konvex. Die gewichtete
+Summe $w_1A+w_2/A$ hat ihr Minimum bei $A^*=\sqrt{w_2/w_1}$; mit $w_1=w_2$ ist $A^*=1$, die Gerade
+$f_1+f_2=2$ berührt die Front im Punkt $(1,1)$. Wer die Verluste doppelt so stark gewichtet, wählt
+$A^*=\sqrt2$.
+\end{beispiel}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[halb,xlabel={$f_1$ (Kosten)},ylabel={$f_2$ (Verluste)},xmin=0,xmax=3.2,ymin=0,ymax=3.2]
+  \addplot[akzent,line width=1.6pt,domain=0.33:3,samples=60] {1/x};
+  \addplot[gruen,line width=0.9pt,dashed,domain=0:3] {2-x};
+  \addplot[only marks,mark=*,mark size=2pt,gruen] coordinates {(1,1)};
+  \node[font=\scriptsize,akzent!80!black] at (axis cs:2.4,0.65) {$Y_N=Y$};
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[halb,xlabel={$f_1$},ylabel={$f_2$},xmin=0,xmax=3.2,ymin=0,ymax=3.2]
+  \addplot[akzent,line width=1.6pt,smooth] coordinates {(0.3,2.8)(0.7,2.0)(1.3,1.8)(1.8,1.25)(2.1,0.7)(2.8,0.3)};
+  \addplot[gruen,line width=0.9pt,dashed,domain=0:3.2] {3.1-x};
+  \addplot[only marks,mark=*,mark size=2pt,gruen] coordinates {(0.3,2.8)(2.8,0.3)};
+  \addplot[only marks,mark=o,mark size=2.4pt,rot,line width=0.8pt] coordinates {(1.3,1.8)};
+  \node[font=\scriptsize,rot,anchor=south west] at (axis cs:1.35,1.85) {nicht erreichbar};
+\end{axis}
+\end{tikzpicture}
+\caption{Links: Kabelbeispiel mit konvexer Front, die gewichtete Summe (grün) berührt sie im
+Kompromiss $(1,1)$. Rechts: Bei einer eingebuchteten Front springt die gewichtete Summe zwischen
+den Endpunkten; der rote Punkt ist mit keiner Gewichtung erreichbar.}
+\label{fig:pareto}
+\end{figure}
+
+\section{Überblick}
+
+\begin{center}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{5.6cm}@{}}
+\toprule
+Problemklasse & Analytisch & Numerisch\\\midrule
+linear & Eckenvergleich & Simplex, Innere-Punkte-Verfahren\\
+unbeschränkt nichtlinear & $\nabla f=\bm0$, Hesse-Matrix & Gradient, CG, (Quasi-)Newton; Nelder-Mead, Evolution, Simulated Annealing\\
+beschränkt nichtlinear & Einsetzen, Lagrange, KKT & SUMT (Straf-, Barrierefunktion), SQP, Innere Punkte\\
+multikriteriell & Pareto-Front & Skalarisierung, dann wie oben\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Die Idee der gewichteten Summe begegnet uns in der optimalen Regelung wieder: Die Kosten
+$\x^\top\bm Q\x+\bm u^\top\bm R\bm u$ des LQR (Teil~VII) sind eine Skalarisierung der zwei Ziele
+\glqq kleiner Regelfehler\grqq{} und \glqq kleiner Stellaufwand\grqq. Wer $\bm Q$ und $\bm R$
+variiert, wandert auf einer Pareto-Front.

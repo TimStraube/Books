@@ -1,0 +1,36 @@
+% Rückseite (Buchrücken-Umschlag)
+\cleardoubleevenemptypage
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+  \shade[top color=haupt!85!black,bottom color=nacht]
+    (current page.south west) rectangle (current page.north east);
+  \begin{scope}[shift={(current page.south west)}]
+    \draw[white,opacity=0.05,line width=0.3pt,step=7mm] (0,0) grid (21,29.7);
+  \end{scope}
+  \fill[akzent] ($(current page.north west)+(2.2,-4.0)$) rectangle ++(1.6,0.14);
+  \node[anchor=north west,text=white,font=\sffamily\bfseries\fontsize{22}{27}\selectfont]
+    at ($(current page.north west)+(2.1,-4.4)$) {Vom unsicheren Signal zum sicheren Handeln};
+  \node[anchor=north west,text=white!88!haupt,font=\sffamily\normalsize,text width=15.5cm,align=justify]
+    at ($(current page.north west)+(2.2,-6.2)$) {%
+    Moderne elektrische und mechatronische Systeme messen mit verrauschten Sensoren, verhalten sich
+    nichtlinear, sollen optimal geregelt werden, müssen sich an veränderliche Bedingungen anpassen
+    und lernen zunehmend aus Erfahrung. Dieses Buch führt in die Gebiete ein, die dafür das Fundament
+    bilden, und erklärt sie so, dass man die Formeln nicht nur anwenden, sondern auch verstehen kann.\par\medskip
+    Jede Formel wird hergeleitet oder begründet, eigene Beispiele mit nachgerechneten Zahlen zeigen
+    den Gebrauch, und über hundert Plots und Diagramme machen das Verhalten der Verfahren sichtbar.
+    Ein abschließender Teil zeigt, wie eng die Gebiete zusammenhängen: von der Riccati-Gleichung, die
+    Kalman-Filter und LQR verbindet, bis zu Bellmans Prinzip, das in der optimalen Regelung ebenso
+    steckt wie im Reinforcement Learning.};
+  \node[anchor=north west,text=white,font=\sffamily\small,text width=15.5cm]
+    at ($(current page.north west)+(2.2,-15.6)$) {%
+    \textcolor{akzent!90!white}{\textbf{AUS DEM INHALT}}\par\smallskip
+    Wahrscheinlichkeit und Zufallsvariablen \textperiodcentered{} Zustandsraum, Beobachter, Bode und Nyquist \textperiodcentered{} Phasenebene, Grenzzyklen, Lyapunov
+    \textperiodcentered{} Sliding Mode Control \textperiodcentered{} Simplex, Lagrange und KKT
+    \textperiodcentered{} Kalman-, Unscented- und Partikelfilter \textperiodcentered{} Multi-Object Tracking
+    \textperiodcentered{} Wiener-Filter, LMS, Störkompensation \textperiodcentered{} Beamforming und MUSIC
+    \textperiodcentered{} LQR, MPC, Pontryagin \textperiodcentered{} MRAC, Self-Tuning Regulator, exakte Linearisierung
+    \textperiodcentered{} Markov-Entscheidungsprozesse, Q-Learning, PPO};
+  \node[anchor=south west,text=white,font=\sffamily\bfseries\LARGE]
+    at ($(current page.south west)+(2.2,2.2)$) {Tim Straube};
+\end{tikzpicture}
+\null

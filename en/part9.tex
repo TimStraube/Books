@@ -1,0 +1,664 @@
+% =====================================================================
+\part{Connections}
+% =====================================================================
+
+\chapter{One Equation, Many Faces: Riccati and the LQR}\label{kap:riccati}
+
+The nine subject parts of this book cover fields that largely grew up independently, each with its
+own notation and its own favourite examples. Read side by side, they turn out to share the same ideas,
+often under different names. This last part traces these connections. It introduces hardly any
+new material; instead it shows how much becomes familiar once a single idea has been understood.
+
+\begin{einordnung}{1,2,3,4,5}
+This part looks at the whole chain. It shows that estimation and decision rest on the same
+equations, and its last chapter follows the search drone all the way from the raw sensor
+signal to the action.
+\end{einordnung}
+
+We begin with the equation that occurs most frequently in this book, even if this is not obvious at
+first glance.
+
+\section{The Riccati equation in four parts}
+
+Let us place side by side the equations that appear in Parts V, VII, VIII and III:
+\begin{align*}
+&\text{LQR (Part VII):} && \bm P=\bm Q+\bm A^\top\bm P\bm A-\bm A^\top\bm P\bm B(\bm R+\bm B^\top\bm P\bm B)^{-1}\bm B^\top\bm P\bm A,\\
+&\text{Kalman filter (Part V):} && \bm P=\bm W+\bm A\bm P\bm A^\top-\bm A\bm P\bm C^\top(\bm V+\bm C\bm P\bm C^\top)^{-1}\bm C\bm P\bm A^\top,\\
+&\text{RLS (Parts V, VIII):} && \bm P\leftarrow\bm P-\bm P\bm\varphi(\lambda+\bm\varphi^\top\bm P\bm\varphi)^{-1}\bm\varphi^\top\bm P,\\
+&\text{Lyapunov (Part III):} && \bm P=\bm Q+\bm A^\top\bm P\bm A\quad\text{or}\quad\bm A^\top\bm P+\bm P\bm A=-\bm Q.
+\end{align*}
+The matrix $\bm P$ has a different meaning each time: for the LQR the cost-to-go $\x^\top\bm P\x$, for
+the Kalman filter the covariance of the estimation error, for RLS the covariance of the parameters,
+and for Lyapunov the Lyapunov function $\x^\top\bm P\x$. The Kalman equation is the stationary form of
+the covariance recursion: prediction $\bm P^-=\bm A\bm P\bm A^\top+\bm W$ and correction
+$\bm P=(\bm I-\bm K\bm C)\bm P^-$ executed one after the other and combined for the a-priori
+covariance.
+
+\paragraph{Lyapunov as a special case.} Setting $\bm B=\bm0$ in the LQR (no intervention possible),
+the subtraction term vanishes and the Lyapunov equation remains. It computes the cost
+$\sum_k\x_k^\top\bm Q\x_k$ caused by a \emph{given} stable system. The Riccati equation computes the
+cost of the \emph{best possible controlled} system; the subtraction term is what control saves. For the
+closed loop $\bm A_{cl}=\bm A-\bm B\bm K$ with the optimal $\bm K$, the Riccati equation can be
+rewritten as
+\[ \bm P=\bm A_{cl}^\top\bm P\bm A_{cl}+\bm Q+\bm K^\top\bm R\bm K, \]
+a Lyapunov equation for $\bm A_{cl}$. It follows immediately that the cost-to-go $V(\x)=\x^\top\bm P\x$
+is a Lyapunov function of the controlled system, since
+$V(\x_{k+1})-V(\x_k)=-\x_k^\top(\bm Q+\bm K^\top\bm R\bm K)\x_k<0$. Stability comes free with
+optimality.
+
+\paragraph{RLS as a special case.} RLS is a Kalman filter for a state that does not move: $\bm A=\bm I$,
+no process noise ($\bm W=\bm0$), measurement matrix $\bm C=\bm\varphi^\top$, measurement noise
+$\bm V=\lambda$. The forgetting factor acts like artificial process noise that prevents the covariance
+from shrinking to zero.
+
+\section{Duality of estimation and control}
+
+Comparing the LQR and Kalman equations symbol by symbol, they are identical under the substitution
+\[ \bm A\leftrightarrow\bm A^\top,\qquad\bm B\leftrightarrow\bm C^\top,\qquad\bm Q\leftrightarrow\bm W,\qquad\bm R\leftrightarrow\bm V,\qquad\bm K\leftrightarrow\bm L^\top. \]
+An optimal observer is thus an optimal controller for the ``transposed'' system. This
+\textbf{duality}\index{duality} runs through the entire theory:
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Control & Estimation\\\midrule
+controllability $(\bm A,\bm B)$ & observability $(\bm A,\bm C)$\\
+weight of the state error $\bm Q$ & process noise $\bm W$\\
+weight of the control effort $\bm R$ & measurement noise $\bm V$\\
+Riccati recursion backward in time & Riccati recursion forward in time\\
+pole placement for $\bm A-\bm B\bm K$ & pole placement for $\bm A-\bm L\bm C$\\
+\bottomrule
+\end{tabular}
+\end{center}
+The intuition fits: expensive control effort ($\bm R$ large) makes the controller hesitant, a noisy
+sensor ($\bm V$ large) makes the filter hesitant. Cheap controls and accurate sensors lead to large
+gains.
+
+\paragraph{Separation principle.} Combining LQR and Kalman filter (the controller uses the estimated
+state, $\bm u=-\bm K\hat\x$), the result is optimal for linear systems with Gaussian noise and quadratic
+cost (LQG control). Controller and filter may be designed separately; the eigenvalues of the overall
+system are the union of the controller and observer eigenvalues. In the nonlinear case this no longer
+holds, and this is where it becomes interesting: an adaptive controller (Part~VIII) that plays it
+safe deprives the parameter estimation of excitation. This conflict is called \emph{dual
+control} and is the same question as exploration versus exploitation in reinforcement learning
+(Part~IX).
+
+\section{Six ways to the LQR}
+
+The linear-quadratic problem is so simple that a whole range of methods in this book can solve it. This is precisely
+what makes it ideal for comparing them. The running example is the
+unstable scalar system
+\[ x_{k+1}=1.2\,x_k+u_k,\qquad J=\sum_{k=0}^\infty\big(x_k^2+u_k^2\big), \]
+i.e.\ $a=1.2$, $b=1$, $q=r=1$.
+
+\paragraph{Way 1: dynamic programming (Part VII).} Ansatz $J_{k+1}(x)=P_{k+1}x^2$; then
+\[ J_k(x)=\min_u\big(x^2+u^2+P_{k+1}(1.2x+u)^2\big). \]
+Differentiating with respect to $u$: $2u+2P_{k+1}(1.2x+u)=0$, so $u=-\frac{1.2P_{k+1}}{1+P_{k+1}}x$.
+Substituting gives $J_k=P_kx^2$ with
+\[ P_k=1+1.44\,P_{k+1}-\frac{1.44\,P_{k+1}^2}{1+P_{k+1}}. \]
+This is the Riccati recursion. Its fixed point solves $P^2-1.44P-1=0$:
+\[ P=0.72+\sqrt{0.72^2+1}=1.9522,\qquad K=\frac{1.2P}{1+P}=0.7935,\qquad a_{cl}=1.2-K=0.4065. \]
+
+\paragraph{Way 2: value iteration (Part IX).} The Riccati recursion started at $P_0=0$ is nothing other
+than value iteration: the Bellman operator is applied repeatedly to a value function, except that the
+value function is described here by a single number $P$ instead of a table. The sequence is
+$0,\ 1,\ 1.72,\ 1.911,\ 1.945,\ 1.951,\ 1.952,\dots$
+
+\paragraph{Way 3: policy iteration (Part IX).} Start with a stabilizing policy, e.g.\ $K_0=1$
+($a_{cl}=0.2$), and alternate:
+\begin{itemize}
+\item \emph{Policy evaluation:} the cost of the fixed policy $u=-K_jx$ solves a Lyapunov equation,
+  $P_j=q+rK_j^2+a_{cl}^2P_j$, i.e.\ $P_j=(1+K_j^2)/(1-a_{cl}^2)$.
+\item \emph{Policy improvement:} greedy with respect to $P_j$, $K_{j+1}=\frac{1.2P_j}{1+P_j}$.
+\end{itemize}
+Result: $P_0=2.083$, $K_1=0.8108$; $P_1=1.9533$, $K_2=0.7937$; $P_2$ deviates by only $7\cdot10^{-8}$.
+In control engineering this procedure is known as Kleinman's or Hewer's algorithm. It is a Newton
+method for the Riccati equation and therefore converges quadratically (Figure~\ref{fig:vipi}), while
+value iteration converges only linearly. This is the deeper reason why, as observed in Part~IX, policy iteration finishes in
+a few steps.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,width=10cm,height=5cm,ymode=log,xlabel={iteration},ylabel={$|P-P^*|$},xmin=0,xmax=10,ymin=1e-16,ymax=5,legend style={at={(0.98,0.32)},anchor=east}]
+  \addplot[haupt,mark=*,mark size=1.6pt,line width=1pt] coordinates {(0,1.95)(1,0.952)(2,0.232)(3,0.0416)(4,0.00698)(5,0.00116)(6,0.000191)(7,3.16e-05)(8,5.22e-06)(9,8.62e-07)(10,1.42e-07)};
+  \addlegendentry{value iteration (Riccati recursion)}
+  \addplot[akzent,mark=square*,mark size=1.6pt,line width=1pt] coordinates {(0,0.131)(1,0.00104)(2,7.23e-08)(3,3.5e-16)};
+  \addlegendentry{policy iteration (Kleinman/Hewer)}
+\end{axis}
+\end{tikzpicture}
+\caption{Two algorithms from reinforcement learning applied to the LQR example. Policy iteration is a
+Newton method and converges quadratically.}
+\label{fig:vipi}
+\end{figure}
+
+\paragraph{Way 4: one large quadratic program (Part VII).} Eliminating the states (sequential
+approach), $\x=\bm\Phi x_0+\bm\Gamma\bm U$, and the cost over a long horizon is a quadratic function of
+the control sequence $\bm U$,
+\[ J(\bm U)=\bm U^\top\bm H\bm U+2x_0\bm f^\top\bm U+\text{const},\qquad
+   \bm H=\bm\Gamma^\top\bar{\bm Q}\bm\Gamma+r\bm I. \]
+Its minimum is $\bm U^*=-\bm H^{-1}\bm f\,x_0$, the solution of the normal equations of a least-squares
+problem. Computing this for $N=40$ and $x_0=1$, the first control is $u_0^*=-0.7935$, exactly $-K$, and
+the minimal cost is $1.9522=P$. This is unconstrained MPC. With constraints it becomes a QP, and that
+is exactly where MPC goes beyond the LQR.
+
+\paragraph{Way 5: Pontryagin and the Hamiltonian matrix (Part VII).} In continuous time, e.g.\ for
+$\dot x=2x+u$ with $\int(3x^2+u^2)\,dt$ from Chapter~\ref{kap:kont}, the minimum principle with
+$H=3x^2+u^2+\lambda(2x+u)$ gives the conditions $u=-\lambda/2$ and $\dot\lambda=-6x-2\lambda$. With the
+costate $p=\lambda/2$ one obtains the linear boundary value problem
+\[ \begin{pmatrix}\dot x\\\dot p\end{pmatrix}=\underbrace{\begin{pmatrix}2&-1\\-3&-2\end{pmatrix}}_{\text{Hamiltonian matrix}}\begin{pmatrix}x\\p\end{pmatrix}. \]
+The eigenvalues of the Hamiltonian matrix always lie symmetrically with respect to the imaginary axis,
+here $\pm\sqrt7$. For an infinite horizon the solution must decay, i.e.\ lie in the stable eigenspace
+of $-\sqrt7$. The eigenvector is $(1,\ 2+\sqrt7)^\top$, and thus $p=(2+\sqrt7)\,x$: the costate is
+proportional to the state, $p=Px$ with $P=2+\sqrt7$, exactly the Riccati solution from
+Chapter~\ref{kap:kont}. In general, the ansatz $\bm\lambda=2\bm P\x$ substituted into the Pontryagin
+equations yields the Riccati differential equation, and the costate is the gradient of the
+cost-to-go, $\bm\lambda=\nabla_{\x}(\x^\top\bm P\x)$. Pontryagin and HJB are two viewpoints on the same
+object.
+
+\paragraph{Way 6: completing the square and Lyapunov (Part III).} Without any optimization theory: if
+$\bm P$ is the Riccati solution, then for any control one can write
+\[ x^\top\bm Qx+u^\top\bm Ru+V(x_{k+1})-V(x_k)=(u+\bm Kx)^\top(\bm R+\bm B^\top\bm P\bm B)(u+\bm Kx). \]
+Summing over all $k$ (telescoping sum, $V(x_\infty)=0$),
+\[ J=V(x_0)+\sum_k(u_k+\bm Kx_k)^\top(\bm R+\bm B^\top\bm P\bm B)(u_k+\bm Kx_k)\ \ge\ V(x_0). \]
+Equality holds exactly for $u=-\bm Kx$. This proves that $V(x_0)=x_0^\top\bm Px_0$ is the minimal
+cost, with nothing but completing the square and the argument from Lyapunov theory.
+
+\paragraph{Way 7, as a bonus: the Kalman filter.} Because of duality, $P=1.9522$ is at the same time the
+stationary a-priori error variance of a Kalman filter for $x_{k+1}=1.2x_k+w_k$, $z_k=x_k+v_k$ with
+$\Var w=\Var v=1$, and the Kalman gain in predictor form $L=1.2P/(P+1)=0.7935$ is the same number as
+$K$.
+
+\begin{merke}
+All roads lead to $P=1.9522$, $K=0.7935$. Dynamic programming, value and policy iteration, least
+squares, Pontryagin, completing the square and the Kalman filter are, for the LQR, merely different ways
+of exploiting the same quadratic structure.
+\end{merke}
+
+% =====================================================================
+\chapter{Five Common Ideas}\label{kap:ideen}
+% =====================================================================
+
+The Riccati equation was one example of an idea that appears in several parts. This chapter puts the others in order: almost
+all methods in this book can be traced back to five ideas.
+
+\section{A map}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,zl/.style={minimum width=24mm,minimum height=9.5mm,inner sep=1pt,align=center,font=\scriptsize,draw=white,line width=1.5pt}]
+  \node[zl,fill=haupt!30,font=\scriptsize\bfseries] at (0.00,0) {Learning\\from errors};
+  \node[zl,fill=tuerkis!30,font=\scriptsize\bfseries] at (2.45,0) {Handling\\uncertainty};
+  \node[zl,fill=gruen!30,font=\scriptsize\bfseries] at (4.90,0) {Thinking\\backwards};
+  \node[zl,fill=rot!30,font=\scriptsize\bfseries] at (7.35,0) {Stability and\\step size};
+  \node[zl,fill=gray!30,font=\scriptsize\bfseries] at (9.80,0) {Model and\\reality};
+  \node[anchor=east,font=\scriptsize\bfseries,align=right] at (-1.3,-0.98) {I Stochastics};
+  \node[zl,fill=gray!4] at (0.00,-0.98) {};
+  \node[zl,fill=tuerkis!12] at (2.45,-0.98) {Bayes, Gauss,\\limit theorems};
+  \node[zl,fill=gray!4] at (4.90,-0.98) {};
+  \node[zl,fill=gray!4] at (7.35,-0.98) {};
+  \node[zl,fill=gray!4] at (9.80,-0.98) {};
+  \node[anchor=east,font=\scriptsize\bfseries,align=right] at (-1.3,-1.96) {II Linear};
+  \node[zl,fill=haupt!12] at (0.00,-1.96) {observer,\\integral action};
+  \node[zl,fill=gray!4] at (2.45,-1.96) {};
+  \node[zl,fill=gray!4] at (4.90,-1.96) {};
+  \node[zl,fill=rot!12] at (7.35,-1.96) {poles,\\eigenvalues};
+  \node[zl,fill=gray!12] at (9.80,-1.96) {stability\\margins};
+  \node[anchor=east,font=\scriptsize\bfseries,align=right] at (-1.3,-2.94) {III Nonlinear};
+  \node[zl,fill=haupt!12] at (0.00,-2.94) {sliding mode\\observer};
+  \node[zl,fill=gray!4] at (2.45,-2.94) {};
+  \node[zl,fill=gray!4] at (4.90,-2.94) {};
+  \node[zl,fill=rot!12] at (7.35,-2.94) {Lyapunov,\\switching};
+  \node[zl,fill=gray!12] at (9.80,-2.94) {exact\\linearization};
+  \node[anchor=east,font=\scriptsize\bfseries,align=right] at (-1.3,-3.92) {IV Optimization};
+  \node[zl,fill=haupt!12] at (0.00,-3.92) {gradient,\\Gauss-Newton};
+  \node[zl,fill=gray!4] at (2.45,-3.92) {};
+  \node[zl,fill=gruen!12] at (4.90,-3.92) {multipliers\\as prices};
+  \node[zl,fill=rot!12] at (7.35,-3.92) {line search};
+  \node[zl,fill=gray!4] at (9.80,-3.92) {};
+  \node[anchor=east,font=\scriptsize\bfseries,align=right] at (-1.3,-4.90) {V Fusion};
+  \node[zl,fill=haupt!12] at (0.00,-4.90) {RLS,\\Kalman filter};
+  \node[zl,fill=tuerkis!12] at (2.45,-4.90) {Bayes filter,\\particles, tests};
+  \node[zl,fill=gray!4] at (4.90,-4.90) {};
+  \node[zl,fill=gray!4] at (7.35,-4.90) {};
+  \node[zl,fill=gray!12] at (9.80,-4.90) {EKF, UKF};
+  \node[anchor=east,font=\scriptsize\bfseries,align=right] at (-1.3,-5.88) {VI Filter, array};
+  \node[zl,fill=haupt!12] at (0.00,-5.88) {LMS, interfer.\\cancellation};
+  \node[zl,fill=tuerkis!12] at (2.45,-5.88) {correlation,\\MUSIC};
+  \node[zl,fill=gray!4] at (4.90,-5.88) {};
+  \node[zl,fill=rot!12] at (7.35,-5.88) {$\mu<2/\lambda_{\max}$};
+  \node[zl,fill=gray!4] at (9.80,-5.88) {};
+  \node[anchor=east,font=\scriptsize\bfseries,align=right] at (-1.3,-6.86) {VII Opt.\ control};
+  \node[zl,fill=gray!4] at (0.00,-6.86) {};
+  \node[zl,fill=tuerkis!12] at (2.45,-6.86) {MPPI};
+  \node[zl,fill=gruen!12] at (4.90,-6.86) {Bellman, HJB,\\Pontryagin};
+  \node[zl,fill=rot!12] at (7.35,-6.86) {cost-to-go,\\bang-bang};
+  \node[zl,fill=gray!12] at (9.80,-6.86) {MPC replans\\continually};
+  \node[anchor=east,font=\scriptsize\bfseries,align=right] at (-1.3,-7.84) {VIII Adaptive};
+  \node[zl,fill=haupt!12] at (0.00,-7.84) {MRAC, STR};
+  \node[zl,fill=gray!4] at (2.45,-7.84) {};
+  \node[zl,fill=gray!4] at (4.90,-7.84) {};
+  \node[zl,fill=rot!12] at (7.35,-7.84) {Lyapunov\\design};
+  \node[zl,fill=gray!12] at (9.80,-7.84) {direct, indirect,\\excitation};
+  \node[anchor=east,font=\scriptsize\bfseries,align=right] at (-1.3,-8.82) {IX RL};
+  \node[zl,fill=haupt!12] at (0.00,-8.82) {TD learning,\\policy gradient};
+  \node[zl,fill=tuerkis!12] at (2.45,-8.82) {Monte Carlo,\\softmax};
+  \node[zl,fill=gruen!12] at (4.90,-8.82) {Bellman,\\backpropagation};
+  \node[zl,fill=rot!12] at (7.35,-8.82) {contraction\\with $\gamma$};
+  \node[zl,fill=gray!12] at (9.80,-8.82) {model-free,\\exploration};
+\end{tikzpicture}
+\caption{The five ideas and where they appear. Read by row, the map shows what a part builds on; read by
+column, which methods are related.}
+\label{fig:landkarte}
+\end{figure}
+
+Each of the following sections goes through one column of Figure~\ref{fig:landkarte}.
+
+\section{Learning from errors}
+
+\paragraph{New equals old plus gain times error.} Continual learning means predicting something, comparing it with
+what actually happens, and correcting by part of the difference:
+\begin{center}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Method (Part) & What is learned & Error & Gain\\\midrule
+Luenberger (II) & state $\hat\x$ & $\bm y-\bm C\hat\x$ & $\bm L$, from pole placement\\
+Kalman, RLS (V) & state, parameters & $\z-\bm H\hat\x$ & $\bm K$, from covariances\\
+LMS (VI) & filter $\bm b$ & $e=y-\bm b^\top\x$ & $\mu\x$\\
+MRAC (VIII) & controller parameter $\theta$ & $e=y-y_m$ & $-\gamma r$\\
+TD learning (IX) & value $V(s)$ & $r+\gamma V(s')-V(s)$ & $\alpha$\\
+\bottomrule
+\end{tabular}
+\end{center}
+The methods differ mainly in where the gain comes from. The Kalman filter computes it from the uncertainty of
+prediction and measurement; LMS and TD learning fix it in advance.
+
+\begin{beispiel}[What a fixed step size means]
+A value is learned from noisy measurements with variance 1, $\hat x\leftarrow\hat x+\alpha(z-\hat x)$. With
+$\alpha=1/n$ this is the mean of all measurements; the variance $1/n$ tends to zero, but changes are noticed
+ever more slowly. With fixed $\alpha=0.1$ the variance stays at $\alpha/(2-\alpha)=0.053$. This corresponds to a mean
+over 19 measurements, but the estimate follows every change.
+
+The same $\alpha$ results from a stationary Kalman filter which assumes that the value drifts randomly in each step
+with variance $\alpha^2/(1-\alpha)=0.011$, i.e.\ by about 0.1. A fixed step size is thus a statement about the world: it says
+how quickly the quantity sought is changing.
+\end{beispiel}
+
+\paragraph{Learning disturbances instead of measuring them.} An unknown disturbance reveals itself through the error it
+leaves behind. Several methods use this:
+\begin{itemize}
+\item Integral action (Section~\ref{sec:ianteil}) sums the control error until the control cancels the disturbance. In the
+  end the integrator holds the disturbance itself.
+\item An observer or Kalman filter carries the disturbance as a further state with $\dot d=0$. Its correction
+  $\dot{\hat d}=\ell\,(y-\hat y)$ is also an integrator.
+\item In the sliding mode observer (Part~III), the mean of the switching term is an image of the disturbance.
+\item Adaptive interference cancellation (Chapter~\ref{kap:stoer}) has a reference signal of the disturbance and learns only the
+  path by which it enters the measurement.
+\item MRAC compensates an unknown plant parameter. For a constant reference $r$, $\dot\theta=-\gamma er$ and $u=\theta r$
+  become the law $\dot u=-\gamma r^2e$: a pure integral controller.
+\end{itemize}
+
+\paragraph{Least squares in six disguises.} Asking which correction is best usually leads to the squared error:
+\begin{center}
+\begin{tikzpicture}[node distance=0.8cm and 2.6cm,kn/.style={block,minimum width=30mm,font=\small}]
+  \node[kn,fill=haupt!15] (ls) {Least squares\\$(\bm\Psi^\top\bm\Psi)^{-1}\bm\Psi^\top\bm Y$};
+  \node[kn,right=of ls] (wh) {Wiener-Hopf\\$\bm R_{xx}^{-1}\bm r_{xy}$};
+  \node[kn,below=of ls] (rls) {RLS\\recursive};
+  \node[kn,below=of wh] (lms) {LMS\\stoch.\ gradient};
+  \node[kn,below=of rls] (kf) {Kalman filter\\state moves};
+  \node[kn,below=of lms] (mvdr) {MVDR\\with constraint};
+  \draw[pfeil] (ls) -- node[above,font=\scriptsize] {expectations} (wh);
+  \draw[pfeil] (ls) -- node[left,font=\scriptsize] {matrix inv.\ lemma} (rls);
+  \draw[pfeil] (wh) -- node[right,font=\scriptsize] {instantaneous values} (lms);
+  \draw[pfeil] (rls) -- node[left,font=\scriptsize] {$\bm A\ne\bm I$, $\bm W\ne\bm0$} (kf);
+  \draw[pfeil] (wh.east) -- ++(1.5,0) |- node[right,font=\scriptsize,pos=0.25] {Lagrange} (mvdr.east);
+\end{tikzpicture}
+\end{center}
+The normal equations from Part~V and the Wiener-Hopf equation from Part~VI are the same equation:
+once with sums over measured data, once with expectations. $\bm\Psi^\top\bm\Psi/N$ is an estimate of
+$\bm R_{xx}$, $\bm\Psi^\top\bm Y/N$ one of $\bm r_{xy}$. Solved recursively this becomes RLS, with a
+stochastic gradient LMS, with a moving state the Kalman filter, with a constraint MVDR. The parameter
+estimation of the self-tuning regulator (Part~VIII) and Gauss-Newton (Part~IV) also belong to this
+family, and the orthogonality principle (the error is uncorrelated with the data) holds for all of
+them: the innovation of the Kalman filter is white, the error of the Wiener filter is orthogonal to
+the input.
+
+\paragraph{Steps against the gradient.} If the best solution cannot be computed directly, it can be approached downhill in small
+steps:
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Method & Part & Update\\\midrule
+Gradient method & IV & $\bm w\leftarrow\bm w-t\nabla f$\\
+LMS & VI & $\bm b\leftarrow\bm b+\mu e\x$\\
+MIT rule & VIII & $\dot{\bm\theta}=-\gamma e\,\partial e/\partial\bm\theta$\\
+TD learning, semi-gradient & IX & $\bm w\leftarrow\bm w+\alpha\delta\nabla\hat v$\\
+Policy gradient & IX & $\bm\theta\leftarrow\bm\theta+\alpha\nabla J$\\
+Backpropagation & IX & $\bm W\leftarrow\bm W-\eta\nabla L$ (gradient by reverse mode, Part~VII)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Newton everywhere.} Newton's method appears as root finding (Part~VII), as a minimization
+method (Part~IV), as SQP on the KKT conditions (also Part~IV), as Gauss-Newton for least-squares problems
+and, as Chapter~\ref{kap:riccati} shows, as policy iteration for the Riccati equation. Wherever quadratic convergence is
+observed, a Newton step is usually behind it.
+
+\section{Computing with uncertainty}
+
+\paragraph{Probability becomes optimization.} By Bayes, the most probable value maximizes
+$p(\z\mid\x)\,p(\x)$. Taking the negative logarithm turns the product into a sum and the maximum into a minimum. For
+$\z=\bm H\x+\bm w$ with Gaussian noise $\bm w\sim\mathcal N(\bm0,\bm R)$ and prior knowledge
+$\x\sim\mathcal N(\hat\x_0,\bm P_0)$, what remains is
+\[ \hat\x=\arg\min_{\x}\ (\z-\bm H\x)^\top\bm R^{-1}(\z-\bm H\x)+(\x-\hat\x_0)^\top\bm P_0^{-1}(\x-\hat\x_0). \]
+The first term is weighted least squares, the second a penalty term. Three things can be read off:
+\begin{itemize}
+\item Least squares is the right choice if the noise is Gaussian. With outliers it is not, and a single wrong
+  measurement can spoil the estimate.
+\item Regularization is prior knowledge. The penalty on large weights of a neural network (Part~IX) says the
+  same as a normal distribution around zero, and so does the initial value $\bm P_0$ in RLS.
+\item The weights are not free settings but inverse covariances: what is uncertain counts little.
+\end{itemize}
+
+\begin{beispiel}[Altimeter and radar as optimization]
+In Example~\ref{bsp:hoehe} the altimeter measures 10.0\,m ($\sigma_1=0.5$\,m) and the radar 10.6\,m
+($\sigma_2=1.0$\,m). Minimizing
+\[ J(x)=\frac{(x-10.0)^2}{0.25}+\frac{(x-10.6)^2}{1} \]
+via $J'(x)=0$ immediately gives $x=(40+10.6)/5=10.12$\,m, the same value as the Kalman update. The uncertainty is also contained in
+$J$: half the curvature, $\frac12J''=5$, is the inverse variance, hence $\sigma=1/\sqrt5=0.45$\,m. A sharp minimum means
+a certain estimate.
+\end{beispiel}
+
+Over the whole time span the Kalman filter solves one large least-squares problem: it seeks the trajectory that
+violates measurements, model and initial value the least overall, and works it out cycle by cycle. But a quadratic sum
+along linear dynamics is also the LQR problem. Hence the duality from Chapter~\ref{kap:riccati}.
+
+\paragraph{Weighted samples.} When a calculation cannot be done analytically, weighted samples take its place:
+\begin{center}
+\begin{tabular}{@{}llp{3.6cm}p{4.2cm}@{}}
+\toprule
+Method & Part & Samples & Weight\\\midrule
+Particle filter & V & state hypotheses & likelihood $p(\z|\x^{(i)})$\\
+Unscented transform & V & deterministic sigma points & fixed weights\\
+Monte Carlo prediction & IX & episodes & return, importance sampling $\pi/b$\\
+Softmax policy & IX & actions & $\exp(q/\tau)$\\
+MPPI & VII & control sequences & $\exp(-J/\lambda)$\\
+\bottomrule
+\end{tabular}
+\end{center}
+The exponential weighting in MPPI and softmax is the same Boltzmann distribution; the temperature
+controls whether only the best sample counts ($\to0$) or all equally ($\to\infty$). In the particle
+filter as in MPPI, the weights degenerate when a few samples dominate everything, and in both cases
+resampling helps. The law of large numbers and the central limit theorem from Part~I state how
+accurate such estimates are: the error falls like $1/\sqrt N$, independently of the dimension.
+
+\paragraph{Temperature.} Simulated annealing accepts deteriorations with $e^{-\Delta f/T}$, the softmax
+policy (Part~IX) chooses actions with $e^{q/\tau}$, MPPI (Part~VII) weights control sequences with
+$e^{-J/\lambda}$. In all three cases a temperature controls the transition from exploring (high
+temperature) to exploiting (low temperature).
+
+\paragraph{Statistical tests.} The Mahalanobis distance $d^2=\bm\nu^\top\bm S^{-1}\bm\nu$ and its $\chi^2$ distribution (Part~V)
+appear in gating, the NEES test and the consistency check of the Kalman filter. The SPRT of track
+management is a likelihood ratio test that updates Bayes' theorem from Part~I in logarithmic form.
+MUSIC (Part~VI) determines the number of sources from the gap in the eigenvalues, a model order test,
+and choosing the order of a predictor via Levinson-Durbin or the model order of an STR are variants of
+the same question: is an additional parameter worthwhile, or am I merely fitting the noise?
+
+\section{Thinking backwards from the goal}
+
+\paragraph{Bellman everywhere.} What a decision is worth depends on what comes afterwards. The calculation therefore starts from
+the end. The equation $V(x)=\min_u\{c(x,u)+V(x')\}$ appears in three forms:
+\begin{center}
+\begin{tabular}{@{}llp{6.2cm}@{}}
+\toprule
+Part & Name & Characteristic\\\midrule
+IX & Bellman optimality equation & stochastic, rewards, discount $\gamma$, model often unknown\\
+VII & Dynamic programming & deterministic, costs, finite horizon\\
+VII & Hamilton-Jacobi-Bellman & continuous time, partial DE\\
+\bottomrule
+\end{tabular}
+\end{center}
+The difference between optimal control and reinforcement learning lies less in the mathematics than in
+the information: optimal control knows the model $\bm F$ and can carry out the minimization directly.
+Reinforcement learning does not know it and estimates expectations from samples. MPC and model-based
+RL meet in the middle; MPPI (Part~VII) is practically an RL method with a known simulator. The curse of
+dimensionality is also the same, and so is the answer to it: function approximation.
+
+\paragraph{Information runs backwards.} Bellman calculates for all states. Often a single trajectory
+$\x_{k+1}=\bm f(\x_k,\bm u_k)$ with cost $\sum_k\ell(\x_k,\bm u_k)$ is enough. How strongly the cost depends on $\x_k$ is
+then given by the recursion
+\[ \bm\lambda_k=\nabla_{\x}\ell+\Big(\frac{\partial\bm f}{\partial\x}\Big)^{\!\top}\bm\lambda_{k+1},\qquad
+   \nabla_{\bm u_k}J=\nabla_{\bm u}\ell+\Big(\frac{\partial\bm f}{\partial\bm u}\Big)^{\!\top}\bm\lambda_{k+1}. \]
+In optimal control $\bm\lambda$ is called the costate (Chapter~\ref{kap:kont}), in algorithmic differentiation the adjoint
+(Chapter~\ref{kap:ad}), in a neural network backpropagation. There the time step is a layer, and the control is
+its weights. For the LQR, $\bm\lambda_k=2\bm P_k\x_k$, and the recursion for $\bm\lambda$ becomes the Riccati recursion
+for $\bm P$. The advantage estimate in PPO (Section~\ref{sec:gae}) is also computed this way, from the end of the episode to
+the beginning.
+
+\begin{beispiel}[A backward pass by hand]
+System $x_{k+1}=1.2x_k+u_k$ from Chapter~\ref{kap:riccati}, two steps, $J=x_1^2+x_2^2+u_0^2+u_1^2$. With $x_0=1$, $u_0=-0.5$, $u_1=0$:
+\begin{align*}
+\text{forward:}\quad & x_1=0.7, && x_2=0.84,\\
+\text{backward:}\quad & \lambda_2=2x_2=1.68, && \lambda_1=2x_1+1.2\lambda_2=3.416,\\
+\text{gradient:}\quad & \partial J/\partial u_1=2u_1+\lambda_2=1.68, && \partial J/\partial u_0=2u_0+\lambda_1=2.416.
+\end{align*}
+Both derivatives are positive, so one should counteract more strongly in both steps. Whether this is called one step
+of a shooting method or the training of a network with two layers is a matter of taste.
+\end{beispiel}
+
+Every step backwards multiplies by $\partial\bm f/\partial\x$. If its eigenvalues are smaller than 1 in magnitude, the signal
+vanishes over many steps; if they are larger, it grows. This is why deep networks are hard to train and unstable plants
+are hard to optimize over long horizons.
+
+\paragraph{Multipliers are prices.} The shadow prices in the final simplex tableau, the Lagrange
+multiplier of the beverage can, the KKT multipliers of optimal control and the costate $\bm\lambda(t)$
+in Pontryagin are the same concept: the sensitivity of the optimal cost to the respective constraint.
+For the costate the constraint is the system dynamics itself, and $\bm\lambda(t)$ states what a small
+perturbation of the state at time $t$ would cost, which is why it is the gradient of the cost-to-go.
+In the MVDR beamformer (Part~VI), the same Lagrange approach yields the weights.
+
+\paragraph{Penalties instead of prohibitions.} The penalty functions of SUMT (Part~IV) are the same
+idea as soft constraints in MPC and MPPI (Part~VII); the logarithmic barrier is the core of interior
+point methods. Sliding mode control (Part~III) can also be read this way: the sliding surface is a
+constraint that the controller enforces with an arbitrarily high ``penalty'', with chattering as the
+price.
+
+\section{Stability and step size}
+
+\paragraph{A quantity that always decreases.} To show that a system comes to rest, there is no need to compute its motion. A
+non-negative quantity that becomes smaller in every step is enough:
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Where (Part) & What decreases & How fast\\\midrule
+Lyapunov (III) & energy $V(\x)$ & $\dot V<0$\\
+Sliding mode (III) & distance to the surface, $\frac12s^2$ & $s\dot s<0$, finite time\\
+Line search (IV) & the cost $f$ itself & Armijo condition\\
+LQR (VII) & cost-to-go $\x^\top\bm P\x$ & by the cost of the step\\
+MRAC (VIII) & control and parameter error & $\dot V=-e^2\le0$\\
+Value iteration (IX) & largest error $\max_s|v_k-v_*|$ & factor $\gamma$ per step\\
+\bottomrule
+\end{tabular}
+\end{center}
+The LQR row connects Part~III with Part~VII: the optimal cost is a Lyapunov function. For the example from
+Chapter~\ref{kap:riccati} with $P=1.9522$, $K=0.7935$ and $a_{cl}=0.4065$,
+\[ V(x_{k+1})-V(x_k)=P(a_{cl}^2-1)\,x_k^2=-1.63\,x_k^2=-(1+K^2)\,x_k^2. \]
+In every step the remaining cost decreases by exactly what has just been paid. Here, stability comes free with optimal
+control. With discounting ($\gamma<1$) this no longer holds automatically: if the costs lie far enough in the future, it
+can be optimal not to intervene. A learned policy is therefore not automatically stable.
+
+\paragraph{A common limit.} For a quadratic cost function with Hessian eigenvalues $\lambda_i$, each of these iterations decomposes
+into factors $1-\mu\lambda_i$ and is stable for $0<\mu<2/\lambda_{\max}$. Exactly the same condition
+arose for the explicit Euler method (Part~VII): $|1+h\lambda|<1$, i.e.\ $h<2/|\lambda|$. This is no
+coincidence. Gradient descent \emph{is} the explicit Euler method for the differential equation
+$\dot{\bm w}=-\nabla f(\bm w)$ (the gradient flow), and the step size is the integration step size. A
+large eigenvalue spread makes the problem stiff: the steepest direction limits the step size, the
+flattest determines the duration. Newton's method corresponds to a rescaling that sets all eigenvalues
+to 1, and the NLMS is a normalization with the same intent. Finally, the Lyapunov design of the MRAC
+(Part~VIII) is also a gradient flow, only one whose descent is guaranteed by $\dot V\le0$.
+
+\paragraph{Eigenvalues and eigenvectors.} Eigenvectors split a coupled problem into independent directions;
+eigenvalues say what happens in each direction:
+\begin{itemize}
+\item \emph{How fast?} Eigenvalues of the system matrix determine the stability and type of an equilibrium (Parts~II and
+  III), those of the Hessian the convergence of the gradient method (Part~IV). The Hamiltonian matrix
+  separates stable and unstable solutions (Part~VII).
+\item \emph{How much?} Eigenvalues of the covariance matrix are variances. The covariance ellipse (Part~V), KLT and PCA
+  (Part~VI) are the same decomposition $\bm R=\bm U\bm\Lambda\bm U^\top$. The eigenvector beamformer takes the largest,
+  MUSIC the smallest eigenvectors.
+\end{itemize}
+
+\paragraph{Switching.} Part~III treats two-point control and sliding mode control in the phase plane. Part~VII shows with
+Pontryagin that time-optimal controls with bounded input have bang-bang character: the Hamiltonian is
+linear in $u$, and the minimum always lies at a limit. The switching curve, constructed geometrically
+from families of parabolas in Example~\ref{bsp:zeitoptimal}, is exactly the zero set of the switching function from
+Pontryagin. If the switching function is identically zero over a time interval (\emph{singular arc}),
+the optimal control switches infinitely fast, and one arrives at the equivalent control of sliding
+mode control. The saturated LQR versus MPC from Part~VII also belongs here: MPC brakes in time because
+it knows the limit that the time-optimal controller places at the centre.
+
+\section{Model and reality}
+
+\paragraph{With or without a model.} If the plant is unknown, there are two ways forward. The indirect one first learns a model
+and computes the decision from it; the direct one learns the decision itself:
+\begin{center}
+\begin{tabular}{@{}lp{5.3cm}p{5.3cm}@{}}
+\toprule
+ & indirect, with model & direct, without model\\\midrule
+Adaptive control (VIII) & self-tuning regulator: RLS, then pole placement & MRAC: controller parameters from the control error\\
+Reinforcement learning (IX) & learn a model, then plan & Q-learning, policy gradient\\
+Optimal control (VII) & model from physics, then MPC & --\\
+\addlinespace
+Strength & needs little data, new goals without new learning & no model error, little effort in operation\\
+Weakness & model errors enter the decision & needs much data, valid only for the learned goal\\
+\bottomrule
+\end{tabular}
+\end{center}
+The indirect way usually treats the estimate as if it were true (certainty equivalence). For linear systems with Gaussian
+noise and known parameters, the separation principle even makes this optimal. If the parameters themselves are
+uncertain, it is only an approximation.
+
+\paragraph{Exploring or exploiting.} Only what is excited can be learned. A good controller keeps all signals quiet and
+thus supplies poor data for parameter estimation; an agent that always chooses the best known action never finds a
+better one. Persistent excitation (Part~VIII) and exploration (Part~IX) answer the same problem, and both cost
+performance in the short term. The search drone faces this choice too: look at the most probable cell again or fly to
+an unknown one.
+
+\paragraph{Three ways to linearize.} Even a known model is often too complicated. It is then replaced by a linear one:
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Kind & Part & Validity\\\midrule
+Taylor around an equilibrium (Jacobian) & III, V (EKF) & local\\
+Statistical linearization (sigma points) & V (UKF) & within the range of uncertainty\\
+Exact linearization by feedback & III & global, where $L_gL_f^{r-1}h\ne0$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Jacobian linearization is the tool of the EKF, the indirect Lyapunov method and Newton's method alike.
+Exact linearization replaces it by a feedback that cancels the nonlinearity, and flatness provides
+trajectory planning for the same systems: a trajectory planned via flatness is automatically feasible,
+a property that MPC must laboriously enforce via equality constraints. Finally, the zero dynamics
+(Part~III) corresponds to the zeros of the transfer function, and unstable zero dynamics prevents exact
+linearization for the same reason that unstable zeros must not be cancelled.
+
+\paragraph{Living with model errors.} No model is exactly right. This book offers four answers: plan for margins
+(phase margin, Part~II), overrule the error (sliding mode, Part~III), learn it (integral action, adaptive control,
+Parts~II and VIII) or replan in every cycle (MPC, Part~VII). In practice they are combined.
+
+\paragraph{Trade-offs are Pareto fronts.} The weights $\bm Q$ and $\bm R$ of the LQR, the step size
+$\mu$ of LMS (fast versus accurate), the forgetting factor of RLS (agile versus low-noise) and the
+balance of bias and variance in TD and Monte Carlo (Part~IX) are each a point on a Pareto front between
+two objectives. Multi-objective optimization from Part~IV says that there is no ``right'' answer
+there, only a deliberate choice.
+
+\begin{merke}
+Five questions help to place a new method: From which error does it learn? How does it describe uncertainty? How does the
+goal enter today's decision? Which quantity decreases? And what happens if the model is wrong?
+\end{merke}
+
+% =====================================================================
+\chapter{The Whole Way: a Search Drone}\label{kap:weg}
+% =====================================================================
+
+Finally, we accompany the search drone through the whole chain. In an unknown region it is to find
+another drone with which radio contact has been lost. There are birds in the air, rocks and trees on
+the ground, and the wind keeps changing. Every step
+uses tools from a different part of the book, and every stage hands over not only a value
+but also its uncertainty.
+
+\begin{center}\kette{1,2,3,4,5}\end{center}
+
+\section{Signal}
+In every cycle the drone receives: the signals of the eight radar receive antennas, the signal of the
+acceleration sensor, satellite navigation and altimeter readings, and the reports of the image
+recognition. None of them is free of
+disturbances. Adaptive interference cancellation (Chapter~\ref{kap:stoer}) removes the vibration of
+the rotors from the acceleration signal. From the radar signals the array
+(Chapter~\ref{kap:array}) determines the directions from which echoes arrive, and MUSIC separates the
+missing drone from the bird next to it.
+
+A first decision falls here already. The image recognition has reported a drone in one cell; yet by Bayes'
+theorem (Example~\ref{bsp:test}) the probability that it is really there is only 8.8\,\%. The search
+therefore goes on, and the cell is examined once more. Even the route of the search drone thus depends
+on a probability.
+
+\section{Model}
+Near hover, a double integrator is sufficient for each of the three spatial directions
+(Example~\ref{bsp:drohne}, Chapter~\ref{kap:zustandsraum}), discretized with the sampling time of the
+controller (Chapter~\ref{kap:zeitdiskret}). Large tilt angles, limited thrust and gusts do not fit into
+this linear model; Part~III shows how stability can be proven and robust control achieved nonetheless.
+The mass depends on the payload and is continually re-estimated with recursive least squares
+(Chapter~\ref{kap:rls}).
+
+\section{Estimate}
+The Kalman filter (Chapter~\ref{kap:kalman}) fuses acceleration, satellite navigation and
+altimeter into position and velocity, together with the covariance matrix $\bm P$. If satellite
+navigation fails, recognized rocks help. The missing drone and the birds are tracked as separate objects
+(Chapter~\ref{kap:mot}). If several successive measurements match the motion of a drone, confidence grows
+that it has been found. The consistency test
+(Chapter~\ref{kap:bewertung}) checks continually whether the innovations match the stated uncertainty.
+If it fires, a sensor is disturbed or the model is wrong; the drone then slows down until the
+estimate is consistent again.
+
+\section{Decision}
+Decisions are made on two time scales. In the long term, a learned strategy (Part~IX) chooses where
+the drone searches next and when it returns for charging. This is a Markov decision process
+(Chapter~\ref{kap:mdp}) of the same kind as the machine maintenance in Example~\ref{bsp:maschine}. In
+the short term, model predictive control (Chapter~\ref{kap:mpc}) computes in every cycle a sequence of
+commanded accelerations for the next few seconds that leads quickly to the drone it has found while
+limiting tilt, thrust and distances. In every cycle, a constrained optimization problem of the kind treated in
+Part~IV is solved.
+
+Here it becomes clear why the uncertainty must be passed on. The minimum distance must be kept not only from the estimated position of the other drone
+but from its entire uncertainty region. If the estimate has a standard
+deviation of $\sigma=0.5$\,m in the direction of flight and the distance must be at least 3\,m, the
+MPC plans with $3\,\text{m}+3\sigma=4.5$\,m. An overly optimistic covariance in the filter thus leads
+directly to too small a distance, an overly pessimistic one to a drone that keeps braking
+unnecessarily.
+
+\section{Action}
+The first value of the planned sequence goes to the subordinate attitude controller; everything else is
+replanned in the next cycle. The attitude controller translates the commanded acceleration into tilt and
+thrust (Example~\ref{bsp:drohneflach}) and these into four rotor speeds. It is robust against gusts
+(sliding mode, Chapter~\ref{kap:smc}) or adapts to the payload (Part~VIII). The motion changes the scene:
+the radar echoes come from new directions, the camera sees new terrain, and the loop starts again.
+
+\section{What holds the chain together}
+\begin{center}\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Stage & Question & Tool in the example & Part\\\midrule
+Signal & What was measured? & interference cancellation, array, MUSIC & I, VI\\
+Model & How does the signal arise? & double integrator, RLS & II, III, VIII\\
+Estimate & Where am I, where is the other? & Kalman filter, tracking, NIS test & V\\
+Decision & What is best now? & MPC, learned strategy & IV, VII, IX\\
+Action & How do I carry it out? & robust or adaptive controller & III, VIII\\
+\bottomrule
+\end{tabular}
+\end{center}
+This journey holds three lessons. First, every stage passes on its result together with its
+uncertainty; only then can the next stage handle it sensibly. Second,
+errors of early stages can hardly be made good later: a poorly cleaned sensor signal leads to a wrong
+estimate, and a wrong estimate to a wrong decision, however optimal the controller. Third, the same tools recur
+at all stages: Bayes' theorem, least squares and optimization under constraints. Whoever masters them
+can go the whole way, from uncertain signals to confident action.

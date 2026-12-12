@@ -1,0 +1,335 @@
+% =====================================================================
+% Anhang: Notation, Abkürzungen, Literatur
+% =====================================================================
+\appendix
+\addpart{Anhang}
+
+\chapter{Notation und Symbole}\label{anh:notation}
+
+Ein Buch, das neun Fachgebiete verbindet, kann nicht jedem Symbol genau eine Bedeutung geben,
+ohne gegen die in jedem Gebiet übliche Schreibweise zu verstoßen. Dieses Buch hält sich an die
+Konventionen des jeweiligen Gebiets, damit man die Fachliteratur ohne Umgewöhnung lesen kann.
+Die folgenden Tabellen fassen die Bedeutungen zusammen; Abschnitt~\ref{anh:mehrfach} listet die
+Symbole, die mehrfach belegt sind.
+
+\section{Allgemeine Schreibweisen}
+
+\begin{center}
+\begin{tabular}{@{}p{3.2cm}p{11cm}@{}}
+\toprule
+Symbol & Bedeutung\\\midrule
+$x,\ a$ & Skalar (kursiv)\\
+$\x,\ \bm w$ & Spaltenvektor (fett, klein)\\
+$\bm A,\ \bm P$ & Matrix (fett, groß)\\
+$\bm A^\top,\ \bm A^H$ & Transponierte, konjugiert Transponierte (komplexe Signale, Teil~VI)\\
+$\bm A^{-1}$, $\det\bm A$, $\spur\bm A$ & Inverse, Determinante, Spur\\
+$\bm I$, $\bm0$ & Einheitsmatrix, Nullvektor bzw.\ Nullmatrix\\
+$\operatorname{diag}(\dots)$ & Diagonalmatrix mit den angegebenen Elementen\\
+$\bm A\succ0$, $\bm A\succeq0$ & $\bm A$ positiv definit bzw.\ positiv semidefinit\\
+$\|\x\|$ & euklidische Norm, $\|\x\|^2=\x^\top\x$\\
+$\R^n$ & Raum der reellen $n$-Vektoren\\
+$\dot x$, $\ddot x$, $y^{(r)}$ & erste, zweite, $r$-te Zeitableitung\\
+$x_k$, $x(k)$ & Wert zum diskreten Zeitpunkt $k$; $x(t)$ zeitkontinuierlich\\
+$\nabla f$, $\nabla^2f$ & Gradient (Spaltenvektor), Hesse-Matrix\\
+$\partial\bm f/\partial\x$ & Jacobi-Matrix\\
+$\sign(x)$, $\sat(x)$ & Vorzeichenfunktion, Sättigungsfunktion\\
+$O(h^p)$ & Landau-Symbol: wächst höchstens wie $h^p$\\
+$\propto$ & proportional zu (bis auf einen Normierungsfaktor)\\
+$\arg\min$ & Argument, an dem das Minimum angenommen wird\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Wahrscheinlichkeit und Statistik (Teil I)}
+
+\begin{center}
+\begin{tabular}{@{}p{3.2cm}p{11cm}@{}}
+\toprule
+Symbol & Bedeutung\\\midrule
+$\Omega$ & Ergebnisraum\\
+$A,\ B$ & Ereignisse; $A^c$ Gegenereignis\\
+$P(A)$, $P(A\mid B)$ & Wahrscheinlichkeit, bedingte Wahrscheinlichkeit\\
+$X$, $x$ & Zufallsvariable (groß) und ihr Wert (klein)\\
+$F_X(x)$ & Verteilungsfunktion $P(X\le x)$\\
+$f_X(x)$, $p(x)$ & Dichte bzw.\ Wahrscheinlichkeitsfunktion\\
+$\E\{X\}$, $\E[X]$ & Erwartungswert (beide Klammerformen kommen vor)\\
+$\Var(X)$, $\sigma^2$, $\sigma$ & Varianz, Standardabweichung\\
+$\Cov(X,Y)$, $\rho$ & Kovarianz, Korrelationskoeffizient\\
+$\bm\mu$, $\bm\Sigma$ bzw.\ $\bm P$ & Mittelwertvektor, Kovarianzmatrix\\
+$\N(\mu,\sigma^2)$, $\N(\x;\bm\mu,\bm P)$ & Normalverteilung bzw.\ deren Dichte an der Stelle $\x$\\
+$\chi^2_n$ & Chi-Quadrat-Verteilung mit $n$ Freiheitsgraden\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Systeme und Regelung (Teile II, III, VII, VIII)}
+
+\begin{center}
+\begin{tabular}{@{}p{3.2cm}p{11cm}@{}}
+\toprule
+Symbol & Bedeutung\\\midrule
+$\x$, $\bm u$, $\bm y$ & Zustand, Stellgröße (Eingang), Ausgang\\
+$\dot\x=\bm f(\x,\bm u)$ & zeitkontinuierliches Modell; $\x_{k+1}=\bm F(\x_k,\bm u_k)$ zeitdiskret\\
+$\bm A,\ \bm B,\ \bm C$ & Matrizen des linearen Zustandsraummodells\\
+$\x^*$, $\bar\x$ & Ruhelage bzw.\ Optimum; Anfangszustand (Teil~VII)\\
+$r$, $e$ & Sollwert, Regelfehler; $r$ auch relativer Grad (Teil~III)\\
+$V(\x)$ & Lyapunov-Funktion; in Teil~VII auch Cost-to-go\\
+$\bm Q,\ \bm R$ & Gewichtsmatrizen für Zustand und Stellgröße (LQR, MPC)\\
+$\bm P$ & Lösung der Riccati- bzw.\ Lyapunov-Gleichung\\
+$\bm K$ & Rückführmatrix, $\bm u=-\bm K\x$\\
+$J$, $J_k(\x)$ & Kostenfunktion; Cost-to-go zum Zeitpunkt $k$\\
+$L(\x,\bm u)$, $E(\x)$ & Stufenkosten, Endkosten\\
+$N$, $T$ & Horizont (Schritte), Endzeit bzw.\ Abtastzeit\\
+$H(\x,\bm u,\bm\lambda)$, $\bm\lambda$ & Hamilton-Funktion, Kozustand (Pontryagin)\\
+$s(\x)$ & Schaltfunktion der Sliding-Mode-Regelung\\
+$L_fh$, $L_gL_fh$ & Lie-Ableitungen\\
+$\bm\theta$, $\hat{\bm\theta}$ & Parametervektor, Schätzwert\\
+$\bm\varphi(k)$ & Regressionsvektor\\
+$\gamma$ & Adaptionsverstärkung (Teil~VIII)\\
+$A,B$ bzw.\ $R,S,T$ & Polynome in $z$: Strecke $B/A$ bzw.\ RST-Regler\\
+$A_c$, $A_o$ & gewünschte Regelkreis- und Beobachterpole\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Zustandsschätzung (Teil V)}
+
+\begin{center}
+\begin{tabular}{@{}p{3.2cm}p{11cm}@{}}
+\toprule
+Symbol & Bedeutung\\\midrule
+$\bm F$, $\bm H$ & System- und Messmatrix\\
+$\bm v$, $\bm w$ & Prozess- und Messrauschen\\
+$\bm Q$, $\bm R$ & Kovarianzen von Prozess- und Messrauschen\\
+$\z_k$ & Messung zum Zeitpunkt $k$; $\z_{1:k}$ alle Messungen bis $k$\\
+$\hat\x_{k|k-1}$, $\hat\x_{k|k}$ & Schätzung vor bzw.\ nach dem Update mit $\z_k$\\
+$\bm P_{k|k-1}$, $\bm P_{k|k}$ & zugehörige Fehlerkovarianzen\\
+$\bm K_k$ & Kalman-Verstärkung\\
+$\bm\nu_k$, $\bm S_k$ & Innovation und Innovationskovarianz\\
+$d^2$ & Mahalanobis-Distanz\\
+$\x^{(i)}$, $w^{(i)}$ & Partikel bzw.\ Sigma-Punkt und sein Gewicht\\
+$\eta$ & Normierungskonstante im Bayes-Filter\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+In Teil~X heißen die Matrizen des Kalman-Filters $\bm A,\bm C,\bm W,\bm V$, damit sie sich nicht
+mit den LQR-Gewichten $\bm Q,\bm R$ überschneiden.
+
+\section{Reinforcement Learning (Teil IX)}
+
+\begin{center}
+\begin{tabular}{@{}p{3.2cm}p{11cm}@{}}
+\toprule
+Symbol & Bedeutung\\\midrule
+$\mathcal S$, $\mathcal A$ & Zustands- und Aktionsmenge\\
+$s,\ a,\ s'$ & Zustand, Aktion, Folgezustand\\
+$\mathcal P^a_{ss'}$, $\mathcal R^a_s$ & Übergangswahrscheinlichkeit, erwartete Belohnung\\
+$R_{t}$, $G_t$ & Belohnung, Return (diskontierte Summe der Belohnungen)\\
+$\gamma$ & Diskontfaktor\\
+$\pi(a\mid s)$, $\pi_\theta$ & Policy, parametrisierte Policy\\
+$v_\pi(s)$, $q_\pi(s,a)$ & Zustands- und Aktionswertfunktion\\
+$v_*$, $q_*$ & optimale Wertfunktionen\\
+$A(s,a)$ & Advantage $q(s,a)-v(s)$\\
+$\alpha$, $\varepsilon$ & Lernrate, Explorationsrate ($\varepsilon$-greedy)\\
+$\delta_t$ & TD-Fehler\\
+$\lambda$ & Parameter von TD($\lambda$) und GAE\\
+$\bm w^-$ & Gewichte des Target-Netzes\\
+$\mathcal H$, $\beta$ & Entropie der Policy, Temperatur (SAC); $\beta$ auch Gewicht des KL-Terms (GRPO)\\
+$\bm w$, $\bm\theta$ & Gewichte der Wertfunktion bzw.\ der Policy\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Optimierung (Teile IV, VII)}
+
+\begin{center}
+\begin{tabular}{@{}p{3.2cm}p{11cm}@{}}
+\toprule
+Symbol & Bedeutung\\\midrule
+$\x$ & Optimierungsvariablen\\
+$f$, $f^*$ & Güte- bzw.\ Kostenfunktion, optimaler Wert\\
+$X$ & zulässiger Bereich\\
+$\bm c,\ \bm A,\ \bm b$ & Daten eines linearen Programms $\min\bm c^\top\x$, $\bm A\x\le\bm b$\\
+$\x_S$, $x_R$ & Schlupf- und Hilfsvariablen im Simplex-Tableau\\
+$\bm H_f$, $\bm H_L$, $\bm J_g$ & Hesse-Matrix von $f$ bzw.\ $L$, Jacobi-Matrix von $\bm g$\\
+$\bm s$, $\alpha$ & Abstiegsrichtung, Schrittweite\\
+$\bm d$ & zulässige Variation\\
+$\sigma$ & Straf- bzw.\ Barriereparameter\\
+$X_E$, $Y_N$ & effiziente Lösungen, Pareto-Front\\
+$\bm g(\x)=\bm0$, $\bm h(\x)\le\bm0$ & Gleichungs- und Ungleichungsnebenbedingungen\\
+$L(\x,\bm\lambda,\bm\mu)$ & Lagrange-Funktion $f+\bm\lambda^\top\bm g+\bm\mu^\top\bm h$\\
+$\bm\lambda$, $\bm\mu$ & Lagrange-Multiplikatoren für Gleichungen bzw.\ Ungleichungen\\
+$h$ & Integrationsschrittweite\\
+$\bm M$ & Näherung der Jacobi-Matrix\\
+$\dot v_i$, $\bar v_i$ & Richtungsableitung bzw.\ Adjungierte beim algorithmischen Differenzieren\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Adaptive Signalverarbeitung (Teil VI)}
+
+\begin{center}
+\begin{tabular}{@{}p{3.2cm}p{11cm}@{}}
+\toprule
+Symbol & Bedeutung\\\midrule
+$x(k)$, $\x(k)$ & Eingangssignal, Vektor der letzten $N+1$ Werte bzw.\ der Sensorsignale\\
+$y(k)$, $\hat y(k)$, $e(k)$ & Referenz, Filterausgang, Fehler\\
+$\bm b$ & Koeffizientenvektor des adaptiven Filters\\
+$r_{xx}(j)$, $r_{xy}(j)$ & Auto- und Kreuzkorrelationsfunktion\\
+$\bm R_{xx}$, $\bm r_{xy}$ & Autokorrelationsmatrix, Kreuzkorrelationsvektor\\
+$\mu$, $\alpha$ & Schrittweite von LMS bzw.\ NLMS\\
+$\lambda_i$, $\bm u_i$ & Eigenwerte und Eigenvektoren von $\bm R_{xx}$\\
+$\bm h$, $\hat{\bm h}$, $D$ & Kopplungspfad, Schätzung, Systemabstand\\
+$M$, $d$, $\lambda$ & Zahl der Sensoren, Sensorabstand, Wellenlänge\\
+$\theta$, $\bm a(\theta)$ & Einfallswinkel, Steering-Vektor\\
+$\bm w$, $B(\theta)$ & Beamformer-Gewichte, Richtcharakteristik\\
+$\bm U_s$, $\bm U_n$ & Signal- und Rauschunterraum\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Mehrfach belegte Symbole}\label{anh:mehrfach}
+
+\begin{center}
+\begin{tabular}{@{}p{1.6cm}p{12.6cm}@{}}
+\toprule
+Symbol & Bedeutungen\\\midrule
+$\lambda$ & Eigenwert; Lagrange-Multiplikator; Kozustand (Pontryagin); Vergessensfaktor (RLS);
+  Wellenlänge (Array); Parameter von TD($\lambda$); Temperatur (MPPI)\\
+$\mu$ & Erwartungswert; Multiplikator einer Ungleichung; Schrittweite (LMS)\\
+$\gamma$ & Diskontfaktor (RL); Adaptionsverstärkung (MRAC); Konstante der Armijo-Bedingung\\
+$\bm P$, $P$ & Wahrscheinlichkeit; Kovarianzmatrix; Lösung der Riccati- oder Lyapunov-Gleichung\\
+$\bm Q$, $\bm R$ & Rauschkovarianzen (Teil~V); Gewichtsmatrizen (Teil~VII); $\bm R_{xx}$ Korrelationsmatrix (Teil~VI); $R_t$ Belohnung (Teil~IX)\\
+$\bm H$, $H$ & Messmatrix (Teil~V); Hamilton-Funktion (Teil~VII); Hesse-Matrix\\
+$E$, $\E$ & Endkosten $E(\x)$; Erwartungswert $\E$ (aufrecht)\\
+$\bm K$ & Kalman-Verstärkung; Rückführmatrix\\
+$h$ & Ausgangsfunktion $h(\x)$; Ungleichungsnebenbedingung; Schrittweite; Impulsantwort $\bm h$\\
+$\bm w$ & Messrauschen (Teil~V); Gewichte (Teile IX, VI)\\
+$r$ & Sollwert; relativer Grad; Korrelationsfunktion $r_{xx}$\\
+$\theta$ & Parameter (Teile IX, VIII); Einfallswinkel (Teil~VI)\\
+$\sigma$ & Standardabweichung; Straf- bzw.\ Barriereparameter (Teil~IV)\\
+$\alpha$ & Schrittweite (Teil~IV); Lernrate (Teil~IX); normierte Schrittweite des NLMS (Teil~VI)\\
+$X$, $\Omega$ & Zufallsvariable bzw.\ Ergebnisraum (Teil~I); $X$ auch zulässiger Bereich (Teil~IV)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\chapter{Abkürzungen}\label{anh:abk}
+
+\begin{multicols}{2}
+\begin{description}[leftmargin=2.2cm,labelwidth=2cm,itemsep=1pt,font=\sffamily\bfseries\color{haupt}]
+\item[AD] algorithmisches Differenzieren
+\item[AKF] Autokorrelationsfunktion
+\item[ANEES] Average NEES
+\item[BFGS] Broyden-Fletcher-Goldfarb-Shanno
+\item[CG] konjugierte Gradienten
+\item[DAS] Delay-and-Sum
+\item[DDPG] Deep Deterministic Policy Gradient
+\item[DP] dynamische Programmierung
+\item[DPO] Direct Preference Optimization
+\item[DQN] Deep Q-Network
+\item[EKF] Extended Kalman-Filter
+\item[GAE] Generalized Advantage Estimation
+\item[GPI] Generalized Policy Iteration
+\item[GRPO] Group Relative Policy Optimization
+\item[GSC] Generalized Sidelobe Canceller
+\item[HJB] Hamilton-Jacobi-Bellman
+\item[HMM] Hidden-Markov-Modell
+\item[i.i.d.] unabhängig und identisch verteilt
+\item[KF] Kalman-Filter
+\item[KKF] Kreuzkorrelationsfunktion
+\item[KKT] Karush-Kuhn-Tucker
+\item[KLT] Karhunen-Loève-Transformation
+\item[LICQ] Linear Independence Constraint Qualification
+\item[LMS] Least Mean Squares
+\item[LP] lineares Programm
+\item[LQG] linear-quadratisch-gaußsch
+\item[LQR] linear-quadratischer Regler
+\item[LS] Least Squares
+\item[MAP] Maximum a posteriori
+\item[MC] Monte Carlo
+\item[MDP] Markov Decision Process
+\item[MMSE] Minimum Mean Square Error
+\item[MOT] Multi-Object Tracking
+\item[MPC] Model Predictive Control
+\item[MPPI] Model Predictive Path Integral
+\item[MRAC] Model Reference Adaptive Control
+\item[MRAS] Model Reference Adaptive System
+\item[MSE] Mean Square Error
+\item[MUSIC] Multiple Signal Classification
+\item[MVDR] Minimum Variance Distortionless Response
+\item[NEES] Normalized Estimation Error Squared
+\item[NIS] Normalized Innovation Squared
+\item[NLMS] normierter LMS
+\item[NLP] nichtlineares Programm
+\item[NMPC] nichtlineare MPC
+\item[PCA] Principal Component Analysis
+\item[PF] Partikelfilter
+\item[PID] proportional-integral-differenzierend (Regler)
+\item[PMP] Pontryagins Minimumprinzip
+\item[PPO] Proximal Policy Optimization
+\item[QP] quadratisches Programm
+\item[RANSAC] Random Sample Consensus
+\item[RK4] Runge-Kutta-Verfahren 4.~Ordnung
+\item[RL] Reinforcement Learning
+\item[RLS] Recursive Least Squares
+\item[SAC] Soft Actor-Critic
+\item[SIR] Sampling Importance Resampling
+\item[SIS] Sequential Importance Sampling
+\item[SMC] Sliding Mode Control
+\item[SPRT] Sequential Probability Ratio Test
+\item[SQP] sequentielle quadratische Programmierung
+\item[SUMT] Sequential Unconstrained Minimization Technique
+\item[STR] Self-Tuning Regulator
+\item[TD] Temporal Difference
+\item[TD3] Twin Delayed DDPG
+\item[TRPO] Trust Region Policy Optimization
+\item[UKF] Unscented Kalman-Filter
+\item[ULA] Uniform Linear Array
+\item[UT] Unscented Transformation
+\item[WSS] Wide-Sense Stationary (schwach stationär)
+\end{description}
+\end{multicols}
+
+% ---------------------------------------------------------------------
+\setbibpreamble{Die folgenden Bücher vertiefen den Stoff der einzelnen Teile. Sie sind
+Standardwerke ihres Gebiets und eignen sich zum Weiterlesen, wenn eine Herleitung hier nur
+skizziert ist oder ein Thema über den Rahmen dieses Buches hinausgeht.
+
+\begin{description}[leftmargin=0pt,font=\sffamily\bfseries\color{haupt}]
+\item[Teil I:] Wahrscheinlichkeit und Zufallsprozesse \cite{papoulis}.
+\item[Teil III:] Nichtlineare Systeme und Lyapunov-Theorie \cite{khalil,slotine}, exakte Linearisierung \cite{isidori},
+  Sliding-Mode-Verfahren \cite{utkin}.
+\item[Teil IV:] Statische Optimierung \cite{papageorgiou,nocedal}.
+\item[Teil V:] Zustandsschätzung und Tracking \cite{barshalom,simon},
+  probabilistische Filter in der Robotik \cite{thrun}.
+\item[Teil IX:] Reinforcement Learning \cite{sutton}, neuronale Netze \cite{goodfellow}.
+\item[Teil VII:] Numerische Optimierung \cite{nocedal}, dynamische Programmierung \cite{bertsekas},
+  modellprädiktive Regelung \cite{rawlings}, algorithmisches Differenzieren \cite{griewank}.
+\item[Teil VIII:] Adaptive Regelung \cite{astrom}.
+\item[Teil VI:] Adaptive Filter \cite{haykin}, Stör- und Echokompensation \cite{haensler},
+  Array-Signalverarbeitung \cite{vantrees}.
+\end{description}\medskip}
+
+\begin{thebibliography}{99}
+\bibitem{astrom} K.\,J. Åström, B. Wittenmark: \emph{Adaptive Control}. 2.~Aufl., Addison-Wesley, 1995.
+\bibitem{barshalom} Y. Bar-Shalom, X.\,R. Li, T. Kirubarajan: \emph{Estimation with Applications to Tracking and Navigation}. Wiley, 2001.
+\bibitem{bertsekas} D.\,P. Bertsekas: \emph{Dynamic Programming and Optimal Control}, Band~I. 4.~Aufl., Athena Scientific, 2017.
+\bibitem{goodfellow} I. Goodfellow, Y. Bengio, A. Courville: \emph{Deep Learning}. MIT Press, 2016.
+\bibitem{griewank} A. Griewank, A. Walther: \emph{Evaluating Derivatives: Principles and Techniques of Algorithmic Differentiation}. 2.~Aufl., SIAM, 2008.
+\bibitem{haensler} E. Hänsler, G. Schmidt: \emph{Acoustic Echo and Noise Control: A Practical Approach}. Wiley, 2004.
+\bibitem{haykin} S. Haykin: \emph{Adaptive Filter Theory}. 5.~Aufl., Pearson, 2014.
+\bibitem{isidori} A. Isidori: \emph{Nonlinear Control Systems}. 3.~Aufl., Springer, 1995.
+\bibitem{khalil} H.\,K. Khalil: \emph{Nonlinear Systems}. 3.~Aufl., Prentice Hall, 2002.
+\bibitem{nocedal} J. Nocedal, S.\,J. Wright: \emph{Numerical Optimization}. 2.~Aufl., Springer, 2006.
+\bibitem{papageorgiou} M. Papageorgiou, M. Leibold, M. Buss: \emph{Optimierung: Statische, dynamische, stochastische Verfahren für die Anwendung}. 4.~Aufl., Springer Vieweg, 2015.
+\bibitem{papoulis} A. Papoulis, S.\,U. Pillai: \emph{Probability, Random Variables and Stochastic Processes}. 4.~Aufl., McGraw-Hill, 2002.
+\bibitem{rawlings} J.\,B. Rawlings, D.\,Q. Mayne, M.\,M. Diehl: \emph{Model Predictive Control: Theory, Computation, and Design}. 2.~Aufl., Nob Hill Publishing, 2017.
+\bibitem{simon} D. Simon: \emph{Optimal State Estimation: Kalman, $H_\infty$, and Nonlinear Approaches}. Wiley, 2006.
+\bibitem{slotine} J.-J.\,E. Slotine, W. Li: \emph{Applied Nonlinear Control}. Prentice Hall, 1991.
+\bibitem{sutton} R.\,S. Sutton, A.\,G. Barto: \emph{Reinforcement Learning: An Introduction}. 2.~Aufl., MIT Press, 2018.
+\bibitem{thrun} S. Thrun, W. Burgard, D. Fox: \emph{Probabilistic Robotics}. MIT Press, 2005.
+\bibitem{utkin} V.\,I. Utkin: \emph{Sliding Modes in Control and Optimization}. Springer, 1992.
+\bibitem{vantrees} H.\,L. Van Trees: \emph{Optimum Array Processing}. Wiley, 2002.
+\end{thebibliography}

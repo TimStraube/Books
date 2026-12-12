@@ -1,0 +1,298 @@
+% =====================================================================
+\part{Adaptive Regelung}
+% =====================================================================
+
+\chapter{Grundstrukturen adaptiver Regelungen}\index{grundstrukturen adaptiver regelungen@Grundstrukturen adaptiver Regelungen}
+
+Ein Regler mit festen Parametern ist für eine bestimmte Strecke entworfen. Ändert sich die
+Strecke im Betrieb stark, etwa die Masse einer Drohne mit wechselnder Nutzlast, der Staudruck eines Flugzeugs
+über den Flugbereich oder die Reibung eines Antriebs mit der Temperatur, regelt er schlechter, und der
+Kreis kann sogar instabil werden. Adaptive Regelungen passen ihre Parameter deshalb online anhand von Messdaten
+an. Dabei entsteht ein System mit zwei Zeitskalen: einem schnellen Regelkreis und einer
+langsamen Anpassung seiner Parameter. Drei Grundstrukturen haben sich herausgebildet.
+
+\begin{einordnung}{2,5}
+Kein Modell bleibt für immer gültig. Die Suchdrohne fliegt mal nur mit Kamera, mal mit zusätzlichen
+Messgeräten, ihre Rotoren verschleißen, und der Schub lässt mit der Akkuspannung und in
+dünnerer Luft nach. Adaptive Regelung
+durchläuft die Kette deshalb zweimal: Aus den Signalen wird nicht nur der Zustand geschätzt, sondern
+laufend auch das Modell selbst, und der Regler passt seine Entscheidung an das neue Modell an.
+\end{einordnung}
+
+\section{Gain Scheduling}\index{gain scheduling@Gain Scheduling}
+
+Hängen die Streckenparameter von einer messbaren Größe ab (Geschwindigkeit, Höhe, Last), entwirft
+man vorab für mehrere Arbeitspunkte je einen Regler und schaltet oder interpoliert im Betrieb
+anhand dieser \textbf{Scheduling-Variable}\index{scheduling-variable@Scheduling-Variable} zwischen ihnen. Die Anpassung ist eine Steuerung: Es
+gibt keine Rückmeldung, ob die gewählten Parameter tatsächlich passen. Dafür reagiert Gain
+Scheduling sofort und ist leicht abzusichern; in der Flugregelung ist es Standard.
+
+\section{Self-Tuning Regulator (indirekt)}\index{self-tuning regulator@Self-Tuning Regulator}
+
+Der \textbf{Self-Tuning Regulator}\index{self-tuning regulator@Self-Tuning Regulator} (STR) schätzt laufend die Parameter eines Streckenmodells
+und entwirft daraus in jedem Schritt den Regler neu (Abbildung~\ref{fig:str}). Schätzung und
+Entwurf sind getrennt; der Entwurf behandelt die Schätzwerte so, als wären sie die wahren
+Parameter (\textbf{Certainty-Equivalence-Prinzip}\index{certainty-equivalence-prinzip@Certainty-Equivalence-Prinzip}). Weil der Umweg über ein explizites Modell
+geht, heißt die Struktur \emph{indirekt}.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.0cm and 1.6cm]
+  \node[block] (regler) {Regler\\$R,S,T$};
+  \node[block,right=of regler] (strecke) {Strecke};
+  \node[block,above=of strecke,fill=akzent!10,draw=akzent] (schaetz) {Parameter-\\schätzung (RLS)};
+  \node[block,above=of regler,fill=akzent!10,draw=akzent] (entwurf) {Regler-\\entwurf};
+  \node[left=1.2cm of regler] (r) {$r$};
+  \node[right=1.4cm of strecke] (y) {$y$};
+  \draw[pfeil] (r) -- (regler);
+  \draw[pfeil] (regler) -- node[above,pos=0.25,font=\scriptsize] {$u$} (strecke);
+  \draw[pfeil] (strecke) -- (y);
+  \coordinate (yk) at ($(strecke.east)!0.5!(y)$);
+  \draw[pfeil] (yk) |- (schaetz.east);
+  \coordinate (uk) at ($(regler.east)!0.5!(strecke.west)$);
+  \draw[pfeil] (uk) |- ($(schaetz.west)+(0,-0.25)$);
+  \draw[pfeil] (schaetz) -- node[above,font=\scriptsize] {$\hat A,\hat B$} (entwurf);
+  \draw[pfeil] (entwurf) -- (regler);
+  \draw[pfeil] (yk) -- ++(0,-1.1) -| (regler.south);
+\end{tikzpicture}
+\caption{Self-Tuning Regulator: Ein äußerer Kreis schätzt das Modell und entwirft daraus den
+Regler des inneren Kreises.}
+\label{fig:str}
+\end{figure}
+
+\section{Model Reference Adaptive System (direkt)}\index{model reference adaptive system@Model Reference Adaptive System}
+
+Beim \textbf{Model Reference Adaptive System}\index{model reference adaptive system@Model Reference Adaptive System} (MRAS) legt ein Referenzmodell fest, wie sich der
+geschlossene Kreis verhalten \emph{soll}. Die Abweichung $e=y-y_m$ zwischen Strecken- und
+Modellausgang treibt ein Adaptionsgesetz, das die Reglerparameter $\bm\theta$ unmittelbar
+verstellt, ohne ein Streckenmodell zu schätzen (\emph{direkte} Struktur,
+Abbildung~\ref{fig:mras}).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.0cm and 1.6cm]
+  \node[block] (regler) {Regler $\bm\theta$};
+  \node[block,right=of regler] (strecke) {Strecke};
+  \node[block,above=of strecke,fill=gruen!10,draw=gruen] (modell) {Referenzmodell};
+  \node[circle,draw=haupt,inner sep=1pt,right=1.2cm of strecke,yshift=0.95cm] (sum) {$-$};
+  \node[block,below=1.1cm of strecke,fill=akzent!10,draw=akzent] (adapt) {Adaptionsgesetz};
+  \node[left=1.2cm of regler] (r) {$r$};
+  \draw[pfeil] (r) -- (regler);
+  \coordinate (rk) at ($(r)!0.5!(regler.west)$);
+  \draw[pfeil] (rk) |- (modell);
+  \draw[pfeil] (regler) -- node[above,font=\scriptsize] {$u$} (strecke);
+  \draw[pfeil] (strecke.east) -| node[pos=0.3,below,font=\scriptsize] {$y$} (sum.south);
+  \draw[pfeil] (modell.east) -| node[pos=0.3,above,font=\scriptsize] {$y_m$} (sum.north);
+  \draw[pfeil] (sum.east) -- ++(0.5,0) |- node[pos=0.25,right,font=\scriptsize] {$e$} (adapt.east);
+  \draw[pfeil] (adapt.west) -| node[pos=0.75,left,font=\scriptsize] {$\bm\theta$} (regler.south);
+\end{tikzpicture}
+\caption{Model Reference Adaptive System: Der Fehler zum Referenzmodell verstellt die
+Reglerparameter direkt.}
+\label{fig:mras}
+\end{figure}
+
+% =====================================================================
+\chapter{Parameterschätzung}\label{kap:rls}\index{parameterschaetzung@Parameterschätzung}
+% =====================================================================
+
+\section{Modelle in Regressionsform}
+
+Für die Schätzung bringt man das Modell in eine Form, die linear in den unbekannten Parametern
+ist:
+\[ y(k)=\bm\varphi^\top(k)\,\bm\theta+e(k). \]
+Der \textbf{Regressionsvektor}\index{regressionsvektor@Regressionsvektor} $\bm\varphi(k)$ enthält bekannte Größen, typischerweise vergangene
+Ein- und Ausgänge. Für ein zeitdiskretes Modell zweiter Ordnung
+$y(k)=-a_1y(k-1)-a_2y(k-2)+b_1u(k-1)+b_2u(k-2)+e(k)$ ist
+\[ \bm\varphi(k)=\big(-y(k-1),\ -y(k-2),\ u(k-1),\ u(k-2)\big)^\top,\qquad \bm\theta=(a_1,a_2,b_1,b_2)^\top. \]
+Das Modell selbst darf in $y$ nichtlinear sein; entscheidend ist nur die Linearität in $\bm\theta$.
+
+\section{Least Squares und persistente Anregung}\index{least squares@Least Squares}
+
+Die Schätzung selbst ist der Least-Squares-Schätzer aus Teil~V, nur mit anderen Namen: Stapelt man $N$
+Gleichungen zu $\bm Y=\bm\Psi\bm\theta+\bm E$ mit den Zeilen $\bm\varphi^\top(k)$ in $\bm\Psi$, so ist
+$\hat{\bm\theta}=\big[\bm\Psi^\top\bm\Psi\big]^{-1}\bm\Psi^\top\bm Y$. Neu ist hier, dass die
+Zeilen aus dem Betrieb der Strecke stammen und man sie nicht frei wählen kann.
+
+\paragraph{Persistente Anregung.} $\bm\Psi^\top\bm\Psi$ ist nur invertierbar, wenn der
+Eingang die Strecke \glqq reichhaltig genug\grqq{} anregt. Ein konstanter Eingang verrät
+nur die statische Verstärkung, nicht die Dynamik; eine einzelne Sinusschwingung reicht für
+höchstens zwei Parameter. Man spricht von \textbf{persistenter Anregung}\index{persistente anregung@persistente Anregung} der Ordnung $n$, wenn
+das Signal genügend viele Frequenzen enthält, um $n$ Parameter zu bestimmen. Im
+geschlossenen Regelkreis ist das ein echtes Problem: Ein guter Regler hält alle Signale ruhig
+und nimmt der Schätzung damit die Information.
+
+\section{Rekursives Least Squares mit Vergessensfaktor}\index{recursive least squares@Recursive Least Squares}
+
+Die Rekursion aus Teil~V erweitert man für die adaptive Regelung um einen \textbf{Vergessensfaktor}\index{vergessensfaktor@Vergessensfaktor} $\lambda\le1$,
+der alte Messungen exponentiell abwertet (Kosten $\sum_k\lambda^{N-k}e^2(k)$):
+\begin{align*}
+\bm K(k)&=\frac{\bm P(k-1)\bm\varphi(k)}{\lambda+\bm\varphi^\top(k)\bm P(k-1)\bm\varphi(k)},\\
+\hat{\bm\theta}(k)&=\hat{\bm\theta}(k-1)+\bm K(k)\big[y(k)-\bm\varphi^\top(k)\hat{\bm\theta}(k-1)\big],\\
+\bm P(k)&=\frac1\lambda\Big[\bm P(k-1)-\bm K(k)\bm\varphi^\top(k)\bm P(k-1)\Big].
+\end{align*}
+$\bm K$ spielt die Rolle des Kalman-Gains; tatsächlich ist RLS ein Kalman-Filter für den
+konstanten Zustand $\bm\theta$. Mit $\lambda=1$ werden alle Daten gleich gewichtet, und $\bm P$
+schrumpft immer weiter: Der Schätzer wird mit der Zeit \glqq träge\grqq. Mit $\lambda<1$ bleibt
+$\bm P$ groß genug, um Parameteränderungen zu folgen. Das Gedächtnis umfasst etwa
+$1/(1-\lambda)$ Schritte. Der Startwert $\bm P(0)$ bestimmt die Anfangsphase: Groß gewählt
+(z.\,B.\ $1000\bm I$) vertraut der Schätzer den ersten Messungen schnell.
+
+\paragraph{Gefahr: Windup.} Ist bei $\lambda<1$ die Anregung schwach, enthält
+$\bm\varphi\bm\varphi^\top$ kaum Information, und $\bm P$ wächst durch die Division durch
+$\lambda$ exponentiell (\glqq Covariance Windup\grqq). Kommt dann eine Störung, springen die
+Schätzwerte heftig. Abhilfen sind eine Begrenzung von $\bm P$ oder variable Vergessensfaktoren.
+
+\begin{beispiel}[RLS mit Parametersprung]
+Strecke $y(k)=0.8\,y(k-1)+b\,u(k-1)+e(k)$ mit Rauschen ($\sigma=0.05$) und Zufallseingang
+$u=\pm1$. Nach 200 Schritten springt $b$ von $0.5$ auf $1$ (etwa ein Wechsel der Last).
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,width=0.93\linewidth,height=5.2cm,xlabel={$k$},ylabel={$\hat b(k)$},xmin=0,xmax=400,ymin=0.2,ymax=1.2,
+    legend pos=south east]
+  \addplot[black,dashed,line width=0.8pt] table[x=k,y=btrue]{daten/rls.dat};
+  \addlegendentry{wahr}
+  \addplot[haupt,line width=1.1pt] table[x=k,y=b1]{daten/rls.dat};
+  \addlegendentry{$\lambda=1$}
+  \addplot[akzent,line width=1.1pt] table[x=k,y=b95]{daten/rls.dat};
+  \addlegendentry{$\lambda=0.95$}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+Ohne Vergessen ($\lambda=1$) mittelt der Schätzer über die alten und neuen Daten und erreicht
+den neuen Wert nur sehr langsam. Mit $\lambda=0.95$ (Gedächtnis etwa 20 Schritte) folgt er
+dem Sprung in wenigen Schritten, rauscht dafür stärker.
+\end{beispiel}
+
+% =====================================================================
+\chapter{Model Reference Adaptive Control}\index{model reference adaptive control@Model Reference Adaptive Control}
+% =====================================================================
+
+\section{Die MIT-Regel}\index{mit-regel@MIT-Regel}
+
+Die älteste Adaptionsregel entstand in den 1960er Jahren am MIT. Um die Kosten
+$J=\frac12e^2$ zu senken, verstellt man die Parameter in Richtung des negativen Gradienten:
+\[ \dot{\bm\theta}=-\gamma\,\frac{\partial J}{\partial\bm\theta}=-\gamma\,e\,\frac{\partial e}{\partial\bm\theta}. \]
+$\gamma>0$ heißt Adaptionsverstärkung, $\partial e/\partial\bm\theta$ \textbf{Sensitivitätsfunktion}\index{sensitivitaetsfunktion@Sensitivitätsfunktion}.
+Diese hängt meist von unbekannten Streckenparametern ab und muss genähert werden.
+
+\begin{beispiel}[Anpassung einer Vorsteuerverstärkung]
+Strecke $\dot y=-y+b\,u$ mit unbekannter Verstärkung $b>0$, Referenzmodell $\dot y_m=-y_m+r$.
+Regler $u=\theta r$. Perfekte Anpassung ist $\theta^*=1/b$. Im Bildbereich ist
+$y=\frac{b\theta}{s+1}r$, also
+\[ \frac{\partial e}{\partial\theta}=\frac{\partial y}{\partial\theta}=\frac{b}{s+1}r=b\,y_m. \]
+Den unbekannten Faktor $b$ schlägt man der Verstärkung zu und erhält
+$\dot\theta=-\gamma\,e\,y_m$. Abbildung~\ref{fig:mrac} zeigt die Simulation mit $b=2$ und
+Rechteck-Sollwert: Mit kleinem $\gamma$ konvergiert $\theta$ langsam gegen $0.5$, mit großem
+schneller, aber mit Überschwingern.
+\end{beispiel}
+
+Die MIT-Regel ist einfach und intuitiv. Sie garantiert aber \emph{keine} Stabilität: Bei großer
+Adaptionsverstärkung oder großen Sollwertamplituden kann der adaptive Kreis instabil werden,
+weil die Herleitung stillschweigend annimmt, dass sich $\theta$ langsam gegenüber der
+Streckendynamik ändert.
+
+\section{Entwurf mit Lyapunov}
+
+Robuster ist es, das Adaptionsgesetz so zu konstruieren, dass eine Lyapunov-Funktion
+(Teil~III) garantiert abnimmt. Man stellt die Fehlerdynamik auf, wählt eine Kandidatenfunktion
+aus Regelfehler und Parameterfehler $\tilde\theta=\theta-\theta^*$,
+\[ V(e,\tilde\theta)=\tfrac12e^2+\tfrac{1}{2\gamma}\tilde\theta^2, \]
+und bestimmt $\dot\theta$ so, dass in $\dot V$ alle Terme mit unbekanntem Vorzeichen
+herausfallen.
+
+\begin{beispiel}[Lyapunov-Entwurf für dieselbe Aufgabe]
+Mit $u=\theta r$ ist $\dot e=\dot y-\dot y_m=-e+(b\theta-1)r=-e+b\tilde\theta r$. Mit
+$V=\frac12e^2+\frac{b}{2\gamma}\tilde\theta^2$ (der Faktor $b>0$ vereinfacht die
+Rechnung):
+\[ \dot V=e\dot e+\frac b\gamma\tilde\theta\dot\theta=-e^2+b\tilde\theta\Big(er+\frac1\gamma\dot\theta\Big). \]
+Wählt man $\dot\theta=-\gamma\,e\,r$, verschwindet die Klammer, und $\dot V=-e^2\le0$. Der
+Fehler ist beschränkt und konvergiert gegen null, für jedes $\gamma>0$. Verwendet wird nur noch
+das Vorzeichen von $b$, nicht sein Wert. Gegenüber der MIT-Regel steht $r$ statt $y_m$ im
+Gesetz, ein kleiner Unterschied mit großer Wirkung.
+\end{beispiel}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,width=0.97\linewidth,height=4.6cm,xlabel={$t$ in s},ylabel={$y$},xmin=0,xmax=60,ymin=-1.6,ymax=1.6,
+    legende oben=4]
+  \addplot[black,dashed,line width=0.8pt] table[x=t,y=ym]{daten/mrac.dat};
+  \addlegendentry{$y_m$}
+  \addplot[haupt,line width=1pt] table[x=t,y=y1]{daten/mrac.dat};
+  \addlegendentry{MIT, $\gamma=0.5$}
+  \addplot[rot,line width=1pt] table[x=t,y=y2]{daten/mrac.dat};
+  \addlegendentry{MIT, $\gamma=5$}
+  \addplot[gruen,line width=1pt] table[x=t,y=y3]{daten/mrac.dat};
+  \addlegendentry{Lyapunov, $\gamma=2$}
+\end{axis}
+\end{tikzpicture}\\[2pt]
+\begin{tikzpicture}
+\begin{axis}[buch,width=0.97\linewidth,height=4.2cm,xlabel={$t$ in s},ylabel={$\theta$},xmin=0,xmax=60,ymin=0,ymax=1]
+  \addplot[gray,dashed,line width=0.6pt] coordinates {(0,0.5)(60,0.5)};
+  \addplot[haupt,line width=1pt] table[x=t,y=th1]{daten/mrac.dat};
+  \addplot[rot,line width=1pt] table[x=t,y=th2]{daten/mrac.dat};
+  \addplot[gruen,line width=1pt] table[x=t,y=th3]{daten/mrac.dat};
+\end{axis}
+\end{tikzpicture}
+\caption{MRAC mit unbekannter Streckenverstärkung $b=2$. Oben die Ausgänge, unten der
+adaptierte Parameter, der gegen $\theta^*=1/b=0.5$ läuft.}
+\label{fig:mrac}
+\end{figure}
+
+\section{Zeitdiskrete Form}
+
+Im Rechner wird die Adaption zeitdiskret implementiert. Für einen Regler mit
+Rückführverstärkung $k_R$ und Vorfilter $\rho$ verwendet man etwa
+\[ V(k)=e^2(k)+\gamma_1\tilde k_R^2(k)+\gamma_2\tilde\rho^2(k) \]
+und erhält Gesetze der Form
+\[ k_R(k+1)=k_R(k)-\gamma\,e(k)\,u(k),\qquad \rho(k+1)=\rho(k)-\gamma\,e(k)\,r(k). \]
+Im Zeitdiskreten ist die Wahl von $\gamma$ nicht mehr beliebig: Zu große Schritte lassen die
+Adaption schwingen, ähnlich der Schrittweitenbedingung des LMS-Algorithmus in Teil~VI.
+
+% =====================================================================
+\chapter{Self-Tuning Regulator mit Polvorgabe}\index{polvorgabe@Polvorgabe}
+% =====================================================================
+
+\section{Die RST-Struktur}\index{rst-regler@RST-Regler}
+
+Die Strecke sei durch ihre Übertragungsfunktion $B(z)/A(z)$ beschrieben. Der allgemeine
+lineare Regler mit zwei Freiheitsgraden hat drei Polynome:
+\[ R(z)\,u(k)=T(z)\,r(k)-S(z)\,y(k). \]
+$S/R$ ist die Rückführung, $T/R$ das Vorfilter für den Sollwert. Diese Struktur enthält
+Zustandsrückführung mit Beobachter als Spezialfall: Die Rückführung legt die Pole des
+Regelkreises fest, der Beobachter weitere Pole, die sich in der Führungsübertragung
+herauskürzen.
+
+\section{Die diophantische Gleichung}\index{diophantische gleichung@diophantische Gleichung}
+
+Setzt man den Regler in den Kreis ein, ist das charakteristische Polynom $AR+BS$. Gibt man die
+gewünschten Regelkreispole $A_c(z)$ und Beobachterpole $A_o(z)$ vor, müssen $R$ und $S$ die
+\textbf{diophantische Gleichung}\index{diophantische gleichung@diophantische Gleichung}
+\[ A(z)R(z)+B(z)S(z)=A_c(z)\,A_o(z) \]
+erfüllen. Koeffizientenvergleich liefert ein lineares Gleichungssystem (mit einer
+Sylvester-Matrix), das eindeutig lösbar ist, wenn $A$ und $B$ teilerfremd sind und die Grade
+passen: bei $\deg A=n$ etwa $\deg R=\deg S=n-1$ und $\deg(A_cA_o)=2n-1$. Das Vorfilter wählt man
+oft als $T=t_0A_o$; dann kürzen sich die Beobachterpole in der Führungsübertragung
+$y/r=BT/(A_cA_o)=t_0B/A_c$, und $t_0$ stellt die stationäre Verstärkung auf 1.
+
+\begin{beispiel}[Polvorgabe von Hand]
+Strecke $\dfrac{B}{A}=\dfrac{0.1z+0.05}{z^2-1.6z+0.64}$ (Doppelpol bei 0.8). Gewünscht:
+Regelkreispole bei 0.5, also $A_c=(z-0.5)^2=z^2-z+0.25$, und ein Deadbeat-Beobachter $A_o=z$.
+Ansatz $R=z+r_1$, $S=s_0z+s_1$. Koeffizientenvergleich von $AR+BS=z^3-z^2+0.25z$:
+\begin{align*}
+z^2:&\quad -1.6+r_1+0.1s_0=-1,\\
+z^1:&\quad 0.64-1.6r_1+0.05s_0+0.1s_1=0.25,\\
+z^0:&\quad 0.64r_1+0.05s_1=0.
+\end{align*}
+Lösung: $r_1=0.204$, $s_0=3.959$, $s_1=-2.613$. Mit $T=t_0z$ und $B(1)=0.15$, $A_c(1)=0.25$
+folgt $t_0=0.25/0.15=1.667$. Das Regelgesetz lautet
+\[ u(k)=-0.204\,u(k-1)+1.667\,r(k)-3.959\,y(k)+2.613\,y(k-1). \]
+Im STR werden $A$ und $B$ per RLS geschätzt, und diese Rechnung läuft in jedem Abtastschritt
+mit den aktuellen Schätzwerten.
+\end{beispiel}
+
+\begin{merke}
+Sind die geschätzten Polynome $\hat A$ und $\hat B$ fast nicht teilerfremd (eine Pol-Nullstellen-
+Kürzung steht bevor), wird das Gleichungssystem schlecht konditioniert, und die Reglerparameter
+springen. Das passiert typischerweise bei schlechter Anregung.
+\end{merke}

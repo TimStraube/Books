@@ -1,0 +1,1255 @@
+% =====================================================================
+\part{Reinforcement Learning}
+% =====================================================================
+
+\chapter{Markov-Entscheidungsprozesse}\label{kap:mdp}\index{markov decision process@Markov Decision Process}
+
+Reinforcement Learning (RL, bestärkendes Lernen) beschäftigt sich mit einem Agenten, der
+durch Ausprobieren lernt, in einer Umgebung gute Entscheidungen zu treffen. Niemand sagt
+ihm, welche Aktion richtig ist; er erhält nur eine skalare Belohnung (Reward) und muss
+herausfinden, welches Verhalten auf lange Sicht die meiste Belohnung einbringt. Das
+unterscheidet RL vom überwachten Lernen, bei dem zu jedem Beispiel die richtige Antwort
+bekannt ist. Die Schwierigkeiten liegen darin, dass Belohnungen verzögert eintreffen und
+dass der Agent selbst bestimmt, welche Erfahrungen er macht.
+
+\begin{einordnung}{4}
+Manche Entscheidungen lassen sich nicht aus einem bekannten Modell berechnen, sondern nur aus
+Erfahrung lernen. Wo soll die Drohne als Nächstes suchen, wann muss sie zum Laden umkehren,
+wann lohnt sich eine Wartung? Reinforcement Learning lernt eine Entscheidungsregel aus Belohnungen,
+die oft erst viel später eintreffen, und schließt die Kette, indem jede Handlung neue Signale
+erzeugt, aus denen weiter gelernt wird.
+\end{einordnung}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+  \node[block,minimum width=32mm,minimum height=12mm,fill=akzent!10,draw=akzent] (agent) {\textbf{Agent}\index{agent@Agent}\\Policy $\pi(a\mid s)$};
+  \node[block,minimum width=32mm,minimum height=12mm,below=1.8cm of agent] (env) {\textbf{Umgebung}\index{umgebung@Umgebung}\\$\mathcal P^a_{ss'},\ \mathcal R^a_s$};
+  \draw[pfeil] (agent.east) -- ++(1.6,0) |- node[pos=0.25,right,font=\small] {Aktion $A_t$} (env.east);
+  \draw[pfeil] ($(env.west)+(0,0.2)$) -- ++(-1.6,0) |- node[pos=0.25,right,font=\small] {Zustand $S_{t+1}$} ($(agent.west)+(0,0.2)$);
+  \draw[pfeil] ($(env.west)+(0,-0.2)$) -- ++(-2.6,0) |- node[pos=0.25,left,font=\small] {Reward $R_{t+1}$} ($(agent.west)+(0,-0.2)$);
+\end{tikzpicture}
+\caption{Die Agent-Umgebung-Schleife. In jedem Schritt beobachtet der Agent den Zustand,
+wählt eine Aktion und erhält Belohnung und Folgezustand.}
+\label{fig:agentenv}
+\end{figure}
+
+\section{Markov-Eigenschaft und Markov-Ketten}\index{markov-kette@Markov-Kette}
+
+\begin{definition}[Markov-Eigenschaft]
+Ein Zustand $S_t$ hat die Markov-Eigenschaft, wenn
+$P(S_{t+1}\mid S_t)=P(S_{t+1}\mid S_1,\dots,S_t)$.
+\end{definition}
+
+Der aktuelle Zustand enthält also alles, was an der Vergangenheit für die Zukunft zählt; die
+Vorgeschichte darf man vergessen. Das ist dieselbe Annahme wie beim Bayes-Filter in Teil~V.
+Ob sie gilt, hängt davon ab, was man in den Zustand aufnimmt: Die Position eines Balls
+allein ist nicht Markov, Position und Geschwindigkeit zusammen schon.
+
+Darauf bauen drei Modelle auf, von denen jedes das vorige erweitert:
+\begin{itemize}
+\item Eine \textbf{Markov-Kette}\index{markov-kette@Markov-Kette} $\langle\mathcal S,\mathcal P\rangle$ besteht aus Zuständen und
+  Übergangswahrscheinlichkeiten $\mathcal P_{ss'}=P(S_{t+1}=s'\mid S_t=s)$.
+\item Ein \textbf{Markov Reward Process}\index{markov reward process@Markov Reward Process} (MRP) $\langle\mathcal S,\mathcal P,\mathcal R,\gamma\rangle$
+  fügt Belohnungen $\mathcal R_s=\E(R_{t+1}\mid S_t=s)$ und einen Diskontfaktor $\gamma$ hinzu.
+\item Ein \textbf{Markov Decision Process}\index{markov decision process@Markov Decision Process} (MDP) $\langle\mathcal S,\mathcal A,\mathcal P,\mathcal R,\gamma\rangle$
+  fügt Aktionen hinzu: $\mathcal P^a_{ss'}=P(S_{t+1}=s'\mid S_t=s,A_t=a)$, $\mathcal R^a_s=\E(R_{t+1}\mid S_t=s,A_t=a)$.
+\end{itemize}
+
+\begin{beispiel}[Wartung einer Maschine]\label{bsp:maschine}
+Eine Maschine ist \emph{neuwertig} (N), \emph{verschlissen} (V) oder \emph{defekt} (D).
+Ohne Eingriff (Markov-Kette) geht sie mit Wahrscheinlichkeit 0.2 pro Tag von N nach V und
+mit 0.3 von V nach D über; eine defekte Maschine wird am nächsten Tag repariert und ist
+wieder N. Als MRP bringt ein Produktionstag im Zustand N einen Gewinn von 10, in V von 6,
+in D kostet er 20 (Reparatur). Als MDP kann man in V zusätzlich die Aktion
+\emph{warten} wählen: Sie kostet 4 und macht die Maschine mit Sicherheit wieder neuwertig.
+
+\begin{center}
+\begin{tikzpicture}[node distance=3.2cm]
+  \node[zustand,minimum size=13mm] (n) {N};
+  \node[zustand,minimum size=13mm,right of=n] (v) {V};
+  \node[zustand,minimum size=13mm,right of=v,fill=rot!10,draw=rot] (d) {D};
+  \node[below=0.05cm of n,font=\scriptsize] {$\mathcal R=10$};
+  \node[below=0.05cm of v,font=\scriptsize,yshift=-0.0cm] {$\mathcal R=6$};
+  \node[below=0.05cm of d,font=\scriptsize] {$\mathcal R=-20$};
+  \draw[pfeil] (n) -- node[above,font=\scriptsize] {0.2} (v);
+  \draw[pfeil] (v) -- node[above,font=\scriptsize] {0.3} (d);
+  \draw[pfeil] (n) edge[loop above,looseness=6] node[above,font=\scriptsize] {0.8} (n);
+  \draw[pfeil] (v) edge[loop above,looseness=6] node[above,font=\scriptsize] {0.7} (v);
+  \draw[pfeil] (d) to[bend left=38] node[below,font=\scriptsize] {1} (n);
+  \draw[pfeil,akzent,dashed] (v) to[bend right=40] node[above,font=\scriptsize] {warten: 1} (n);
+\end{tikzpicture}
+\end{center}
+\end{beispiel}
+
+\section{Return und Diskontierung}\index{diskontierung@Diskontierung}
+
+Ziel des Agenten ist nicht die nächste Belohnung, sondern die Summe aller künftigen. Der
+\textbf{Return}\index{return@Return} ab Zeitpunkt $t$ ist
+\[ G_t=R_{t+1}+\gamma R_{t+2}+\gamma^2R_{t+3}+\dots=\sum_{k=0}^\infty\gamma^kR_{t+k+1},\qquad\gamma\in[0,1]. \]
+Für den Diskontfaktor $\gamma$ sprechen drei Gründe:
+\begin{itemize}
+\item Er hält $G$ bei unendlich langen Aufgaben endlich (für $\gamma<1$ und beschränkte Rewards
+  ist $|G|\le R_{\max}/(1-\gamma)$).
+\item Er bildet die Unsicherheit über die ferne Zukunft ab, die das Modell ohnehin schlechter
+  vorhersagt.
+\item Er bevorzugt frühe Belohnungen, wie ein Zins in der Finanzmathematik.
+\end{itemize}
+$\gamma=0$ macht den Agenten kurzsichtig (nur $R_{t+1}$ zählt), $\gamma\to1$ weitsichtig.
+Eine Faustregel: Belohnungen etwa $1/(1-\gamma)$ Schritte in der Zukunft zählen noch
+nennenswert; bei $\gamma=0.9$ sind das 10 Schritte, bei $\gamma=0.99$ 100.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,width=10cm,height=4.6cm,xlabel={Schritte in die Zukunft $k$},ylabel={Gewicht $\gamma^k$},
+    xmin=0,xmax=40,ymin=0,ymax=1.05,legende oben=3]
+  \addplot[gray,domain=0:40,samples=41,mark=*,mark size=0.8pt] {0.5^x};
+  \addlegendentry{$\gamma=0.5$}
+  \addplot[haupt,domain=0:40,samples=41,mark=*,mark size=0.8pt] {0.9^x};
+  \addlegendentry{$\gamma=0.9$}
+  \addplot[akzent,domain=0:40,samples=41,mark=*,mark size=0.8pt] {0.99^x};
+  \addlegendentry{$\gamma=0.99$}
+\end{axis}
+\end{tikzpicture}
+\caption{Gewicht einer Belohnung $k$ Schritte in der Zukunft.}
+\label{fig:gamma}
+\end{figure}
+
+\begin{beispiel}[Return berechnen]
+Rewards $R_1=1$, $R_2=0$, $R_3=0$, $R_4=10$, danach Ende; $\gamma=0.9$:
+$G_0=1+0.9\cdot0+0.81\cdot0+0.729\cdot10=8.29$. Mit $\gamma=0.5$ wäre $G_0=1+0.125\cdot10=2.25$:
+Der kurzsichtige Agent unterschätzt die späte große Belohnung.
+\end{beispiel}
+
+\section{Policy und Wertfunktionen}\index{wertfunktion@Wertfunktion}
+
+Das Verhalten des Agenten beschreibt die \textbf{Policy}\index{policy@Policy}
+\[ \pi(a\mid s)=P(A_t=a\mid S_t=s), \]
+eine Wahrscheinlichkeitsverteilung über Aktionen in jedem Zustand. Sie kann deterministisch
+sein ($\pi(s)=a$) oder stochastisch.
+
+Wie gut ist ein Zustand, wenn man von dort an der Policy $\pi$ folgt? Die Antwort geben die
+\textbf{Wertfunktionen}\index{wertfunktion@Wertfunktion}:
+\[ v_\pi(s)=\E_\pi(G_t\mid S_t=s),\qquad q_\pi(s,a)=\E_\pi(G_t\mid S_t=s,A_t=a). \]
+Die Zustandswertfunktion $v_\pi$ bewertet Zustände, die Aktionswertfunktion $q_\pi$ bewertet
+eine Aktion in einem Zustand, nach der man $\pi$ folgt. Der Reward ist ein kurzfristiges
+Signal, der Value eine langfristige Bewertung. Ein Zug im Schach kann sofort eine Figur
+kosten (negativer Reward) und trotzdem den höchsten Value haben, weil er zum Sieg führt.
+
+% =====================================================================
+\chapter{Bellman-Gleichungen}\index{bellman-gleichung@Bellman-Gleichung}
+% =====================================================================
+
+Die Wertfunktionen sind als Erwartungswerte über unendlich lange Zukünfte definiert. Die
+Bellman-Gleichungen machen daraus eine Beziehung zwischen benachbarten Zuständen und sind
+damit die Grundlage aller Lösungsverfahren.
+
+\section{Bellman-Gleichung für MRPs}\index{bellman-gleichung@Bellman-Gleichung}
+
+Der Return lässt sich rekursiv schreiben: $G_t=R_{t+1}+\gamma G_{t+1}$. Bildet man den
+Erwartungswert, bedingt auf $S_t=s$, und benutzt den totalen Erwartungswert über den
+Folgezustand, folgt
+\[ v(s)=\mathcal R_s+\gamma\sum_{s'}\mathcal P_{ss'}v(s'). \]
+Der Wert eines Zustands ist die sofortige Belohnung plus der diskontierte Wert des
+Folgezustands. Für alle Zustände zusammen ist das ein lineares Gleichungssystem,
+$\bm v=\bm{\mathcal R}+\gamma\bm{\mathcal P}\bm v$, mit der direkten Lösung
+\[ \bm v=(\bm I-\gamma\bm{\mathcal P})^{-1}\bm{\mathcal R}. \]
+Der Aufwand der Inversion ist $O(n^3)$ in der Zahl der Zustände; für große Probleme braucht
+man iterative Verfahren.
+
+\begin{beispiel}[Wert der Maschine ohne Wartung]
+Für die Markov-Kette aus Beispiel~\ref{bsp:maschine} mit $\gamma=0.9$:
+\[ v_N=10+0.9(0.8v_N+0.2v_V),\quad v_V=6+0.9(0.7v_V+0.3v_D),\quad v_D=-20+0.9v_N. \]
+Einsetzen von $v_D$ in die zweite Gleichung und Auflösen ergibt $v_N\approx63.6$,
+$v_V\approx43.4$, $v_D\approx37.3$. Der verschlissene Zustand ist rund 20 weniger wert als
+der neuwertige, weil der teure Ausfall droht. Ob sich eine Wartung lohnt, zeigt Abschnitt~\ref{sec:optimal}.
+\end{beispiel}
+
+\section{Bellman-Erwartungsgleichungen}\index{bellman-erwartungsgleichungen@Bellman-Erwartungsgleichungen}
+
+Mit Aktionen kommt eine zweite Mittelung hinzu: über die Aktionswahl der Policy. Die
+beiden Wertfunktionen hängen über
+\begin{gather*}
+v_\pi(s)=\sum_a\pi(a\mid s)\,q_\pi(s,a),\\
+q_\pi(s,a)=\mathcal R^a_s+\gamma\sum_{s'}\mathcal P^a_{ss'}v_\pi(s')
+\end{gather*}
+zusammen. Setzt man eine Gleichung in die andere ein, erhält man die
+\textbf{Bellman-Erwartungs\-gleichungen}
+\begin{gather*}
+v_\pi(s)=\sum_a\pi(a\mid s)\Big(\mathcal R^a_s+\gamma\sum_{s'}\mathcal P^a_{ss'}v_\pi(s')\Big),\\
+q_\pi(s,a)=\mathcal R^a_s+\gamma\sum_{s'}\mathcal P^a_{ss'}\sum_{a'}\pi(a'\mid s')q_\pi(s',a').
+\end{gather*}
+Man veranschaulicht sie mit \textbf{Backup-Diagrammen}\index{backup-diagramm@Backup-Diagramm} (Abbildung~\ref{fig:backup}): Offene
+Kreise sind Zustände, gefüllte Punkte Aktionen. Der Wert an der Wurzel ergibt sich, indem
+man von den Blättern nach oben mittelt.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[level distance=1.1cm,
+    zs/.style={circle,draw=haupt,line width=0.8pt,minimum size=5mm,inner sep=0},
+    as/.style={circle,fill=haupt,minimum size=2.2mm,inner sep=0},
+    edge from parent/.style={draw=haupt,line width=0.6pt}]
+  \node[zs] (r1) {} [sibling distance=1.4cm]
+    child {node[as] {} [sibling distance=0.6cm] child {node[zs] {}} child {node[zs] {}}}
+    child {node[as] {} [sibling distance=0.6cm] child {node[zs] {}} child {node[zs] {}}};
+  \node[font=\small,above=0.2cm of r1] {$v_\pi(s)$};
+  \node[font=\scriptsize,anchor=west] at (1.2,-1.1) {$\pi(a\mid s)$};
+  \node[font=\scriptsize,anchor=west] at (1.2,-2.2) {$\mathcal P^a_{ss'}$};
+  \begin{scope}[xshift=5.2cm]
+  \node[as] (r2) {} [sibling distance=1.4cm]
+    child {node[zs] {} [sibling distance=0.6cm] child {node[as] {}} child {node[as] {}}}
+    child {node[zs] {} [sibling distance=0.6cm] child {node[as] {}} child {node[as] {}}};
+  \node[font=\small,above=0.2cm of r2] {$q_\pi(s,a)$};
+  \node[font=\scriptsize,anchor=west] at (1.2,-1.1) {$\mathcal P^a_{ss'}$};
+  \node[font=\scriptsize,anchor=west] at (1.2,-2.2) {$\pi(a'\mid s')$};
+  \end{scope}
+  \begin{scope}[xshift=10.4cm]
+  \node[zs] (r3) {} [sibling distance=1.4cm]
+    child {node[as] {} [sibling distance=0.6cm] child {node[zs] {}} child {node[zs] {}}}
+    child {node[as] {} [sibling distance=0.6cm] child {node[zs] {}} child {node[zs] {}}};
+  \node[font=\small,above=0.2cm of r3] {$v_*(s)$};
+  \draw[akzent,line width=1pt] (-0.75,-0.95) arc[start angle=200,end angle=340,radius=0.8];
+  \node[akzent!80!black,font=\scriptsize] at (0,-1.55) {max};
+  \end{scope}
+\end{tikzpicture}
+\caption{Backup-Diagramme. Links und Mitte: Erwartungsgleichungen für $v_\pi$ und $q_\pi$.
+Rechts: Optimalitätsgleichung; über die Aktionen wird maximiert statt gemittelt.}
+\label{fig:backup}
+\end{figure}
+
+\section{Bellman-Optimalitätsgleichungen}\label{sec:optimal}\index{bellman-optimalitaetsgleichungen@Bellman-Optimalitätsgleichungen}
+
+Die optimalen Wertfunktionen $v_*(s)=\max_\pi v_\pi(s)$ und $q_*(s,a)=\max_\pi q_\pi(s,a)$
+geben an, was im besten Fall erreichbar ist. Für sie wird nicht über die Aktionen
+gemittelt, sondern die beste gewählt:
+\[ v_*(s)=\max_a\Big(\mathcal R^a_s+\gamma\sum_{s'}\mathcal P^a_{ss'}v_*(s')\Big),\qquad
+   q_*(s,a)=\mathcal R^a_s+\gamma\sum_{s'}\mathcal P^a_{ss'}\max_{a'}q_*(s',a'). \]
+Wegen des Maximums sind diese Gleichungen nichtlinear; eine geschlossene Lösung gibt es
+im Allgemeinen nicht. Kennt man aber $q_*$, ist das Problem gelöst:
+
+\begin{satz}[Optimale Policy]
+Eine optimale Policy ist greedy bezüglich $q_*$: $\pi_*(s)=\arg\max_aq_*(s,a)$.
+\end{satz}
+
+Mit $v_*$ allein braucht man dazu noch das Modell ($\mathcal R$, $\mathcal P$), um eine Aktion
+vorauszuschauen; mit $q_*$ nicht. Das wird in den modellfreien Verfahren wichtig.
+
+\begin{beispiel}[Lohnt sich die Wartung?]
+In Beispiel~\ref{bsp:maschine} hat der Zustand V zwei Aktionen. \emph{Weiterlaufen}:
+$q(V,\text{lauf})=6+0.9(0.7v_V+0.3v_D)$. \emph{Warten}: $q(V,\text{wart})=-4+0.9v_N$.
+Mit der Wartungs-Policy gilt $v_N=10+0.9(0.8v_N+0.2v_V)$ und $v_V=-4+0.9v_N$; daraus
+$v_N\approx78.6$, $v_V\approx66.8$. Prüfung: $q(V,\text{lauf})=6+0.9(0.7\cdot66.8+0.3(-20+0.9\cdot78.6))\approx61.8<66.8$.
+Die Wartung ist also besser, und keine andere Policy übertrifft diese. Gegenüber dem Betrieb ohne Wartung
+steigt der Wert des Neuzustands von 64 auf 79.
+\end{beispiel}
+
+% =====================================================================
+\chapter{Dynamische Programmierung}\index{dynamische programmierung@Dynamische Programmierung}
+% =====================================================================
+
+Ist das Modell, also $\mathcal P$ und $\mathcal R$, vollständig bekannt, kann man die
+Bellman-Gleichungen iterativ lösen. Diese Verfahren heißen dynamische Programmierung (DP). Teil~VII hat sie für deterministische
+Systeme mit Kosten eingeführt; hier wird sie auf stochastische MDPs mit Belohnungen übertragen.
+Sie sind die Vorlage für alle späteren Methoden, die ohne Modell auskommen.
+
+\section{Iterative Policy Evaluation}\index{iterative policy evaluation@Iterative Policy Evaluation}
+
+Um $v_\pi$ zu berechnen, macht man aus der Bellman-Erwartungsgleichung eine
+Iterationsvorschrift:
+\[ v_{k+1}(s)=\sum_a\pi(a\mid s)\Big(\mathcal R^a_s+\gamma\sum_{s'}\mathcal P^a_{ss'}v_k(s')\Big). \]
+Man startet mit beliebigem $v_0$ (z.\,B.\ null) und wendet die Vorschrift auf alle
+Zustände an, bis sich nichts mehr ändert. Für $\gamma<1$ ist die Vorschrift eine
+Kontraktion und konvergiert gegen $v_\pi$.
+
+\begin{beispiel}[Der Weg zur Ladestation]\label{bsp:ladestation}
+Das Suchgebiet ist in $4\times4$ Felder geteilt; in den Ecken links oben und rechts unten steht je
+eine Ladestation, an der die Episode endet. Die Suchdrohne kann nach Norden, Süden, Westen oder Osten
+fliegen. Jeder Schritt verbraucht eine Einheit Akkuladung (Reward $-1$), auch wenn sie am Rand des
+Gebiets auf der Stelle bleibt; es ist $\gamma=1$. Bewertet wird die zufällige Policy (jede Richtung mit $1/4$).
+\begin{center}
+\newcommand{\ladetab}[2]{\begin{tabular}{@{}c@{}}\small #1\\[2pt]
+  \renewcommand{\arraystretch}{1.15}\setlength{\tabcolsep}{3pt}\footnotesize
+  \begin{tabular}{|r|r|r|r|}\hline #2 \\\hline\end{tabular}\end{tabular}}
+\ladetab{$k=1$}{\ladeEins}\quad
+\ladetab{$k=2$}{\ladeZwei}\quad
+\ladetab{$k=3$}{\ladeDrei}\quad
+\ladetab{$k\to\infty$}{\ladeUnendl}
+\end{center}
+Die Werte breiten sich von den Ladestationen aus. Im Grenzwert ist $-v_\pi(s)$ die Akkuladung, die eine
+ziellos umherfliegende Drohne im Mittel bis zu einer Station verbraucht. Wählt man in jedem Feld greedy die
+Richtung zum Nachbarn mit dem höchsten Wert, erhält man bereits die optimale Policy, also den kürzesten
+Rückweg, obwohl nur die zufällige bewertet wurde.
+
+\begin{center}
+\begin{tikzpicture}[scale=0.8]
+  \fill[gruen!20] (0,3) rectangle (1,4);
+  \fill[gruen!20] (3,0) rectangle (4,1);
+  \draw[step=1,haupt,line width=0.6pt] (0,0) grid (4,4);
+  % Pfeile der greedy Policy (Zeile i von oben, Spalte j)
+  \foreach \i/\j/\d in {0/1/l,0/2/l,0/3/ld,1/0/u,1/1/lu,1/2/ld,1/3/d,2/0/u,2/1/ur,2/2/rd,2/3/d,3/0/ur,3/1/r,3/2/r} {
+    \pgfmathsetmacro{\cx}{\j+0.5}\pgfmathsetmacro{\cy}{3.5-\i}
+    \ifthenelse{\equal{\d}{l}}{\draw[-{Stealth[length=1.6mm]},akzent,line width=0.9pt] (\cx+0.25,\cy) -- (\cx-0.3,\cy);}{}
+    \ifthenelse{\equal{\d}{u}}{\draw[-{Stealth[length=1.6mm]},akzent,line width=0.9pt] (\cx,\cy-0.25) -- (\cx,\cy+0.3);}{}
+    \ifthenelse{\equal{\d}{r}}{\draw[-{Stealth[length=1.6mm]},akzent,line width=0.9pt] (\cx-0.25,\cy) -- (\cx+0.3,\cy);}{}
+    \ifthenelse{\equal{\d}{d}}{\draw[-{Stealth[length=1.6mm]},akzent,line width=0.9pt] (\cx,\cy+0.25) -- (\cx,\cy-0.3);}{}
+    \ifthenelse{\equal{\d}{ld}}{\draw[-{Stealth[length=1.6mm]},akzent,line width=0.9pt] (\cx+0.1,\cy) -- (\cx-0.3,\cy);\draw[-{Stealth[length=1.6mm]},akzent,line width=0.9pt] (\cx,\cy+0.1) -- (\cx,\cy-0.3);}{}
+    \ifthenelse{\equal{\d}{lu}}{\draw[-{Stealth[length=1.6mm]},akzent,line width=0.9pt] (\cx+0.1,\cy) -- (\cx-0.3,\cy);\draw[-{Stealth[length=1.6mm]},akzent,line width=0.9pt] (\cx,\cy-0.1) -- (\cx,\cy+0.3);}{}
+    \ifthenelse{\equal{\d}{ur}}{\draw[-{Stealth[length=1.6mm]},akzent,line width=0.9pt] (\cx-0.1,\cy) -- (\cx+0.3,\cy);\draw[-{Stealth[length=1.6mm]},akzent,line width=0.9pt] (\cx,\cy-0.1) -- (\cx,\cy+0.3);}{}
+    \ifthenelse{\equal{\d}{rd}}{\draw[-{Stealth[length=1.6mm]},akzent,line width=0.9pt] (\cx-0.1,\cy) -- (\cx+0.3,\cy);\draw[-{Stealth[length=1.6mm]},akzent,line width=0.9pt] (\cx,\cy+0.1) -- (\cx,\cy-0.3);}{}
+  }
+\end{tikzpicture}
+\end{center}
+\end{beispiel}
+
+\section{Policy Iteration}\index{policy iteration@Policy Iteration}
+
+Policy Evaluation sagt, wie gut eine Policy ist. Um sie zu verbessern, wählt man in jedem
+Zustand greedy die Aktion mit dem höchsten $q_\pi$:
+\[ \pi'(s)=\arg\max_aq_\pi(s,a)=\arg\max_a\Big(\mathcal R^a_s+\gamma\sum_{s'}\mathcal P^a_{ss'}v_\pi(s')\Big). \]
+Das \textbf{Policy-Improvement-Theorem}\index{policy-improvement-theorem@Policy-Improvement-Theorem} garantiert, dass $\pi'$ mindestens so gut ist wie
+$\pi$. \textbf{Policy Iteration}\index{policy iteration@Policy Iteration} wechselt Evaluation und Verbesserung ab, bis sich die Policy
+nicht mehr ändert. Weil es nur endlich viele deterministische Policies gibt und jede Runde
+echt verbessert, endet das Verfahren nach endlich vielen Schritten bei $\pi_*$.
+
+\section{Value Iteration}\index{value iteration@Value Iteration}
+
+Policy Iteration wartet in jeder Runde, bis die Evaluation konvergiert ist. Das ist
+unnötig: Wie Beispiel~\ref{bsp:ladestation} zeigt, steht die greedy Policy oft schon nach wenigen
+Iterationen fest. Im Extremfall macht man nur einen einzigen Evaluationsschritt und
+verbessert sofort. Das ergibt \textbf{Value Iteration}\index{value iteration@Value Iteration}, die direkt die
+Optimalitätsgleichung iteriert:
+\[ v_{k+1}(s)=\max_a\Big(\mathcal R^a_s+\gamma\sum_{s'}\mathcal P^a_{ss'}v_k(s')\Big). \]
+Eine explizite Policy wird dabei nicht mitgeführt; sie wird am Ende greedy aus $v_*$
+abgelesen.
+
+\section{Generalized Policy Iteration}\index{generalized policy iteration@Generalized Policy Iteration}
+
+Policy Iteration und Value Iteration sind Extremfälle eines allgemeinen Schemas, der
+\textbf{Generalized Policy Iteration}\index{generalized policy iteration@Generalized Policy Iteration} (GPI): Zwei Prozesse konkurrieren und
+verfolgen doch dasselbe Ziel. Die Evaluation macht die Wertfunktion konsistent mit der Policy, die
+Verbesserung macht die Policy greedy bezüglich der Wertfunktion (Abbildung~\ref{fig:gpi}).
+Wie man beide verzahnt, ist frei. Am Fixpunkt stimmen sie überein, und genau das besagt die
+Optimalitätsgleichung. GPI ist das Grundschema aller späteren Verfahren: Monte Carlo, TD,
+SARSA, Q-Learning, Actor-Critic.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+  \node[block,minimum width=18mm] (pi) {$\pi$};
+  \node[block,minimum width=18mm,right=4cm of pi] (v) {$v$};
+  \draw[pfeil] (pi) to[bend left=25] node[above,font=\small] {Evaluation: $v\to v_\pi$} (v);
+  \draw[pfeil] (v) to[bend left=25] node[below,font=\small] {Verbesserung: $\pi\to\operatorname{greedy}(v)$} (pi);
+  \node[right=0.6cm of v,font=\small,akzent!80!black] {$\Rightarrow\ \pi_*,\ v_*$};
+\end{tikzpicture}
+\caption{Generalized Policy Iteration.}
+\label{fig:gpi}
+\end{figure}
+
+\paragraph{Zwei Begriffe.} DP nutzt \textbf{Bootstrapping}\index{bootstrapping@Bootstrapping}: Schätzungen werden aus anderen
+Schätzungen ($v_k(s')$) berechnet. Und DP macht \textbf{Full Backups}\index{full backups@Full Backups}: Für jedes Update
+werden alle möglichen Nachfolger mit ihren Wahrscheinlichkeiten berücksichtigt. Dafür
+braucht man das vollständige Modell; in den nächsten Kapiteln wird es durch Stichproben
+ersetzt.
+
+% =====================================================================
+\chapter{Modellfreie Prädiktion}\index{modellfreie praediktion@Modellfreie Prädiktion}
+% =====================================================================
+
+Meist kennt der Agent das Modell nicht. Er kann aber handeln und beobachten, was passiert.
+Modellfreie Prädiktion schätzt $v_\pi$ allein aus solchen Erfahrungen, indem
+Erwartungswerte durch Stichprobenmittel ersetzt werden.
+
+\section{Inkrementeller Mittelwert}
+
+Grundbaustein aller Verfahren ist der inkrementelle Mittelwert. Der Mittelwert von $k$
+Werten lässt sich aus dem von $k-1$ Werten berechnen:
+\[ \mu_k=\frac1k\sum_{j=1}^kx_j=\mu_{k-1}+\frac1k(x_k-\mu_{k-1}). \]
+Das ist wieder \glqq alt + Schrittweite $\times$ Fehler\grqq, genau wie beim rekursiven
+Least Squares in Teil~V. Ersetzt man $1/k$ durch eine konstante Lernrate $\alpha$, werden
+ältere Werte exponentiell vergessen. Das ist bei nichtstationären Problemen nützlich, und
+in RL ist fast alles nichtstationär, weil sich die Policy während des Lernens ändert.
+
+\section{Monte Carlo und Temporal Difference}\index{temporal-difference-lernen@Temporal-Difference-Lernen}
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Methode & Update & Target\\\midrule
+Monte Carlo & $V(S_t)\leftarrow V(S_t)+\alpha\big(G_t-V(S_t)\big)$ & $G_t$ (ganze Episode)\\
+TD(0) & $V(S_t)\leftarrow V(S_t)+\alpha\big(R_{t+1}+\gamma V(S_{t+1})-V(S_t)\big)$ & $R_{t+1}+\gamma V(S_{t+1})$\\
+$n$-Step TD & $G_t^{(n)}=\sum_{k=0}^{n-1}\gamma^kR_{t+k+1}+\gamma^nV(S_{t+n})$ & $G^{(n)}_t$\\
+TD($\lambda$) & $G_t^\lambda=(1-\lambda)\sum_{n\ge1}\lambda^{n-1}G_t^{(n)}$ & $\lambda=0$: TD(0), $\lambda=1$: MC\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Monte Carlo (MC).} Man spielt eine Episode bis zum Ende, berechnet für jeden
+besuchten Zustand den tatsächlich erhaltenen Return $G_t$ und zieht $V(S_t)$ ein Stück dorthin.
+Da $v_\pi(s)=\E(G_t\mid S_t=s)$ ist, ist $G_t$ eine erwartungstreue Stichprobe. Bei
+\emph{First-Visit} MC zählt nur der erste Besuch eines Zustands pro Episode, bei
+\emph{Every-Visit} jeder.
+
+\paragraph{Temporal Difference (TD).} TD wartet nicht bis zum Episodenende. Nach einem
+einzigen Schritt ersetzt es den Rest des Returns durch die eigene Schätzung: Das Target ist
+$R_{t+1}+\gamma V(S_{t+1})$, eine Stichprobe der Bellman-Gleichung. Die Differenz
+\[ \delta_t=R_{t+1}+\gamma V(S_{t+1})-V(S_t) \]
+heißt \textbf{TD-Fehler}\index{td-fehler@TD-Fehler}. TD verbindet die Stichproben von MC mit dem Bootstrapping von DP.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[zs/.style={circle,draw=haupt,line width=0.8pt,minimum size=4mm,inner sep=0},
+    as/.style={circle,fill=haupt,minimum size=1.8mm,inner sep=0}]
+  % MC
+  \foreach \y/\t in {0/zs,-0.6/as,-1.2/zs,-1.8/as,-2.4/zs,-3.0/as} \node[\t] at (0,\y) {};
+  \draw[haupt,line width=0.6pt] (0,0) -- (0,-3.2);
+  \node[rectangle,fill=gray!60,minimum size=3.5mm] at (0,-3.45) {};
+  \node[font=\small] at (0,0.55) {Monte Carlo};
+  % TD
+  \node[zs] at (3,0) {}; \node[as] at (3,-0.6) {}; \node[zs] at (3,-1.2) {};
+  \draw[haupt,line width=0.6pt] (3,-0.2) -- (3,-1.0);
+  \node[font=\small] at (3,0.55) {TD(0)};
+  % DP
+  \node[zs] (d0) at (6.5,0) {};
+  \foreach \x [count=\n] in {-0.7,0.7} {
+    \node[as] (a\n) at (6.5+\x,-0.6) {};
+    \draw[haupt,line width=0.6pt] (d0) -- (a\n);
+    \foreach \dx in {-0.3,0.3} { \node[zs] at (6.5+\x+\dx,-1.2) {}; \draw[haupt,line width=0.6pt] (a\n) -- (6.5+\x+\dx,-1.05); }
+  }
+  \node[font=\small] at (6.5,0.55) {DP};
+  \node[font=\scriptsize,align=center,text width=3cm] at (0,-4.2) {eine ganze Episode,\\kein Bootstrapping};
+  \node[font=\scriptsize,align=center,text width=3cm] at (3,-4.2) {ein Schritt,\\Bootstrapping};
+  \node[font=\scriptsize,align=center,text width=3.2cm] at (6.5,-4.2) {alle Nachfolger (Modell),\\Bootstrapping};
+\end{tikzpicture}
+\caption{Backup-Diagramme der drei Familien. MC und TD verwenden eine Stichprobe (einen
+Pfad), DP alle Nachfolger.}
+\label{fig:mctddp}
+\end{figure}
+
+\section{Bias und Varianz}
+
+Die beiden Verfahren haben komplementäre Stärken.
+\begin{itemize}
+\item \textbf{MC}\index{monte-carlo-methode@Monte-Carlo-Methode} ist erwartungstreu, aber das Target $G_t$ hängt von vielen zufälligen
+  Aktionen, Übergängen und Rewards ab und hat eine hohe Varianz. MC funktioniert nur bei
+  episodischen Aufgaben, braucht kein Bootstrapping und setzt die Markov-Eigenschaft nicht
+  voraus.
+\item \textbf{TD}\index{temporal-difference-lernen@Temporal-Difference-Lernen} ist verzerrt (biased), solange $V(S_{t+1})$ falsch ist, aber das Target
+  hängt nur von einem zufälligen Schritt ab und hat eine geringe Varianz. TD lernt online
+  nach jedem Schritt, auch aus unvollständigen Episoden und bei endlosen Aufgaben. Es nutzt
+  die Markov-Eigenschaft aus und ist in Markov-Umgebungen meist effizienter.
+\end{itemize}
+
+\begin{beispiel}[Suche in einer Schlucht]
+Eine enge Schlucht besteht aus fünf Abschnitten A bis E. Die Suchdrohne startet in der Mitte, in C, und
+fliegt in jedem Schritt zufällig einen Abschnitt nach Westen oder Osten. Am Ostausgang hinter E kreist die gesuchte Drohne
+(Reward 1), am Westausgang vor A endet die Suche ergebnislos (Reward 0). Mit $\gamma=1$ ist der Wert eines
+Abschnitts die Wahrscheinlichkeit, von dort aus fündig zu werden: $\frac16,\dots,\frac56$ für A bis E. Abbildung~\ref{fig:schlucht} zeigt den
+mittleren Fehler über 100 Läufe: TD lernt deutlich schneller als MC. Große Lernraten lernen
+anfangs schneller, rauschen aber stärker um die Lösung.
+\end{beispiel}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,xlabel={Episoden},ylabel={RMS-Fehler},xmin=1,xmax=100,ymin=0,ymax=0.25,legend pos=north east]
+  \addplot[haupt,line width=1.1pt] table[x=ep,y=td05]{daten/schlucht.dat};
+  \addlegendentry{TD(0), $\alpha=0.05$}
+  \addplot[tuerkis,line width=1.1pt] table[x=ep,y=td15]{daten/schlucht.dat};
+  \addlegendentry{TD(0), $\alpha=0.15$}
+  \addplot[akzent,line width=1.1pt,dashed] table[x=ep,y=mc01]{daten/schlucht.dat};
+  \addlegendentry{MC, $\alpha=0.01$}
+  \addplot[rot,line width=1.1pt,dashed] table[x=ep,y=mc03]{daten/schlucht.dat};
+  \addlegendentry{MC, $\alpha=0.03$}
+\end{axis}
+\end{tikzpicture}
+\caption{Lernkurven für die Suche in der Schlucht mit fünf Abschnitten, gemittelt über 100 Läufe.}
+\label{fig:schlucht}
+\end{figure}
+
+\section{$n$-Step TD und TD($\lambda$)}\index{td(lambda)@TD($\lambda$)}
+
+Zwischen TD(0) (ein Schritt, dann Bootstrapping) und MC (alle Schritte) liegen die
+$n$-Step-Returns $G_t^{(n)}$: $n$ echte Rewards, dann die Schätzung $V(S_{t+n})$. Welches $n$
+am besten ist, hängt vom Problem ab. TD($\lambda$) umgeht die Wahl, indem es alle
+$n$-Step-Returns geometrisch gewichtet mittelt:
+\[ G_t^\lambda=(1-\lambda)\sum_{n\ge1}\lambda^{n-1}G_t^{(n)}. \]
+Die Gewichte $(1-\lambda)\lambda^{n-1}$ summieren sich zu 1 (Abbildung~\ref{fig:tdlambda}).
+$\lambda=0$ ergibt TD(0), $\lambda=1$ ergibt MC. In der Praxis implementiert man
+TD($\lambda$) mit Eligibility Traces, die für jeden Zustand festhalten, wie oft und wie kurz zuvor er
+besucht wurde, sodass das Update online erfolgen kann.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,width=10cm,height=4.4cm,ybar,bar width=4pt,xlabel={$n$},ylabel={Gewicht von $G_t^{(n)}$},
+    xmin=0.5,xmax=12.5,ymin=0,ymax=0.55,legend pos=north east,xtick={1,...,12},
+    every axis plot/.append style={line width=0pt}]
+  \addplot[fill=haupt!60,draw=haupt,domain=1:12,samples=12] {0.5*0.5^(x-1)};
+  \addlegendentry{$\lambda=0.5$}
+  \addplot[fill=akzent!70,draw=akzent,domain=1:12,samples=12] {0.2*0.8^(x-1)};
+  \addlegendentry{$\lambda=0.8$}
+\end{axis}
+\end{tikzpicture}
+\caption{Gewichtung der $n$-Step-Returns in TD($\lambda$).}
+\label{fig:tdlambda}
+\end{figure}
+
+% =====================================================================
+\chapter{Modellfreie Steuerung}\index{modellfreie steuerung@Modellfreie Steuerung}
+% =====================================================================
+
+Prädiktion bewertet eine gegebene Policy, Steuerung (Control) sucht die beste. Man folgt
+dem GPI-Schema, ersetzt aber die Evaluation durch MC oder TD.
+
+Ein Problem ergibt sich sofort: Ohne Modell kann man aus $v$ keine Policy ablesen, denn die
+greedy Verbesserung $\arg\max_a(\mathcal R^a_s+\gamma\sum\mathcal P^a_{ss'}v(s'))$ braucht
+$\mathcal P$ und $\mathcal R$. Deshalb lernt man in der modellfreien Steuerung $q(s,a)$; die
+greedy Policy ist dann einfach $\arg\max_aq(s,a)$.
+
+\section{Exploration}\index{exploration@Exploration}
+
+Ein Agent, der immer greedy handelt, probiert nie etwas Neues und kann eine bessere Aktion
+übersehen, die er anfangs falsch eingeschätzt hat. Er muss \textbf{explorieren}, zugleich aber
+das Gelernte \textbf{ausnutzen} (Exploration-Exploitation-Dilemma).
+
+\paragraph{$\varepsilon$-greedy.} Mit Wahrscheinlichkeit $1-\varepsilon$ die beste Aktion,
+sonst eine zufällige. Einfach und verbreitet. Lässt man $\varepsilon$ geeignet gegen null
+gehen (GLIE: Greedy in the Limit with Infinite Exploration), wird jede Aktion unendlich oft
+probiert und die Policy wird am Ende greedy; damit ist Konvergenz gegen $\pi_*$ garantiert.
+
+\paragraph{Softmax (Boltzmann).} Aktionen werden mit einer Wahrscheinlichkeit gewählt, die
+mit ihrem Wert wächst:
+\[ \pi(a\mid s)=\frac{e^{Q(s,a)/\tau}}{\sum_be^{Q(s,b)/\tau}}. \]
+Anders als bei $\varepsilon$-greedy werden schlechte Aktionen seltener probiert als fast
+gute. Die Temperatur $\tau$ steuert die Zufälligkeit (Abbildung~\ref{fig:softmax}): $\tau\to0$
+ist greedy, $\tau\to\infty$ gleichverteilt.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,width=9cm,height=4.6cm,ybar,bar width=8pt,xlabel={Aktion (mit $Q=1,\ 2,\ 1.5$)},
+    ylabel={$\pi(a\mid s)$},ymin=0,ymax=1,xtick={1,2,3},enlarge x limits=0.3,legend pos=north east,
+    every axis plot/.append style={line width=0pt}]
+  \addplot[fill=haupt!70,draw=haupt] table[x=a,y=t02]{daten/softmax.dat};
+  \addlegendentry{$\tau=0.2$}
+  \addplot[fill=tuerkis!60,draw=tuerkis] table[x=a,y=t1]{daten/softmax.dat};
+  \addlegendentry{$\tau=1$}
+  \addplot[fill=akzent!70,draw=akzent] table[x=a,y=t5]{daten/softmax.dat};
+  \addlegendentry{$\tau=5$}
+\end{axis}
+\end{tikzpicture}
+\caption{Softmax-Policy bei drei Temperaturen.}
+\label{fig:softmax}
+\end{figure}
+
+\section{SARSA und Q-Learning}\index{q-learning@Q-Learning}
+
+Überträgt man TD auf Aktionswerte, erhält man zwei Algorithmen, die sich nur im Target
+unterscheiden:
+\[ \text{SARSA:}\quad Q(S,A)\leftarrow Q(S,A)+\alpha\big(R+\gamma Q(S',A')-Q(S,A)\big), \]
+\[ \text{Q-Learning:}\quad Q(S,A)\leftarrow Q(S,A)+\alpha\big(R+\gamma\max_{a'}Q(S',a')-Q(S,A)\big). \]
+SARSA hat seinen Namen vom verwendeten Quintupel $(S,A,R,S',A')$: Es nimmt den Wert der
+Aktion $A'$, die der Agent im nächsten Schritt tatsächlich wählt. Q-Learning nimmt dagegen
+den Wert der besten Aktion, egal was der Agent tut.
+
+\paragraph{On-policy und off-policy.} SARSA ist \emph{on-policy}: Es lernt den Wert genau der
+Policy, die auch handelt, einschließlich ihrer Exploration. Q-Learning ist \emph{off-policy}:
+Es lernt den Wert der greedy Zielpolicy, während eine explorative Verhaltenspolicy handelt.
+Off-policy-Lernen erlaubt es, aus fremden oder alten Erfahrungen zu lernen.
+
+\begin{beispiel}[Flug entlang einer Felswand]
+In einem Simulator soll die Suchdrohne auf einem Raster von $4\times12$ Feldern von S nach Z fliegen; jeder Schritt kostet $-1$.
+Zwischen S und Z ragt eine Felswand auf: Ein Zusammenstoß kostet $-100$ und setzt die Drohne zurück
+an den Start. Beide Algorithmen laufen mit $\varepsilon=0.1$, $\alpha=0.5$.
+
+\begin{center}
+\begin{tikzpicture}[scale=0.52]
+  \fill[rot!25] (1,0) rectangle (11,1);
+  \node[font=\scriptsize,rot!80!black] at (6,0.5) {Felswand ($-100$)};
+  \draw[step=1,gray!60,line width=0.4pt] (0,0) grid (12,4);
+  \node[font=\small\bfseries] at (0.5,0.5) {S};
+  \node[font=\small\bfseries] at (11.5,0.5) {Z};
+  \draw[akzent,line width=1.6pt,-{Stealth[length=2mm]}] (0.5,0.8) -- (0.5,1.5) -- (11.5,1.5) -- (11.5,0.8);
+  \draw[haupt,line width=1.6pt,-{Stealth[length=2mm]}] (0.3,0.8) -- (0.3,3.5) -- (11.7,3.5) -- (11.7,0.8);
+  \node[akzent!80!black,font=\scriptsize,anchor=south] at (6,1.5) {optimaler Weg (Q-Learning)};
+  \node[haupt,font=\scriptsize,anchor=south] at (6,3.5) {sicherer Weg (SARSA)};
+\end{tikzpicture}
+\end{center}
+
+Q-Learning lernt den optimalen Weg direkt an der Felswand entlang, denn das ist der beste Weg
+für die greedy Zielpolicy. Weil die Drohne aber mit $\varepsilon=0.1$ exploriert, stößt sie
+dort immer wieder an. SARSA preist die eigene Exploration ein und lernt einen Weg mit
+Sicherheitsabstand. Im Lernbetrieb erzielt SARSA deshalb den höheren Ertrag (im Mittel
+\wFelswandSarsa{} gegenüber \wFelswandQ{} in den letzten 100 Episoden), obwohl Q-Learning die
+bessere Zielpolicy kennt. Lässt man $\varepsilon\to0$ gehen, werden beide gleich.
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,xlabel={Episode},ylabel={Summe der Rewards},xmin=1,xmax=500,ymin=-100,ymax=-10,legend pos=south east]
+  \addplot[haupt,line width=1.1pt] table[x=ep,y=sarsa]{daten/felswand.dat};
+  \addlegendentry{SARSA}
+  \addplot[akzent,line width=1.1pt] table[x=ep,y=q]{daten/felswand.dat};
+  \addlegendentry{Q-Learning}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+\end{beispiel}
+
+% =====================================================================
+\chapter{Neuronale Netze in Kürze}
+% =====================================================================
+
+Bisher stand jeder Wert in einer Tabelle. Für große oder kontinuierliche Zustandsräume ersetzt man die Tabelle
+durch eine Funktion mit lernbaren Parametern, meist ein neuronales Netz. Dieses Kapitel fasst das
+Nötigste dazu zusammen; die folgenden setzen es ein.
+
+\section{Aufbau und Training}
+
+Ein Netz mit einer verdeckten Schicht berechnet
+\[ \hat y=\bm W_2\,\sigma(\bm W_1\x+\bm b_1)+\bm b_2. \]
+Die erste Schicht bildet Linearkombinationen der Eingänge, die Aktivierungsfunktion $\sigma$
+macht sie nichtlinear, die zweite Schicht kombiniert die Ergebnisse
+(Abbildung~\ref{fig:nn}). Ohne Nichtlinearität wäre das ganze Netz nur eine lineare
+Abbildung.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=2.8cm,y=0.95cm,n/.style={circle,draw=haupt,line width=0.7pt,minimum size=6mm,fill=haupt!6,inner sep=0}]
+  \foreach \i in {1,2,3} \node[n] (x\i) at (0,-\i-0.5) {$x_\i$};
+  \foreach \j in {1,...,5} \node[n,fill=akzent!12,draw=akzent] (h\j) at (1,-\j) {$\sigma$};
+  \foreach \k in {1,2} \node[n,fill=gruen!12,draw=gruen] (y\k) at (2,-\k-1.5) {$\hat y_\k$};
+  \foreach \i in {1,2,3} \foreach \j in {1,...,5} \draw[gray!60,line width=0.4pt] (x\i) -- (h\j);
+  \foreach \j in {1,...,5} \foreach \k in {1,2} \draw[gray!60,line width=0.4pt] (h\j) -- (y\k);
+  \node[font=\small] at (0.5,0.2) {$\bm W_1,\bm b_1$};
+  \node[font=\small] at (1.5,0.2) {$\bm W_2,\bm b_2$};
+\end{tikzpicture}\hspace{10mm}
+\begin{tikzpicture}
+\begin{axis}[halb,width=8.2cm,height=5.8cm,xlabel={$x$},ylabel={$\sigma(x)$},xmin=-3,xmax=3,ymin=-1.1,ymax=2.1,legend pos=north west]
+  \addplot[haupt,domain=-3:3,samples=80] {1/(1+exp(-x))};
+  \addlegendentry{Sigmoid}
+  \addplot[tuerkis,domain=-3:3,samples=80] {tanh(x)};
+  \addlegendentry{tanh}
+  \addplot[akzent,domain=-3:3,samples=80] {max(0,x)};
+  \addlegendentry{ReLU}
+\end{axis}
+\end{tikzpicture}
+\caption{Links: Netz mit einer verdeckten Schicht. Rechts: gebräuchliche Aktivierungsfunktionen.}
+\label{fig:nn}
+\end{figure}
+
+Trainiert wird durch Gradientenabstieg auf einer Verlustfunktion $\mathcal L$:
+\[ \bm w\leftarrow\bm w-\eta\nabla\mathcal L, \]
+in der Praxis als SGD auf kleinen, zufällig gezogenen Teilmengen der Daten (Mini-Batches).
+Die Gradienten bezüglich aller Gewichte berechnet \textbf{Backpropagation}\index{backpropagation@Backpropagation}: die Kettenregel,
+rückwärts durch das Netz angewandt, sodass Zwischenergebnisse wiederverwendet werden.
+
+\begin{beispiel}[Ein Neuron, ein Gradientenschritt]
+$\hat y=\sigma(wx)$ mit Sigmoid, $\mathcal L=\frac12(\hat y-y)^2$, Datenpunkt $x=2$, $y=1$,
+aktuell $w=0$, $\eta=1$. Vorwärts: $\hat y=\sigma(0)=0.5$. Rückwärts mit der Kettenregel:
+\[ \frac{\partial\mathcal L}{\partial w}=(\hat y-y)\cdot\sigma'(wx)\cdot x=(-0.5)\cdot0.25\cdot2=-0.25. \]
+Update: $w=0+0.25=0.25$, neue Ausgabe $\sigma(0.5)=0.62$, näher am Ziel.
+\end{beispiel}
+
+\section{Überanpassung und Architekturen}
+
+Netze mit vielen Parametern lernen leicht die Trainingsdaten auswendig, statt zu
+generalisieren (Overfitting). Dagegen helfen Regularisierung (Strafterm auf große Gewichte),
+Dropout (zufälliges Abschalten von Neuronen beim Training), Early Stopping (Abbruch, wenn
+der Fehler auf Validierungsdaten wieder steigt) und mehr Daten.
+
+Zwei Architekturen sind besonders verbreitet. \textbf{Faltungsnetze}\index{faltungsnetz@Faltungsnetz} (CNNs) verwenden lokale
+Filter, deren Gewichte an allen Bildpositionen geteilt werden; das passt zur Struktur von
+Bildern und spart Parameter. \textbf{Rekurrente Netze}\index{rekurrentes netz@rekurrentes Netz} (RNNs) haben einen inneren Zustand,
+der von Schritt zu Schritt weitergegeben wird, und eignen sich für Sequenzen.
+
+% =====================================================================
+\chapter{Funktionsapproximation}\index{funktionsapproximation@Funktionsapproximation}
+% =====================================================================
+
+Tabellen funktionieren, solange es wenige Zustände gibt. Merkt sich die Suchdrohne in einem Gebiet aus $10\times10$ Feldern nur, welche
+davon sie schon abgesucht hat, sind das bereits $2^{100}\approx10^{30}$ Zustände; mit kontinuierlicher Position und
+Geschwindigkeit werden es unendlich viele. Man kann dann
+weder alle Werte speichern noch jeden Zustand oft genug besuchen. Die Lösung ist, die
+Wertfunktion durch eine parametrisierte Funktion anzunähern,
+\[ \hat v(s,\bm w)\approx v_\pi(s), \]
+mit einem Parametervektor $\bm w$, der viel kleiner ist als die Zahl der Zustände. Das
+ermöglicht \textbf{Generalisierung}\index{generalisierung@Generalisierung}: Was über einen Zustand gelernt wird, überträgt sich auf
+ähnliche.
+
+\section{Gradientenverfahren}\index{gradientenverfahren@Gradientenverfahren}
+
+Kennte man $v_\pi$, würde man den mittleren quadratischen Fehler
+$\E[(v_\pi(S)-\hat v(S,\bm w))^2]$ per stochastischem Gradientenabstieg minimieren. Da
+$v_\pi$ unbekannt ist, setzt man ein Target $U_t$ ein:
+\[ \Delta\bm w=\alpha\big(U_t-\hat v(S_t,\bm w)\big)\nabla_{\bm w}\hat v(S_t,\bm w),\qquad U_t\in\{G_t,\ R_{t+1}+\gamma\hat v(S_{t+1},\bm w),\ G_t^\lambda\}. \]
+Mit $U_t=G_t$ (MC) ist das echter stochastischer Gradientenabstieg. Mit dem TD-Target hängt
+$U_t$ selbst von $\bm w$ ab, wird aber beim Ableiten als konstant behandelt; man spricht von
+einem \textbf{Semi-Gradienten}\index{semi-gradient@Semi-Gradient}.
+
+\paragraph{Lineare Funktionsapproximation.} Mit einem Merkmalsvektor $\bm x(s)$ (Features)
+und $\hat v(s,\bm w)=\bm x(s)^\top\bm w$ ist der Gradient einfach $\bm x(s)$:
+\[ \Delta\bm w=\alpha\big(U_t-\bm x(S_t)^\top\bm w\big)\bm x(S_t). \]
+Tabellen sind ein Spezialfall: $\bm x(s)$ ist ein Einheitsvektor, der nur im Eintrag von
+$s$ eine Eins hat.
+
+\begin{beispiel}[Ein Update von Hand]
+Features $\bm x(s)=(1,\ \text{Abstand zum Ziel})^\top$, aktuell $\bm w=(0,\ -1)^\top$, $\alpha=0.1$,
+$\gamma=1$. Der Agent geht von einem Zustand mit Abstand 4 in einen mit Abstand 3 und erhält
+$R=-1$. TD-Target: $-1+\hat v(S')=-1+(-3)=-4$; Schätzung $\hat v(S)=-4$. Der TD-Fehler ist
+null, kein Update: Die Wertfunktion \glqq Wert = $-$Abstand\grqq{} ist hier schon
+konsistent. Hätte der Schritt $R=-2$ gekostet, wäre $\delta=-1$ und
+$\Delta\bm w=0.1\cdot(-1)\cdot(1,4)^\top=(-0.1,\ -0.4)^\top$: Alle Zustände mit großem Abstand
+werden abgewertet, auch nie besuchte.
+\end{beispiel}
+
+\section{Steuerung mit Funktionsapproximation}
+
+Für die Steuerung approximiert man $\hat q(s,a,\bm w)\approx q_\pi(s,a)$, linear z.\,B.\ mit
+Merkmalen $\bm x(s,a)$, und setzt die Updates von SARSA oder Q-Learning ein. In der Praxis
+konvergiert die Lösung oft nicht exakt, sondern \glqq chattert\grqq{} um eine nahezu
+optimale Wertfunktion.
+
+\begin{center}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Konvergenz der Steuerung & Tabelle & linear & nichtlinear\\\midrule
+MC Control & \checkmark & (\checkmark) & $\times$\\
+SARSA & \checkmark & (\checkmark) & $\times$\\
+Q-Learning & \checkmark & $\times$ & $\times$\\
+Gradient Q-Learning & \checkmark & \checkmark & $\times$\\
+\bottomrule
+\end{tabular}
+\end{center}
+(\checkmark) bedeutet: chattert um die nahezu optimale Lösung.
+
+\begin{merke}
+\textbf{Deadly Triad:}\index{deadly triad@Deadly Triad} Funktionsapproximation, Bootstrapping und Off-Policy-Lernen können
+einzeln oder paarweise gutmütig sein. Kommen alle drei zusammen, können die Gewichte
+divergieren. Q-Learning mit neuronalen Netzen hat genau diese Kombination; die Maßnahmen in
+Kapitel~\ref{kap:dqn} dienen vor allem dazu, sie zu zähmen.
+\end{merke}
+
+\section{Batch-Methoden}
+
+Inkrementelles SGD verwirft jede Erfahrung nach einem einzigen Update und nutzt die Daten damit
+schlecht aus. Außerdem sind aufeinanderfolgende Updates stark korreliert, was die
+i.i.d.-Annahme des stochastischen Gradientenabstiegs verletzt, und seltene Erfahrungen werden
+schnell wieder vergessen.
+
+\paragraph{Least-Squares-Prädiktion.} Man sammelt einen Datensatz $\mathcal D$ von Paaren
+$\langle s_t,v_t^\pi\rangle$ und sucht das $\bm w$, das über alle zusammen den quadratischen
+Fehler minimiert:
+\[ LS(\bm w)=\sum_{t=1}^T\big(v_t^\pi-\hat v(s_t,\bm w)\big)^2=\E_{\mathcal D}\big[(v^\pi-\hat v(s,\bm w))^2\big]. \]
+
+\paragraph{Experience Replay.} Statt das LS-Problem direkt zu lösen, zieht man immer wieder
+zufällig Paare $\langle s,v^\pi\rangle\sim\mathcal D$ aus einem Speicher und wendet
+$\Delta\bm w=\alpha(v^\pi-\hat v(s,\bm w))\nabla\hat v(s,\bm w)$ an. Das konvergiert gegen die
+LS-Lösung, bricht die zeitliche Korrelation und nutzt jede Erfahrung mehrfach
+(Abbildung~\ref{fig:replay}).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.6cm]
+  \node[block] (env) {Umgebung};
+  \node[block,right=of env,minimum width=30mm,fill=akzent!10,draw=akzent] (buf) {Replay-Speicher $\mathcal D$\\$(s,a,r,s')$};
+  \node[block,right=of buf] (net) {Netz $\hat q(\cdot,\bm w)$};
+  \draw[pfeil] (env) -- node[above,font=\scriptsize] {speichern} (buf);
+  \draw[pfeil] (buf) -- node[above,font=\scriptsize] {Mini-Batch} node[below,font=\scriptsize] {zufällig} (net);
+  \draw[pfeil] (net.south) -- ++(0,-0.7) -| node[pos=0.25,below,font=\scriptsize] {Policy ($\varepsilon$-greedy)} (env.south);
+\end{tikzpicture}
+\caption{Experience Replay: Erfahrungen werden gespeichert und in zufälligen Mini-Batches
+wiederverwendet.}
+\label{fig:replay}
+\end{figure}
+
+% =====================================================================
+\chapter{Deep Q-Networks}\label{kap:dqn}\index{dqn@DQN}
+% =====================================================================
+
+Q-Learning mit einem neuronalen Netz vereint alle drei Zutaten der Deadly Triad und divergiert in
+seiner einfachsten Form leicht. \textbf{DQN}\index{dqn@DQN} (Deep Q-Network) macht die Kombination mit zwei
+Maßnahmen praktisch nutzbar: Experience Replay und einem Target-Netz. Damit lernte erstmals ein
+einziges Verfahren Dutzende Atari-Spiele direkt aus den Bildpunkten, viele davon auf menschlichem
+Niveau.
+
+\section{Der DQN-Algorithmus}
+
+Das Netz erhält den Zustand $s$ und gibt für jede der endlich vielen Aktionen einen Wert
+$\hat q(s,a,\bm w)$ aus. Ein Durchlauf genügt also, um das Maximum über alle Aktionen zu bilden.
+
+\paragraph{Das bewegte Ziel.} Im Target $r+\gamma\max_{a'}\hat q(s',a',\bm w)$ stecken dieselben
+Gewichte, die gerade gelernt werden. Jeder Schritt verschiebt auch das Ziel: Wird $\hat q(s,a)$
+angehoben, steigen durch die Generalisierung meist auch die Werte ähnlicher Folgezustände und damit
+wieder das Target. Die Schätzung kann sich so selbst aufschaukeln.
+
+\paragraph{Target-Netz.} DQN berechnet das Target deshalb mit einer eingefrorenen Kopie $\bm w^-$ der
+Gewichte, dem \textbf{Target-Netz}\index{target-netz@Target-Netz}. Sie wird nur alle $C$ Schritte durch
+$\bm w^-\leftarrow\bm w$ aktualisiert. Dazwischen ist das Ziel fest, und das Lernen gleicht einer
+gewöhnlichen Regression:
+\[ y=r+\gamma\max_{a'}\hat q(s',a',\bm w^-),\qquad
+   L(\bm w)=\E_{\mathcal D}\big[(y-\hat q(s,a,\bm w))^2\big]. \]
+Endet die Episode mit diesem Schritt, ist $y=r$.
+
+\paragraph{Ablauf.} In jedem Schritt
+\begin{enumerate}
+\item wählt der Agent eine Aktion $\varepsilon$-greedy und speichert $(s,a,r,s')$ im Replay-Speicher,
+\item zieht er einen zufälligen Mini-Batch aus dem Speicher und berechnet die Targets mit $\bm w^-$,
+\item macht er einen Gradientenschritt auf $L(\bm w)$,
+\item und kopiert er alle $C$ Schritte $\bm w$ nach $\bm w^-$.
+\end{enumerate}
+Das Replay ist nur erlaubt, weil Q-Learning off-policy ist: Die gespeicherten Erfahrungen stammen von
+älteren Policies.
+
+\begin{merke}
+Replay macht die Daten annähernd unkorreliert, das Target-Netz hält das Ziel vorübergehend fest.
+Beides zähmt die Deadly Triad, beseitigt sie aber nicht: Eine Konvergenzgarantie gibt es für DQN nicht.
+\end{merke}
+
+\section{Überschätzung und Double DQN}\index{double dqn@Double DQN}
+
+Das Maximum im Target hat einen systematischen Fehler. Sind die Schätzungen $\hat q(s',a')$ verrauscht,
+wählt $\max$ bevorzugt Aktionen, deren Wert zufällig zu hoch geschätzt ist. Nach der Jensenschen
+Ungleichung gilt
+\[ \E\big[\max_a\hat q(s,a)\big]\ \ge\ \max_a\E\big[\hat q(s,a)\big], \]
+auch wenn jede einzelne Schätzung erwartungstreu ist. Dieser \textbf{Maximierungsbias}\index{maximierungsbias@Maximierungsbias}
+wächst mit der Zahl der Aktionen (Abbildung~\ref{fig:maxbias}) und pflanzt sich durch das
+Bootstrapping von Zustand zu Zustand fort.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,width=10cm,height=5cm,xlabel={Anzahl der Aktionen},ylabel={mittlerer Fehler$/\sigma$},
+    xmin=1,xmax=10,ymin=-0.15,ymax=1.8,xtick={1,...,10},legend style={at={(0.97,0.3)},anchor=east}]
+  \addplot[rot,line width=1.1pt,mark=*,mark size=1.5pt] coordinates
+    {(1,0)(2,0.564)(3,0.846)(4,1.029)(5,1.163)(6,1.267)(7,1.352)(8,1.424)(9,1.485)(10,1.539)};
+  \addlegendentry{einfaches Maximum}
+  \addplot[akzent,line width=1.1pt,mark=square*,mark size=1.3pt] coordinates
+    {(1,0)(2,0)(3,0)(4,0)(5,0)(6,0)(7,0)(8,0)(9,0)(10,0)};
+  \addlegendentry{zwei unabhängige Schätzer}
+\end{axis}
+\end{tikzpicture}
+\caption{Maximierungsbias, wenn alle Aktionen denselben wahren Wert haben und die Schätzfehler unabhängig
+und normalverteilt mit Standardabweichung $\sigma$ sind. Wählt ein Schätzer die Aktion und bewertet
+sie ein zweiter, unabhängiger, verschwindet der Fehler.}
+\label{fig:maxbias}
+\end{figure}
+
+Die Abhilfe ist, Auswahl und Bewertung zu trennen. \textbf{Double DQN}\index{double dqn@Double DQN} wählt die Aktion mit
+dem aktuellen Netz und bewertet sie mit dem Target-Netz:
+\[ y=r+\gamma\,\hat q\big(s',\ \arg\max_{a'}\hat q(s',a',\bm w),\ \bm w^-\big). \]
+Weil $\bm w^-$ eine ältere Kopie von $\bm w$ ist, sind die Fehler beider Netze nicht unabhängig. Die
+Überschätzung wird deshalb kleiner, verschwindet aber nicht ganz. Zusätzlicher Rechenaufwand entsteht
+kaum, da beide Netze ohnehin vorhanden sind.
+
+\begin{beispiel}[Zwei Targets im Vergleich]
+Ein Übergang liefert $r=1$, es ist $\gamma=0.9$, und im Folgezustand gibt es drei Aktionen:
+\begin{center}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & $a_1$ & $a_2$ & $a_3$\\\midrule
+aktuelles Netz $\hat q(s',\cdot,\bm w)$ & $2.0$ & $3.0$ & $2.5$\\
+Target-Netz $\hat q(s',\cdot,\bm w^-)$ & $2.4$ & $2.1$ & $3.1$\\
+\bottomrule
+\end{tabular}
+\end{center}
+DQN nimmt das Maximum des Target-Netzes: $y=1+0.9\cdot3.1=3.79$. Double DQN wählt mit dem aktuellen
+Netz $a_2$ und liest deren Wert im Target-Netz ab: $y=1+0.9\cdot2.1=2.89$. Der hohe Wert von $a_3$
+wird nur dann übernommen, wenn beide Netze diese Aktion für gut halten.
+\end{beispiel}
+
+\section{Weitere Verbesserungen}
+
+\begin{itemize}
+\item \textbf{Prioritized Experience Replay}\index{prioritized experience replay@Prioritized Experience Replay} zieht Erfahrungen mit großem TD-Fehler häufiger, weil
+  man aus ihnen am meisten lernt. Die dadurch verzerrte Verteilung wird mit
+  Importance-Gewichten korrigiert.
+\item Die \textbf{Dueling-Architektur}\index{dueling-architektur@Dueling-Architektur} teilt das Netz in einen Zweig für $v(s)$ und einen für den
+  Advantage, $\hat q(s,a)=\hat v(s)+\hat A(s,a)-\frac1{|\mathcal A|}\sum_{a'}\hat A(s,a')$. So lernt
+  sie den Wert eines Zustands auch dann, wenn die Wahl der Aktion dort kaum eine Rolle spielt.
+\item \textbf{$n$-Step-Targets} ersetzen den einen echten Reward durch mehrere und tragen
+  Belohnungen schneller zurück.
+\end{itemize}
+
+DQN braucht das Maximum über alle Aktionen und eignet sich deshalb nur für endlich viele, nicht zu
+zahlreiche Aktionen. Für stetige Stellgrößen lernt man die Policy besser direkt, wie es die folgenden
+Kapitel zeigen.
+
+% =====================================================================
+\chapter{Policy Gradient}\index{policy gradient@Policy Gradient}
+% =====================================================================
+
+Bisher wurde die Policy indirekt aus einer Wertfunktion abgeleitet. Policy-Gradient-Verfahren
+parametrisieren die Policy direkt, $\pi_\theta(a\mid s)$, und verbessern $\theta$ durch
+Gradientenanstieg auf dem erwarteten Return $J(\theta)$.
+
+\paragraph{Vorteile.}
+\begin{itemize}
+\item Sie können stochastische Policies lernen. Das ist nötig, wenn verschiedene Zustände
+  gleich aussehen (Aliasing) oder in Spielen, in denen jede deterministische Strategie
+  ausgenutzt werden kann (Schere-Stein-Papier).
+\item Sie funktionieren mit kontinuierlichen Aktionen; ein $\max_a$ über unendlich viele
+  Aktionen ist nicht nötig.
+\item Kleine Parameteränderungen ändern die Policy nur wenig; das gibt bessere
+  Konvergenzeigenschaften als die sprunghafte greedy Policy.
+\end{itemize}
+\paragraph{Nachteile.} Sie konvergieren oft nur gegen lokale Optima, und die Schätzung
+des Gradienten hat eine hohe Varianz.
+
+\section{Das Policy-Gradient-Theorem}\index{policy-gradient-theorem@Policy-Gradient-Theorem}
+
+Wie leitet man den erwarteten Return nach $\theta$ ab, wenn die Umgebung unbekannt ist? Der
+Schlüssel ist der \textbf{Likelihood-Ratio-Trick}\index{likelihood-ratio-trick@Likelihood-Ratio-Trick}:
+\[ \nabla_\theta\pi_\theta=\pi_\theta\frac{\nabla_\theta\pi_\theta}{\pi_\theta}=\pi_\theta\nabla_\theta\log\pi_\theta. \]
+Er verwandelt die Ableitung einer Wahrscheinlichkeit in einen Erwartungswert, den man aus
+Stichproben schätzen kann. Damit folgt:
+
+\begin{satz}[Policy-Gradient-Theorem]
+\[ \nabla_\theta J(\theta)=\E_{\pi_\theta}\big[\nabla_\theta\log\pi_\theta(a\mid s)\,q_{\pi_\theta}(s,a)\big]. \]
+\end{satz}
+
+Die Interpretation: $\nabla_\theta\log\pi_\theta(a\mid s)$ (der \emph{Score}) zeigt in die
+Richtung, in der die Aktion $a$ wahrscheinlicher wird. Man geht in diese Richtung, gewichtet
+mit dem Wert der Aktion. Gute Aktionen werden wahrscheinlicher, schlechte unwahrscheinlicher.
+Bemerkenswert ist, dass die Zustandsverteilung nicht abgeleitet werden muss; das Modell der
+Umgebung wird nicht gebraucht.
+
+\paragraph{Score-Funktionen.}
+\begin{itemize}
+\item \textbf{Softmax-Policy}\index{softmax-policy@Softmax-Policy} $\pi_\theta(s,a)\propto e^{\bm\phi(s,a)^\top\theta}$ für diskrete
+  Aktionen: $\nabla_\theta\log\pi_\theta(s,a)=\bm\phi(s,a)-\E_{\pi_\theta}[\bm\phi(s,\cdot)]$,
+  also \glqq Merkmal der gewählten Aktion minus mittleres Merkmal\grqq.
+\item \textbf{Gauß-Policy}\index{gauss-policy@Gauß-Policy} $a\sim\N(\mu(s),\sigma^2)$ mit $\mu(s)=\bm\phi(s)^\top\theta$ für
+  kontinuierliche Aktionen: $\nabla_\theta\log\pi_\theta=\dfrac{(a-\mu(s))\,\bm\phi(s)}{\sigma^2}$.
+  War die Aktion größer als der Mittelwert und gut, wird der Mittelwert angehoben.
+\end{itemize}
+
+\section{REINFORCE und Baseline}\index{reinforce@REINFORCE}
+
+Ersetzt man $q_{\pi_\theta}(s,a)$ durch den beobachteten Return $G_t$ (eine erwartungstreue
+Stichprobe), erhält man den Monte-Carlo-Algorithmus \textbf{REINFORCE}\index{reinforce@REINFORCE}:
+\[ \theta\leftarrow\theta+\alpha\,\nabla_\theta\log\pi_\theta(A_t\mid S_t)\,G_t. \]
+Seine Varianz ist hoch: Sind alle Returns positiv, werden alle gewählten Aktionen
+wahrscheinlicher, nur unterschiedlich stark.
+
+Abhilfe schafft eine \textbf{Baseline}\index{baseline@Baseline} $b(s)$, die vom Return abgezogen wird. Weil
+\[ \E_\pi[\nabla_\theta\log\pi_\theta(a\mid s)\,b(s)]=b(s)\sum_a\nabla_\theta\pi_\theta(a\mid s)=b(s)\nabla_\theta\underbrace{\textstyle\sum_a\pi_\theta(a\mid s)}_{=1}=0, \]
+ändert sie den Erwartungswert des Gradienten nicht, kann aber die Varianz stark senken. Die
+natürliche Wahl ist $b(s)=v(s)$. Dann steht im Gradienten der \textbf{Advantage}\index{advantage@Advantage}
+\[ A(s,a)=q(s,a)-v(s), \]
+der angibt, wie viel besser die Aktion als der Durchschnitt ist. Ein bequemer Schätzer dafür
+ist der TD-Fehler: $\E[\delta\mid s,a]=\E[R+\gamma v(S')\mid s,a]-v(s)=q(s,a)-v(s)$.
+
+\section{Actor-Critic}\index{actor-critic@Actor-Critic}
+
+Actor-Critic-Verfahren kombinieren beide Welten (Abbildung~\ref{fig:actorcritic}). Der
+\textbf{Critic}\index{critic@Critic} lernt eine Wertfunktion $v_w$ oder $q_w$ mit TD; der \textbf{Actor}\index{actor@Actor} ist die
+Policy und geht in Richtung $\nabla_\theta\log\pi_\theta\cdot\delta$. Der Critic sagt dem
+Actor nach jedem Schritt, ob die Aktion besser oder schlechter als erwartet war.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.2cm and 2cm]
+  \node[block,minimum width=30mm,fill=akzent!10,draw=akzent] (actor) {Actor\\$\pi_\theta(a\mid s)$};
+  \node[block,minimum width=30mm,below=of actor,fill=gruen!10,draw=gruen] (critic) {Critic\\$v_w(s)$};
+  \node[block,minimum width=26mm,right=3cm of actor] (env) {Umgebung};
+  \draw[pfeil] (actor) -- node[above,font=\scriptsize] {Aktion $a$} (env);
+  \draw[pfeil] (env.south) |- node[pos=0.3,right,font=\scriptsize] {$s,\ r$} (critic.east);
+  \draw[pfeil] (critic) -- node[left,font=\scriptsize] {TD-Fehler $\delta$} (actor);
+  \draw[pfeil] (env.north) -- ++(0,0.5) -| node[pos=0.25,above,font=\scriptsize] {Zustand $s$} (actor.north);
+\end{tikzpicture}
+\caption{Actor-Critic: Der Critic bewertet, der Actor handelt und lernt aus dem TD-Fehler.}
+\label{fig:actorcritic}
+\end{figure}
+
+\paragraph{Formen des Gradienten.} Alle Varianten haben die Form $\E[\nabla_\theta\log\pi_\theta\cdot X]$
+und unterscheiden sich nur in $X$:
+\begin{gather*}
+X\in\big\{G_t\ \text{(REINFORCE)},\ q_w(s,a)\ \text{(Q-Actor-Critic)},\ A_w(s,a)\ \text{(Advantage-AC)},\\
+\delta\ \text{(TD-AC)},\ \delta e\ \text{(TD($\lambda$)-AC)}\big\}.
+\end{gather*}
+Von links nach rechts sinkt die Varianz und steigt die Verzerrung.
+
+\paragraph{Kompatible Funktionsapproximation.} Ein approximierter Critic verfälscht den
+Gradienten im Allgemeinen. Es gibt aber eine Bedingung, unter der das nicht passiert: Gilt
+$\nabla_wq_w(s,a)=\nabla_\theta\log\pi_\theta(a\mid s)$ (die Merkmale des Critics sind die
+Scores des Actors) und minimiert $w$ den mittleren quadratischen Fehler zu $q_{\pi_\theta}$,
+dann ist der Policy-Gradient mit $q_w$ exakt.
+
+\section{Generalized Advantage Estimation}\label{sec:gae}\index{generalized advantage estimation@Generalized Advantage Estimation}
+
+Der Actor braucht eine Schätzung des Advantage. Der TD-Fehler $\delta_t$ hat wenig Varianz, ist aber
+verzerrt, solange der Critic ungenau ist. Der Monte-Carlo-Wert $G_t-v_w(S_t)$ hat keine Verzerrung
+durch Bootstrapping, aber eine hohe Varianz. \textbf{GAE}\index{gae@GAE} (Generalized Advantage Estimation) überträgt die Idee
+von TD($\lambda$) auf den Advantage und mischt beide:
+\[ \hat A_t=\sum_{l\ge0}(\gamma\lambda)^l\,\delta_{t+l},\qquad
+   \delta_t=R_{t+1}+\gamma v_w(S_{t+1})-v_w(S_t). \]
+Für $\lambda=0$ bleibt nur $\delta_t$. Für $\lambda=1$ heben sich die Zwischenwerte paarweise auf
+($+\gamma^{l+1}v_w(S_{t+l+1})$ aus $\delta_{t+l}$ gegen $-\gamma^{l+1}v_w(S_{t+l+1})$ aus
+$\delta_{t+l+1}$), und es ergibt sich $G_t-v_w(S_t)$. Allgemein ist $\hat A_t=G_t^\lambda-v_w(S_t)$ mit dem
+$\lambda$-Return aus TD($\lambda$). Üblich sind Werte um $\lambda=0.95$.
+
+Berechnet wird die Summe in einem einzigen Rückwärtsdurchlauf über die gesammelte Episode:
+\[ \hat A_t=\delta_t+\gamma\lambda\,\hat A_{t+1},\qquad \hat A_T=0. \]
+
+\begin{beispiel}[GAE für eine kurze Episode]
+Eine Episode hat drei Schritte mit den Rewards $1,\ 0,\ 5$; der Critic schätzt die drei besuchten Zustände
+mit $2,\ 3,\ 1$, der Endzustand hat den Wert 0. Mit $\gamma=0.9$ sind die TD-Fehler
+\[ \delta_0=1+0.9\cdot3-2=1.7,\qquad \delta_1=0+0.9\cdot1-3=-2.1,\qquad \delta_2=5+0-1=4. \]
+Für $\lambda=0.8$ ist $\gamma\lambda=0.72$, und rückwärts folgt
+$\hat A_2=4$, $\hat A_1=-2.1+0.72\cdot4=0.78$, $\hat A_0=1.7+0.72\cdot0.78=2.26$.
+\begin{center}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & $\hat A_0$ & $\hat A_1$ & $\hat A_2$\\\midrule
+$\lambda=0$ (TD-Fehler) & $1.70$ & $-2.10$ & $4.00$\\
+$\lambda=0.8$ & $2.26$ & $0.78$ & $4.00$\\
+$\lambda=1$ (Monte Carlo) & $3.05$ & $1.50$ & $4.00$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Die zweite Aktion sieht nach dem TD-Fehler schlecht aus, weil der Critic den dritten Zustand
+unterschätzt. Mit $\lambda>0$ fließt die hohe Belohnung am Ende ein, und das Vorzeichen dreht sich um.
+\end{beispiel}
+
+% =====================================================================
+\chapter{Policy-Optimierung mit Vertrauensbereich}\label{kap:fortgeschritten}
+% =====================================================================
+
+Die Verfahren des vorigen Kapitels ändern die Policy mit einem Gradientenschritt, dessen Größe nur
+die Lernrate begrenzt. Dieses Kapitel behandelt Verfahren, die stattdessen begrenzen, wie stark sich
+die Policy selbst in einem Schritt ändern darf: TRPO, PPO und GRPO. Sie gehören heute zu den am
+häufigsten eingesetzten RL-Verfahren.
+
+\section{Grenzen des einfachen Policy Gradient}
+
+\begin{itemize}
+\item \textbf{Schrittweitenempfindlich:} Ein zu großer Schritt kann die Policy so
+  verschlechtern, dass die neu gesammelten Daten nutzlos sind; das Lernen bricht ein.
+\item \textbf{Hohe Varianz} der Gradientenschätzung.
+\item \textbf{Schlechte Sample Efficiency:} Als On-Policy-Verfahren muss es nach jedem Update
+  neue Daten sammeln.
+\end{itemize}
+
+\section{Natural Gradient und TRPO}\index{trpo@TRPO}
+
+Der gewöhnliche Gradient misst Schrittweiten im Parameterraum. Ein Schritt derselben Länge
+kann aber je nach Parametrisierung die Policy kaum oder dramatisch ändern. Der
+\textbf{Natural Gradient}\index{natural gradient@Natural Gradient} misst Schritte stattdessen in der Änderung der Verteilung, genauer
+in der KL-Divergenz:
+\[ \tilde\nabla J=\bm F^{-1}\nabla J,\qquad \bm F=\E[\nabla\log\pi\,\nabla\log\pi^\top]. \]
+Die Fisher-Matrix $\bm F$ (dieselbe wie bei der Cramér-Rao-Schranke) beschreibt die lokale
+Krümmung der KL-Divergenz. Der Natural Gradient ist unabhängig von der Parametrisierung.
+
+\textbf{TRPO}\index{trpo@TRPO} (Trust Region Policy Optimization) macht daraus ein Optimierungsproblem mit
+Nebenbedingung:
+\[ \max_\theta\ \E\big[r_t(\theta)A_t\big]\quad\text{u.\,d.\,N.}\quad\E\big[\mathrm{KL}(\pi_{\theta_{\mathrm{old}}}\Vert\pi_\theta)\big]\le\delta,\qquad r_t=\frac{\pi_\theta(a_t\mid s_t)}{\pi_{\theta_{\mathrm{old}}}(a_t\mid s_t)}. \]
+Das Verhältnis $r_t$ erlaubt es, Daten der alten Policy für die neue zu verwenden
+(Importance Sampling); die Nebenbedingung hält die neue Policy in einer Vertrauensregion um
+die alte.
+
+\section{PPO}\label{sec:ppo}\index{ppo@PPO}
+
+\textbf{PPO}\index{ppo@PPO} (Proximal Policy Optimization) erreicht dasselbe Ziel mit einem einfachen
+Trick: Statt einer Nebenbedingung wird das Verhältnis $r_t$ im Ziel abgeschnitten:
+\[ L=\E\Big[\min\big(r_tA_t,\ \mathrm{clip}(r_t,1-\epsilon,1+\epsilon)A_t\big)\Big]. \]
+Ist die Aktion gut ($A>0$), lohnt es sich nicht, $r_t$ über $1+\epsilon$ zu erhöhen; ist sie
+schlecht ($A<0$), nicht, $r_t$ unter $1-\epsilon$ zu senken (Abbildung~\ref{fig:ppo}). Das
+Minimum sorgt dafür, dass Verschlechterungen immer voll zählen. PPO braucht nur
+Gradienten erster Ordnung, ist einfach zu implementieren und ist eines der meistgenutzten
+RL-Verfahren. Den Advantage $A_t$ schätzt man dabei üblicherweise mit GAE
+(Abschnitt~\ref{sec:gae}). Der folgende Abschnitt zeigt mit GRPO eine Variante, die ohne Critic auskommt.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[halb,xlabel={$r_t$},ylabel={$L$},xmin=0,xmax=2,ymin=-0.2,ymax=1.6,title={\small $A>0$},
+    xtick={0,0.8,1,1.2,2}]
+  \addplot[gray,dashed,domain=0:2] {x};
+  \addplot[akzent,line width=1.6pt,domain=0:2,samples=100] {min(x,min(max(x,0.8),1.2))};
+  \addplot[gray,dotted] coordinates {(1.2,-0.2)(1.2,1.6)};
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[halb,xlabel={$r_t$},ylabel={$L$},xmin=0,xmax=2,ymin=-2,ymax=0.2,title={\small $A<0$},
+    xtick={0,0.8,1,1.2,2}]
+  \addplot[gray,dashed,domain=0:2] {-x};
+  \addplot[akzent,line width=1.6pt,domain=0:2,samples=100] {min(-x,-min(max(x,0.8),1.2))};
+  \addplot[gray,dotted] coordinates {(0.8,-2)(0.8,0.2)};
+\end{axis}
+\end{tikzpicture}
+\caption{PPO-Ziel für eine einzelne Aktion ($\epsilon=0.2$). Grün: abgeschnittenes Ziel,
+gestrichelt: ungeschnittenes $r_tA_t$. Jenseits der Clip-Grenze gibt es keinen Anreiz mehr,
+die Policy weiter zu ändern.}
+\label{fig:ppo}
+\end{figure}
+
+\section{GRPO: Gruppen statt Critic}\label{sec:grpo}\index{grpo@GRPO}
+
+Der Critic eines Actor-Critic-Verfahrens ist ein zweites Netz, das gelernt werden muss. In manchen
+Anwendungen ist das teuer und schwierig, besonders beim Training großer Sprachmodelle: Dort wäre der
+Critic so groß wie die Policy selbst, und die Belohnung kommt erst am Ende einer langen Antwort,
+etwa \glqq Lösung richtig\grqq{} oder \glqq Programm besteht die Tests\grqq.
+\textbf{GRPO}\index{grpo@GRPO} (Group Relative Policy Optimization) kommt ohne Critic aus. Die Baseline wird nicht
+gelernt, sondern aus einer Gruppe von Stichproben desselben Zustands geschätzt.
+
+\paragraph{Verfahren.} Für jeden Zustand $s$ (bei Sprachmodellen: jede Aufgabe) zieht man mit der
+bisherigen Policy $\pi_{\theta_{\text{alt}}}$ eine Gruppe von $G$ Aktionen $a_1,\dots,a_G$ und
+bewertet jede mit ihrer Belohnung $r_i$. Der Vorteil jeder Aktion ist ihr Abstand zum
+Gruppenmittel, normiert mit der Streuung in der Gruppe:
+\[ A_i=\frac{r_i-\bar r}{\sigma_r+\delta},\qquad \bar r=\frac1G\sum_{j=1}^Gr_j,\qquad \sigma_r^2=\frac1G\sum_{j=1}^G(r_j-\bar r)^2, \]
+mit einer kleinen Konstante $\delta$. Die Policy wird dann mit dem abgeschnittenen Ziel
+von PPO verbessert, ergänzt um einen KL-Term:
+\begin{gather*}
+L(\theta)=\frac1G\sum_{i=1}^G\min\big(\rho_iA_i,\ \mathrm{clip}(\rho_i,1-\epsilon,1+\epsilon)\,A_i\big)-\beta\,\mathrm{KL}\big(\pi_\theta\,\Vert\,\pi_{\text{ref}}\big),\\
+\rho_i=\frac{\pi_\theta(a_i\mid s)}{\pi_{\theta_{\text{alt}}}(a_i\mid s)}.
+\end{gather*}
+Das Verhältnis $\rho_i$ erlaubt es, mit den Stichproben der alten Policy mehrere Gradientenschritte
+zu machen (Importance Sampling). Das Abschneiden auf $[1-\epsilon,1+\epsilon]$ verhindert, dass ein
+einzelner Schritt die Policy zu weit verschiebt, genau wie bei PPO. Der KL-Term hält die Policy in der Nähe einer
+Referenz-Policy $\pi_{\text{ref}}$, etwa des vortrainierten Modells, und wirkt dem
+\glqq Ausnutzen\grqq{} von Schwächen der Belohnungsfunktion entgegen. Besteht eine Aktion aus vielen
+Teilschritten, etwa den Wörtern einer Antwort, bekommt jeder Teilschritt denselben Vorteil $A_i$.
+
+\paragraph{Deutung.} Der Gruppenmittelwert $\bar r$ ist ein Monte-Carlo-Schätzer von $v(s)$, also
+genau die Baseline $b(s)=v(s)$ aus dem Abschnitt über REINFORCE, nur aus Stichproben desselben
+Zustands geschätzt statt von einem Netz gelernt. Die Normierung mit $\sigma_r$ macht die
+Schrittweite unabhängig von der Skala der Belohnung.
+
+\begin{beispiel}[Eine Gruppe von vier Antworten]
+Für eine Rechenaufgabe erzeugt das Modell vier Lösungswege; die Belohnung ist 1 für ein richtiges
+und 0 für ein falsches Ergebnis.
+\begin{center}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Gruppe & $r_1,\dots,r_4$ & $\bar r$ & $\sigma_r$ & $A_1,\dots,A_4$\\\midrule
+gemischt & $1,\ 0,\ 0,\ 1$ & $0.5$ & $0.5$ & $+1,\ -1,\ -1,\ +1$\\
+schwer & $0,\ 0,\ 0,\ 1$ & $0.25$ & $0.433$ & $-0.58,\ -0.58,\ -0.58,\ +1.73$\\
+zu leicht & $1,\ 1,\ 1,\ 1$ & $1$ & $0$ & $0,\ 0,\ 0,\ 0$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Richtige Lösungswege werden wahrscheinlicher, falsche unwahrscheinlicher. Ein seltener Treffer bei
+einer schweren Aufgabe zählt besonders viel. Löst das Modell eine Aufgabe immer (oder nie), sind
+alle Vorteile null, und die Aufgabe liefert kein Lernsignal: Am meisten lernt man aus Aufgaben
+mittlerer Schwierigkeit.
+\end{beispiel}
+
+\paragraph{Belohnungen aus Präferenzen.} GRPO braucht eine Belohnung, die man automatisch prüfen
+kann. Wo das nicht geht, etwa bei der Frage, ob eine Antwort hilfreich ist, lernt man zuerst ein
+\textbf{Belohnungsmodell}\index{belohnungsmodell@Belohnungsmodell} aus menschlichen Vergleichen zweier Antworten und optimiert dann mit PPO
+oder GRPO dagegen (RLHF, Reinforcement Learning from Human Feedback). \textbf{DPO}\index{dpo@DPO} (Direct Preference
+Optimization) überspringt diesen Umweg und passt die Policy direkt an die Präferenzdaten an.
+
+\begin{merke}
+GRPO lohnt sich, wenn man aus demselben Zustand billig viele Stichproben ziehen kann (Simulator,
+Sprachmodell) und die Belohnung erst am Ende einer Episode feststeht. An einem realen System, das
+man nicht beliebig oft in denselben Zustand versetzen kann, etwa einem Roboter im Betrieb, ist ein
+gelernter Critic weiterhin die bessere Baseline.
+\end{merke}
+
+% =====================================================================
+\chapter{Kontinuierliche Aktionen: DDPG, TD3 und SAC}
+% =====================================================================
+
+Für einen Antrieb, eine Lenkung oder ein Ventil ist die Aktion keine Auswahl aus wenigen
+Möglichkeiten, sondern eine reelle Zahl, etwa die Sollneigung der Suchdrohne. Eine
+Softmax über alle Aktionen gibt es dann nicht, und $\max_aQ(s,a)$ ist selbst ein
+Optimierungsproblem. Dieses Kapitel behandelt Off-Policy-Verfahren, deren Policy direkt eine
+kontinuierliche Aktion ausgibt: deterministisch bei DDPG und TD3, stochastisch bei SAC.
+
+\section{DDPG}\index{ddpg@DDPG}
+
+\textbf{DDPG}\index{ddpg@DDPG} (Deep Deterministic Policy Gradient) ist auf kontinuierliche Aktionen zugeschnitten.
+Die Policy ist deterministisch, $a=\mu_\theta(s)$, und der Gradient läuft durch den Critic:
+\[ \nabla_\theta J=\E\big[\nabla_aQ(s,a)\big|_{a=\mu(s)}\nabla_\theta\mu_\theta(s)\big]. \]
+Der Critic sagt, in welche Richtung die Aktion verändert werden müsste, um $Q$ zu erhöhen,
+und der Actor lernt, diese Aktion zu erzeugen. DDPG ist off-policy, verwendet Experience
+Replay und Target-Netze wie DQN (Kapitel~\ref{kap:dqn}). Diese werden hier nicht sprunghaft kopiert,
+sondern folgen den gelernten Netzen langsam (Soft-Update $\theta^-\leftarrow\tau\theta+(1-\tau)\theta^-$ mit kleinem $\tau$). Exploriert
+wird durch Rauschen auf der Aktion.
+
+\section{TD3}\index{td3@TD3}
+
+\textbf{TD3}\index{td3@TD3} (Twin Delayed DDPG) behebt dessen Hauptproblem, die Überschätzung von $Q$
+(Abschnitt über Double DQN in Kapitel~\ref{kap:dqn}):
+\begin{itemize}
+\item zwei Critics, von denen für das Target das Minimum genommen wird,
+\item verzögerte Policy-Updates (der Actor lernt seltener als die Critics),
+\item Target Policy Smoothing (Rauschen auf der Target-Aktion glättet $Q$).
+\end{itemize}
+
+\section{SAC}\label{sec:sac}\index{sac@SAC}
+
+DDPG und TD3 explorieren nur durch von außen addiertes Rauschen. \textbf{SAC}\index{sac@SAC} (Soft Actor-Critic) lernt
+dagegen eine stochastische Policy und belohnt sie dafür, zufällig zu bleiben. Maximiert wird
+\[ J(\pi)=\E\Big[\sum_t\gamma^t\big(R_{t+1}+\beta\,\mathcal H(\pi(\cdot\mid S_t))\big)\Big],\qquad
+   \mathcal H(\pi)=-\E_{a\sim\pi}[\log\pi(a\mid s)]. \]
+Die \textbf{Entropie}\index{entropie@Entropie} $\mathcal H$ misst, wie breit die Policy streut. Die Temperatur $\beta$ (in der
+Literatur meist $\alpha$, das hier schon die Lernrate bezeichnet) wägt sie gegen den Reward ab. Der Agent
+legt sich also erst fest, wenn eine Aktion wirklich besser ist, und hält gleich gute Wege offen.
+
+\paragraph{Zusammenhang mit Softmax.} Sind die Aktionswerte gegeben, ist die optimale Policy dieses
+Problems gerade die Softmax-Policy $\pi(a\mid s)\propto e^{Q(s,a)/\beta}$, und der Zustandswert ist ein
+weiches Maximum:
+\[ V(s)=\E_{a\sim\pi}\big[Q(s,a)-\beta\log\pi(a\mid s)\big]=\beta\log\sum_ae^{Q(s,a)/\beta}, \]
+bei kontinuierlichen Aktionen mit einem Integral statt der Summe. Für $\beta\to0$ wird daraus das
+gewöhnliche Maximum.
+
+\begin{beispiel}[Weiches Maximum]
+Für $Q=(1,\ 2,\ 1.5)$ wie in Abbildung~\ref{fig:softmax} ergibt $\beta=0.2$ den Wert
+$V=0.2\ln(e^5+e^{10}+e^{7.5})=2.02$, also fast das Maximum 2. Für $\beta=1$ ist
+$V=\ln(e^1+e^2+e^{1.5})=2.68$: Der Überschuss ist der Bonus dafür, dass die Policy breit streut.
+\end{beispiel}
+
+\paragraph{Lernen.} Wie TD3 verwendet SAC Replay, zwei Critics und Target-Netze. Das Target enthält
+zusätzlich den Entropieterm,
+\[ y=r+\gamma\Big(\min_{j=1,2}Q_j^-(s',a')-\beta\log\pi_\theta(a'\mid s')\Big),\qquad a'\sim\pi_\theta(\cdot\mid s'). \]
+Der Actor ist eine Gauß-Policy, deren Ausgabe mit $\tanh$ auf den zulässigen Stellbereich begrenzt wird,
+$a=\tanh(\mu_\theta(s)+\sigma_\theta(s)\,\xi)$ mit $\xi\sim\N(0,1)$. Weil der Zufall in $\xi$ steckt und
+nicht von $\theta$ abhängt, läuft der Gradient wie bei DDPG durch den Critic bis in die Policy
+(\textbf{Reparametrisierung}\index{reparametrisierung@Reparametrisierung}). Minimiert wird
+$\E[\beta\log\pi_\theta(a\mid s)-\min_jQ_j(s,a)]$; in $\log\pi_\theta$ ist die Verzerrung der Dichte
+durch $\tanh$ zu berücksichtigen. Die Temperatur stellt man meist automatisch so ein, dass die Entropie
+im Mittel einen Sollwert hält. Im Betrieb verwendet man statt einer Stichprobe den Mittelwert
+$a=\tanh(\mu_\theta(s))$.
+
+\section{Welches Verfahren wofür?}
+
+\begin{center}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+ & Aktionen & Policy & Daten & Exploration\\\midrule
+DQN & diskret & greedy aus $\hat q$ & off-policy & $\varepsilon$-greedy\\
+PPO & beide & stochastisch & on-policy & durch die Policy\\
+DDPG, TD3 & kontinuierlich & deterministisch & off-policy & Rauschen auf der Aktion\\
+SAC & kontinuierlich & stochastisch & off-policy & durch Entropie\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{merke}
+Off-Policy-Verfahren wie TD3 und SAC nutzen jede Erfahrung mehrfach und sind die erste Wahl, wenn
+Daten teuer sind, etwa am realen Roboter. PPO braucht mehr Daten, ist aber robust und einfach
+abzustimmen. Es lohnt sich, wenn ein schneller Simulator viele Umgebungen parallel rechnet.
+\end{merke}
+
+% =====================================================================
+\chapter{Ausblick}
+% =====================================================================
+
+Die Verfahren dieses Teils bilden den Kern des Reinforcement Learning. Um sie herum ist eine Reihe
+weiterer Ansätze entstanden, von denen hier die wichtigsten kurz eingeordnet werden.
+
+\paragraph{Model-based RL.} Der Agent lernt ein Modell der Umgebung und plant damit, etwa
+indem er simulierte Erfahrungen erzeugt und darauf lernt (Dyna). Das ist sehr
+sample-effizient, aber Modellfehler pflanzen sich in die Policy fort.
+
+\paragraph{Inverse RL.} Hier ist die Reward-Funktion unbekannt; sie wird aus
+Expertendemonstrationen abgeleitet. Danach kann man mit gewöhnlichem RL eine Policy lernen,
+die auch in neuen Situationen im Sinne des Experten handelt.
+
+\paragraph{Curriculum, Transfer, Multi-Agent.} Beim Curriculum Learning werden Aufgaben von
+leicht nach schwer geordnet; Transfer Learning überträgt Wissen zwischen Aufgaben;
+Multi-Agent RL lässt mehrere Agenten gleichzeitig lernen. Für jeden einzelnen wird die
+Umgebung dadurch nichtstationär, weil die anderen ihr Verhalten ändern.

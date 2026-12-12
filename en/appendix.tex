@@ -1,0 +1,334 @@
+% =====================================================================
+% Appendix: notation, abbreviations, bibliography
+% =====================================================================
+\appendix
+\addpart{Appendix}
+
+\chapter{Notation and Symbols}\label{anh:notation}
+
+A book that connects nine fields cannot give every symbol a single meaning without breaking with
+established notation. This book follows the conventions of each field, so that
+readers can move on to the specialist literature without having to relearn the notation. The following tables summarize the
+meanings; Section~\ref{anh:mehrfach} lists the symbols that have several meanings.
+
+\section{General notation}
+
+\begin{center}
+\begin{tabular}{@{}p{3.2cm}p{11cm}@{}}
+\toprule
+Symbol & Meaning\\\midrule
+$x,\ a$ & scalar (italic)\\
+$\x,\ \bm w$ & column vector (bold, lower case)\\
+$\bm A,\ \bm P$ & matrix (bold, upper case)\\
+$\bm A^\top,\ \bm A^H$ & transpose, conjugate transpose (complex signals, Part~VI)\\
+$\bm A^{-1}$, $\det\bm A$, $\spur\bm A$ & inverse, determinant, trace\\
+$\bm I$, $\bm0$ & identity matrix, zero vector or zero matrix\\
+$\operatorname{diag}(\dots)$ & diagonal matrix with the given elements\\
+$\bm A\succ0$, $\bm A\succeq0$ & $\bm A$ positive definite or positive semidefinite\\
+$\|\x\|$ & Euclidean norm, $\|\x\|^2=\x^\top\x$\\
+$\R^n$ & space of real $n$-vectors\\
+$\dot x$, $\ddot x$, $y^{(r)}$ & first, second, $r$-th time derivative\\
+$x_k$, $x(k)$ & value at discrete time $k$; $x(t)$ continuous time\\
+$\nabla f$, $\nabla^2f$ & gradient (column vector), Hessian\\
+$\partial\bm f/\partial\x$ & Jacobian\\
+$\sign(x)$, $\sat(x)$ & sign function, saturation function\\
+$O(h^p)$ & Landau symbol: grows at most like $h^p$\\
+$\propto$ & proportional to (up to a normalization factor)\\
+$\arg\min$ & argument at which the minimum is attained\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Probability and statistics (Part I)}
+
+\begin{center}
+\begin{tabular}{@{}p{3.2cm}p{11cm}@{}}
+\toprule
+Symbol & Meaning\\\midrule
+$\Omega$ & sample space\\
+$A,\ B$ & events; $A^c$ complementary event\\
+$P(A)$, $P(A\mid B)$ & probability, conditional probability\\
+$X$, $x$ & random variable (upper case) and its value (lower case)\\
+$F_X(x)$ & cumulative distribution function $P(X\le x)$\\
+$f_X(x)$, $p(x)$ & density or probability mass function\\
+$\E\{X\}$, $\E[X]$ & expectation (both bracket forms occur)\\
+$\Var(X)$, $\sigma^2$, $\sigma$ & variance, standard deviation\\
+$\Cov(X,Y)$, $\rho$ & covariance, correlation coefficient\\
+$\bm\mu$, $\bm\Sigma$ or $\bm P$ & mean vector, covariance matrix\\
+$\N(\mu,\sigma^2)$, $\N(\x;\bm\mu,\bm P)$ & normal distribution or its density at $\x$\\
+$\chi^2_n$ & chi-squared distribution with $n$ degrees of freedom\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Systems and control (Parts II, III, VII, VIII)}
+
+\begin{center}
+\begin{tabular}{@{}p{3.2cm}p{11cm}@{}}
+\toprule
+Symbol & Meaning\\\midrule
+$\x$, $\bm u$, $\bm y$ & state, control (input), output\\
+$\dot\x=\bm f(\x,\bm u)$ & continuous-time model; $\x_{k+1}=\bm F(\x_k,\bm u_k)$ discrete time\\
+$\bm A,\ \bm B,\ \bm C$ & matrices of the linear state-space model\\
+$\x^*$, $\bar\x$ & equilibrium or optimum; initial state (Part~VII)\\
+$r$, $e$ & reference, control error; $r$ also relative degree (Part~III)\\
+$V(\x)$ & Lyapunov function; in Part~VII also cost-to-go\\
+$\bm Q,\ \bm R$ & weighting matrices for state and control (LQR, MPC)\\
+$\bm P$ & solution of the Riccati or Lyapunov equation\\
+$\bm K$ & feedback matrix, $\bm u=-\bm K\x$\\
+$J$, $J_k(\x)$ & cost function; cost-to-go at time $k$\\
+$L(\x,\bm u)$, $E(\x)$ & stage cost, terminal cost\\
+$N$, $T$ & horizon (steps), final time or sampling time\\
+$H(\x,\bm u,\bm\lambda)$, $\bm\lambda$ & Hamiltonian, costate (Pontryagin)\\
+$s(\x)$ & switching function of sliding mode control\\
+$L_fh$, $L_gL_fh$ & Lie derivatives\\
+$\bm\theta$, $\hat{\bm\theta}$ & parameter vector, estimate\\
+$\bm\varphi(k)$ & regression vector\\
+$\gamma$ & adaptation gain (Part~VIII)\\
+$A,B$ or $R,S,T$ & polynomials in $z$: plant $B/A$ or RST controller\\
+$A_c$, $A_o$ & desired closed-loop and observer poles\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{State estimation (Part V)}
+
+\begin{center}
+\begin{tabular}{@{}p{3.2cm}p{11cm}@{}}
+\toprule
+Symbol & Meaning\\\midrule
+$\bm F$, $\bm H$ & system and measurement matrix\\
+$\bm v$, $\bm w$ & process and measurement noise\\
+$\bm Q$, $\bm R$ & covariances of process and measurement noise\\
+$\z_k$ & measurement at time $k$; $\z_{1:k}$ all measurements up to $k$\\
+$\hat\x_{k|k-1}$, $\hat\x_{k|k}$ & estimate before and after the update with $\z_k$\\
+$\bm P_{k|k-1}$, $\bm P_{k|k}$ & associated error covariances\\
+$\bm K_k$ & Kalman gain\\
+$\bm\nu_k$, $\bm S_k$ & innovation and innovation covariance\\
+$d^2$ & Mahalanobis distance\\
+$\x^{(i)}$, $w^{(i)}$ & particle or sigma point and its weight\\
+$\eta$ & normalization constant in the Bayes filter\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+In Part~X the matrices of the Kalman filter are called $\bm A,\bm C,\bm W,\bm V$, so that they do not
+clash with the LQR weights $\bm Q,\bm R$.
+
+\section{Reinforcement learning (Part IX)}
+
+\begin{center}
+\begin{tabular}{@{}p{3.2cm}p{11cm}@{}}
+\toprule
+Symbol & Meaning\\\midrule
+$\mathcal S$, $\mathcal A$ & state and action set\\
+$s,\ a,\ s'$ & state, action, successor state\\
+$\mathcal P^a_{ss'}$, $\mathcal R^a_s$ & transition probability, expected reward\\
+$R_{t}$, $G_t$ & reward, return (discounted sum of rewards)\\
+$\gamma$ & discount factor\\
+$\pi(a\mid s)$, $\pi_\theta$ & policy, parametrized policy\\
+$v_\pi(s)$, $q_\pi(s,a)$ & state and action value function\\
+$v_*$, $q_*$ & optimal value functions\\
+$A(s,a)$ & advantage $q(s,a)-v(s)$\\
+$\alpha$, $\varepsilon$ & learning rate, exploration rate ($\varepsilon$-greedy)\\
+$\delta_t$ & TD error\\
+$\lambda$ & parameter of TD($\lambda$) and GAE\\
+$\bm w^-$ & weights of the target network\\
+$\mathcal H$, $\beta$ & entropy of the policy, temperature (SAC); $\beta$ also weight of the KL term (GRPO)\\
+$\bm w$, $\bm\theta$ & weights of the value function or of the policy\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Optimization (Parts IV, VII)}
+
+\begin{center}
+\begin{tabular}{@{}p{3.2cm}p{11cm}@{}}
+\toprule
+Symbol & Meaning\\\midrule
+$\x$ & optimization variables\\
+$f$, $f^*$ & objective or cost function, optimal value\\
+$X$ & feasible set\\
+$\bm c,\ \bm A,\ \bm b$ & data of a linear program $\min\bm c^\top\x$, $\bm A\x\le\bm b$\\
+$\x_S$, $x_R$ & slack and artificial variables in the simplex tableau\\
+$\bm H_f$, $\bm H_L$, $\bm J_g$ & Hessian of $f$ or $L$, Jacobian of $\bm g$\\
+$\bm s$, $\alpha$ & descent direction, step size\\
+$\bm d$ & feasible variation\\
+$\sigma$ & penalty or barrier parameter\\
+$X_E$, $Y_N$ & efficient solutions, Pareto front\\
+$\bm g(\x)=\bm0$, $\bm h(\x)\le\bm0$ & equality and inequality constraints\\
+$L(\x,\bm\lambda,\bm\mu)$ & Lagrangian $f+\bm\lambda^\top\bm g+\bm\mu^\top\bm h$\\
+$\bm\lambda$, $\bm\mu$ & Lagrange multipliers for equalities or inequalities\\
+$h$ & integration step size\\
+$\bm M$ & approximation of the Jacobian\\
+$\dot v_i$, $\bar v_i$ & directional derivative or adjoint in algorithmic differentiation\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Adaptive signal processing (Part VI)}
+
+\begin{center}
+\begin{tabular}{@{}p{3.2cm}p{11cm}@{}}
+\toprule
+Symbol & Meaning\\\midrule
+$x(k)$, $\x(k)$ & input signal, vector of the last $N+1$ values or of the sensor signals\\
+$y(k)$, $\hat y(k)$, $e(k)$ & reference, filter output, error\\
+$\bm b$ & coefficient vector of the adaptive filter\\
+$r_{xx}(j)$, $r_{xy}(j)$ & auto- and cross-correlation function\\
+$\bm R_{xx}$, $\bm r_{xy}$ & autocorrelation matrix, cross-correlation vector\\
+$\mu$, $\alpha$ & step size of LMS or NLMS\\
+$\lambda_i$, $\bm u_i$ & eigenvalues and eigenvectors of $\bm R_{xx}$\\
+$\bm h$, $\hat{\bm h}$, $D$ & coupling path, estimate, system distance\\
+$M$, $d$, $\lambda$ & number of sensors, sensor spacing, wavelength\\
+$\theta$, $\bm a(\theta)$ & angle of incidence, steering vector\\
+$\bm w$, $B(\theta)$ & beamformer weights, beam pattern\\
+$\bm U_s$, $\bm U_n$ & signal and noise subspace\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Symbols with several meanings}\label{anh:mehrfach}
+
+\begin{center}
+\begin{tabular}{@{}p{1.6cm}p{12.6cm}@{}}
+\toprule
+Symbol & Meanings\\\midrule
+$\lambda$ & eigenvalue; Lagrange multiplier; costate (Pontryagin); forgetting factor (RLS);
+  wavelength (array); parameter of TD($\lambda$); temperature (MPPI)\\
+$\mu$ & expectation; multiplier of an inequality; step size (LMS)\\
+$\gamma$ & discount factor (RL); adaptation gain (MRAC); constant of the Armijo condition\\
+$\bm P$, $P$ & probability; covariance matrix; solution of the Riccati or Lyapunov equation\\
+$\bm Q$, $\bm R$ & noise covariances (Part~V); weighting matrices (Part~VII); $\bm R_{xx}$ correlation matrix (Part~VI); $R_t$ reward (Part~IX)\\
+$\bm H$, $H$ & measurement matrix (Part~V); Hamiltonian (Part~VII); Hessian\\
+$E$, $\E$ & terminal cost $E(\x)$; expectation $\E$ (upright)\\
+$\bm K$ & Kalman gain; feedback matrix\\
+$h$ & output function $h(\x)$; inequality constraint; step size; impulse response $\bm h$\\
+$\bm w$ & measurement noise (Part~V); weights (Parts IX, VI)\\
+$r$ & reference; relative degree; correlation function $r_{xx}$\\
+$\theta$ & parameters (Parts IX, VIII); angle of incidence (Part~VI)\\
+$\sigma$ & standard deviation; penalty or barrier parameter (Part~IV)\\
+$\alpha$ & step size (Part~IV); learning rate (Part~IX); normalized step size of the NLMS (Part~VI)\\
+$X$, $\Omega$ & random variable or sample space (Part~I); $X$ also feasible set (Part~IV)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\chapter{Abbreviations}\label{anh:abk}
+
+\begin{multicols}{2}
+\begin{description}[leftmargin=2.2cm,labelwidth=2cm,itemsep=1pt,font=\sffamily\bfseries\color{haupt}]
+\item[ACF] autocorrelation function
+\item[AD] algorithmic differentiation
+\item[ANEES] average NEES
+\item[BFGS] Broyden-Fletcher-Goldfarb-Shanno
+\item[CCF] cross-correlation function
+\item[CG] conjugate gradients
+\item[DAS] delay-and-sum
+\item[DDPG] deep deterministic policy gradient
+\item[DP] dynamic programming
+\item[DPO] direct preference optimization
+\item[DQN] deep Q-network
+\item[EKF] extended Kalman filter
+\item[GAE] generalized advantage estimation
+\item[GPI] generalized policy iteration
+\item[GRPO] group relative policy optimization
+\item[GSC] generalized sidelobe canceller
+\item[HJB] Hamilton-Jacobi-Bellman
+\item[HMM] hidden Markov model
+\item[i.i.d.] independent and identically distributed
+\item[KF] Kalman filter
+\item[KKT] Karush-Kuhn-Tucker
+\item[KLT] Karhunen-Loève transform
+\item[LICQ] linear independence constraint qualification
+\item[LMS] least mean squares
+\item[LP] linear program
+\item[LQG] linear-quadratic-Gaussian
+\item[LQR] linear-quadratic regulator
+\item[LS] least squares
+\item[MAP] maximum a posteriori
+\item[MC] Monte Carlo
+\item[MDP] Markov decision process
+\item[MMSE] minimum mean square error
+\item[MOT] multi-object tracking
+\item[MPC] model predictive control
+\item[MPPI] model predictive path integral
+\item[MRAC] model reference adaptive control
+\item[MRAS] model reference adaptive system
+\item[MSE] mean square error
+\item[MUSIC] multiple signal classification
+\item[MVDR] minimum variance distortionless response
+\item[NEES] normalized estimation error squared
+\item[NIS] normalized innovation squared
+\item[NLMS] normalized LMS
+\item[NLP] nonlinear program
+\item[NMPC] nonlinear MPC
+\item[PCA] principal component analysis
+\item[PF] particle filter
+\item[PID] proportional-integral-derivative (controller)
+\item[PMP] Pontryagin's minimum principle
+\item[PPO] proximal policy optimization
+\item[QP] quadratic program
+\item[RANSAC] random sample consensus
+\item[RK4] fourth-order Runge-Kutta method
+\item[RL] reinforcement learning
+\item[RLS] recursive least squares
+\item[SAC] soft actor-critic
+\item[SIR] sampling importance resampling
+\item[SIS] sequential importance sampling
+\item[SMC] sliding mode control
+\item[SPRT] sequential probability ratio test
+\item[SQP] sequential quadratic programming
+\item[SUMT] sequential unconstrained minimization technique
+\item[STR] self-tuning regulator
+\item[TD] temporal difference
+\item[TD3] twin delayed DDPG
+\item[TRPO] trust region policy optimization
+\item[UKF] unscented Kalman filter
+\item[ULA] uniform linear array
+\item[UT] unscented transform
+\item[WSS] wide-sense stationary
+\end{description}
+\end{multicols}
+
+% ---------------------------------------------------------------------
+\setbibpreamble{The following books explore the material of the individual parts in greater depth. They are standard
+works in their fields and recommended wherever a derivation is only sketched here or
+a topic goes beyond the scope of this book.
+
+\begin{description}[leftmargin=0pt,font=\sffamily\bfseries\color{haupt}]
+\item[Part I:] Probability and random processes \cite{papoulis}.
+\item[Part III:] Nonlinear systems and Lyapunov theory \cite{khalil,slotine}, exact linearization \cite{isidori},
+  sliding mode methods \cite{utkin}.
+\item[Part IV:] Static optimization \cite{papageorgiou,nocedal}.
+\item[Part V:] State estimation and tracking \cite{barshalom,simon},
+  probabilistic filters in robotics \cite{thrun}.
+\item[Part IX:] Reinforcement learning \cite{sutton}, neural networks \cite{goodfellow}.
+\item[Part VII:] Numerical optimization \cite{nocedal}, dynamic programming \cite{bertsekas},
+  model predictive control \cite{rawlings}, algorithmic differentiation \cite{griewank}.
+\item[Part VIII:] Adaptive control \cite{astrom}.
+\item[Part VI:] Adaptive filters \cite{haykin}, interference and echo cancellation \cite{haensler},
+  array signal processing \cite{vantrees}.
+\end{description}\medskip}
+
+\begin{thebibliography}{99}
+\bibitem{astrom} K.\,J. Åström, B. Wittenmark: \emph{Adaptive Control}. 2nd ed., Addison-Wesley, 1995.
+\bibitem{barshalom} Y. Bar-Shalom, X.\,R. Li, T. Kirubarajan: \emph{Estimation with Applications to Tracking and Navigation}. Wiley, 2001.
+\bibitem{bertsekas} D.\,P. Bertsekas: \emph{Dynamic Programming and Optimal Control}, Vol.~I. 4th ed., Athena Scientific, 2017.
+\bibitem{goodfellow} I. Goodfellow, Y. Bengio, A. Courville: \emph{Deep Learning}. MIT Press, 2016.
+\bibitem{griewank} A. Griewank, A. Walther: \emph{Evaluating Derivatives: Principles and Techniques of Algorithmic Differentiation}. 2nd ed., SIAM, 2008.
+\bibitem{haensler} E. Hänsler, G. Schmidt: \emph{Acoustic Echo and Noise Control: A Practical Approach}. Wiley, 2004.
+\bibitem{haykin} S. Haykin: \emph{Adaptive Filter Theory}. 5th ed., Pearson, 2014.
+\bibitem{isidori} A. Isidori: \emph{Nonlinear Control Systems}. 3rd ed., Springer, 1995.
+\bibitem{khalil} H.\,K. Khalil: \emph{Nonlinear Systems}. 3rd ed., Prentice Hall, 2002.
+\bibitem{nocedal} J. Nocedal, S.\,J. Wright: \emph{Numerical Optimization}. 2nd ed., Springer, 2006.
+\bibitem{papageorgiou} M. Papageorgiou, M. Leibold, M. Buss: \emph{Optimierung: Statische, dynamische, stochastische Verfahren für die Anwendung}. 4th ed., Springer Vieweg, 2015.
+\bibitem{papoulis} A. Papoulis, S.\,U. Pillai: \emph{Probability, Random Variables and Stochastic Processes}. 4th ed., McGraw-Hill, 2002.
+\bibitem{rawlings} J.\,B. Rawlings, D.\,Q. Mayne, M.\,M. Diehl: \emph{Model Predictive Control: Theory, Computation, and Design}. 2nd ed., Nob Hill Publishing, 2017.
+\bibitem{simon} D. Simon: \emph{Optimal State Estimation: Kalman, $H_\infty$, and Nonlinear Approaches}. Wiley, 2006.
+\bibitem{slotine} J.-J.\,E. Slotine, W. Li: \emph{Applied Nonlinear Control}. Prentice Hall, 1991.
+\bibitem{sutton} R.\,S. Sutton, A.\,G. Barto: \emph{Reinforcement Learning: An Introduction}. 2nd ed., MIT Press, 2018.
+\bibitem{thrun} S. Thrun, W. Burgard, D. Fox: \emph{Probabilistic Robotics}. MIT Press, 2005.
+\bibitem{utkin} V.\,I. Utkin: \emph{Sliding Modes in Control and Optimization}. Springer, 1992.
+\bibitem{vantrees} H.\,L. Van Trees: \emph{Optimum Array Processing}. Wiley, 2002.
+\end{thebibliography}

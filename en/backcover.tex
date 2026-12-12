@@ -1,0 +1,36 @@
+% Back cover
+\cleardoubleevenemptypage
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+  \shade[top color=haupt!85!black,bottom color=nacht]
+    (current page.south west) rectangle (current page.north east);
+  \begin{scope}[shift={(current page.south west)}]
+    \draw[white,opacity=0.05,line width=0.3pt,step=7mm] (0,0) grid (21,29.7);
+  \end{scope}
+  \fill[akzent] ($(current page.north west)+(2.2,-4.0)$) rectangle ++(1.6,0.14);
+  \node[anchor=north west,text=white,font=\sffamily\bfseries\fontsize{22}{27}\selectfont]
+    at ($(current page.north west)+(2.1,-4.4)$) {From Uncertain Signals to Confident Action};
+  \node[anchor=north west,text=white!88!haupt,font=\sffamily\normalsize,text width=15.5cm,align=justify]
+    at ($(current page.north west)+(2.2,-6.2)$) {%
+    Modern electrical and mechatronic systems perceive the world through noisy sensors and behave
+    nonlinearly. They are expected to act optimally, to adapt to changing conditions and,
+    increasingly, to learn from experience. This book lays the foundations for all of this and
+    explains them so that the formulas can be understood, not merely applied.\par\medskip
+    Every formula is derived or justified, original examples with verified numbers show it at
+    work, and more than a hundred plots and diagrams bring the behaviour of the methods to life. The
+    final part reveals how closely the fields are related: from the Riccati equation, which links
+    the Kalman filter and the LQR, to Bellman's principle, which lies at the heart of optimal
+    control as well as reinforcement learning.};
+  \node[anchor=north west,text=white,font=\sffamily\small,text width=15.5cm]
+    at ($(current page.north west)+(2.2,-15.6)$) {%
+    \textcolor{akzent!90!white}{\textbf{TOPICS INCLUDE}}\par\smallskip
+    Probability and random variables \textperiodcentered{} State space, observers, Bode and Nyquist \textperiodcentered{} Phase plane, limit cycles, Lyapunov
+    \textperiodcentered{} Sliding mode control \textperiodcentered{} Simplex, Lagrange and KKT
+    \textperiodcentered{} Kalman, unscented and particle filters \textperiodcentered{} Multi-object tracking
+    \textperiodcentered{} Wiener filter, LMS, interference cancellation \textperiodcentered{} Beamforming and MUSIC
+    \textperiodcentered{} LQR, MPC, Pontryagin \textperiodcentered{} MRAC, self-tuning regulators, exact linearization
+    \textperiodcentered{} Markov decision processes, Q-learning, PPO};
+  \node[anchor=south west,text=white,font=\sffamily\bfseries\LARGE]
+    at ($(current page.south west)+(2.2,2.2)$) {Tim Straube};
+\end{tikzpicture}
+\null

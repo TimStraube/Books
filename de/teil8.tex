@@ -1,0 +1,677 @@
+% =====================================================================
+\part{Querverbindungen}
+% =====================================================================
+
+\chapter{Eine Gleichung, viele Gesichter: Riccati und der LQR}\label{kap:riccati}
+
+Die neun Fachteile dieses Buches behandeln Gebiete, die sich unabhängig voneinander entwickelt
+haben, jedes mit eigener Notation und eigenen Lieblingsbeispielen. Wer sie zusammen liest, entdeckt dieselben
+Ideen immer wieder, oft unter anderem Namen. Dieser letzte Teil zeichnet die Verbindungen
+nach. Er bringt keinen neuen Stoff, sondern zeigt: Wer eine Idee einmal verstanden hat,
+erkennt sie an vielen Stellen wieder.
+
+\begin{einordnung}{1,2,3,4,5}
+Dieser Teil nimmt die ganze Kette in den Blick. Er zeigt, dass Schätzen und Entscheiden auf denselben
+Gleichungen beruhen, und verfolgt im letzten Kapitel die Suchdrohne einmal vollständig vom
+rohen Sensorsignal bis zur Handlung.
+\end{einordnung}
+
+Den Anfang macht die Gleichung, die in diesem Buch am häufigsten vorkommt, ohne dass man es auf
+den ersten Blick merkt.
+
+\section{Die Riccati-Gleichung in vier Teilen}
+
+Stellen wir die Gleichungen nebeneinander, die in den Teilen V, VII, VIII und III auftauchen:
+\begin{align*}
+&\text{LQR (Teil VII):} && \bm P=\bm Q+\bm A^\top\bm P\bm A-\bm A^\top\bm P\bm B(\bm R+\bm B^\top\bm P\bm B)^{-1}\bm B^\top\bm P\bm A,\\
+&\text{Kalman-Filter (Teil V):} && \bm P=\bm W+\bm A\bm P\bm A^\top-\bm A\bm P\bm C^\top(\bm V+\bm C\bm P\bm C^\top)^{-1}\bm C\bm P\bm A^\top,\\
+&\text{RLS (Teil V, VIII):} && \bm P\leftarrow\bm P-\bm P\bm\varphi(\lambda+\bm\varphi^\top\bm P\bm\varphi)^{-1}\bm\varphi^\top\bm P,\\
+&\text{Lyapunov (Teil III):} && \bm P=\bm Q+\bm A^\top\bm P\bm A\quad\text{bzw.}\quad\bm A^\top\bm P+\bm P\bm A=-\bm Q.
+\end{align*}
+Die Matrix $\bm P$ hat jedes Mal eine andere Bedeutung: beim LQR die Cost-to-go $\x^\top\bm P\x$,
+beim Kalman-Filter die Kovarianz des Schätzfehlers, bei RLS die Kovarianz der Parameter und bei
+Lyapunov die Lyapunov-Funktion $\x^\top\bm P\x$.
+Die Kalman-Gleichung ist die stationäre Form der Kovarianzrekursion: Prädiktion
+$\bm P^-=\bm A\bm P\bm A^\top+\bm W$ und Korrektur $\bm P=(\bm I-\bm K\bm C)\bm P^-$ hintereinander
+ausgeführt und für die a-priori-Kovarianz zusammengefasst.
+
+\paragraph{Lyapunov als Spezialfall.} Setzt man im LQR $\bm B=\bm0$ (kein Eingriff möglich),
+verschwindet der Subtraktionsterm, und es bleibt die Lyapunov-Gleichung. Sie berechnet die Kosten
+$\sum_k\x_k^\top\bm Q\x_k$, die ein \emph{gegebenes} stabiles System verursacht. Die
+Riccati-Gleichung berechnet die Kosten des \emph{bestmöglich geregelten} Systems; der
+Subtraktionsterm gibt an, was die Regelung einspart. Für den geschlossenen Kreis
+$\bm A_{cl}=\bm A-\bm B\bm K$ mit dem optimalen $\bm K$ lässt sich die Riccati-Gleichung umformen in
+\[ \bm P=\bm A_{cl}^\top\bm P\bm A_{cl}+\bm Q+\bm K^\top\bm R\bm K, \]
+eine Lyapunov-Gleichung für $\bm A_{cl}$. Daraus folgt sofort: Die Cost-to-go $V(\x)=\x^\top\bm P\x$
+ist eine Lyapunov-Funktion des geregelten Systems, denn
+$V(\x_{k+1})-V(\x_k)=-\x_k^\top(\bm Q+\bm K^\top\bm R\bm K)\x_k<0$. Mit der Optimalität
+erhält man die Stabilität also ohne weiteren Aufwand.
+
+\paragraph{RLS als Spezialfall.} RLS ist ein Kalman-Filter für einen Zustand, der sich nicht
+bewegt: $\bm A=\bm I$, kein Prozessrauschen ($\bm W=\bm0$), Messmatrix $\bm C=\bm\varphi^\top$,
+Messrauschen $\bm V=\lambda$. Der Vergessensfaktor wirkt wie ein künstliches Prozessrauschen, das
+die Kovarianz nicht auf null schrumpfen lässt.
+
+\section{Dualität von Schätzung und Regelung}
+
+Vergleicht man LQR- und Kalman-Gleichung Symbol für Symbol, sind sie identisch unter der
+Ersetzung
+\[ \bm A\leftrightarrow\bm A^\top,\qquad\bm B\leftrightarrow\bm C^\top,\qquad\bm Q\leftrightarrow\bm W,\qquad\bm R\leftrightarrow\bm V,\qquad\bm K\leftrightarrow\bm L^\top. \]
+Ein optimaler Beobachter ist also ein optimaler Regler für das \glqq transponierte\grqq{} System.
+Diese \textbf{Dualität}\index{dualitaet@Dualität} zieht sich durch die ganze Theorie:
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Regelung & Schätzung\\\midrule
+Steuerbarkeit $(\bm A,\bm B)$ & Beobachtbarkeit $(\bm A,\bm C)$\\
+Gewicht des Zustandsfehlers $\bm Q$ & Prozessrauschen $\bm W$\\
+Gewicht des Stellaufwands $\bm R$ & Messrauschen $\bm V$\\
+Riccati-Rekursion rückwärts in der Zeit & Riccati-Rekursion vorwärts in der Zeit\\
+Polvorgabe für $\bm A-\bm B\bm K$ & Polvorgabe für $\bm A-\bm L\bm C$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Das entspricht der Anschauung: Ein teurer Stellaufwand ($\bm R$ groß) macht den Regler zögerlich, ein
+verrauschter Sensor ($\bm V$ groß) macht das Filter zögerlich. Billige Stellgrößen und genaue
+Sensoren führen zu großen Verstärkungen.
+
+\paragraph{Separationsprinzip.} Kombiniert man LQR und Kalman-Filter (der Regler verwendet den
+geschätzten Zustand, $\bm u=-\bm K\hat\x$), ist das Ergebnis für lineare Systeme mit Gaußschem
+Rauschen und quadratischen Kosten optimal (LQG-Regelung). Regler und Filter darf man getrennt
+entwerfen; die Eigenwerte des Gesamtsystems sind die Vereinigung der Regler- und
+Beobachtereigenwerte. Im nichtlinearen Fall gilt das nicht mehr, und gerade dort wird es
+interessant: Ein adaptiver Regler (Teil~VIII), der sicher regeln will, nimmt der Parameterschätzung
+die Anregung. Dieser Konflikt heißt \emph{duale Regelung} und ist dieselbe Frage wie Exploration
+gegen Exploitation im Reinforcement Learning (Teil~IX).
+
+\section{Sechs Wege zum LQR}
+
+Das linear-quadratische Problem ist so einfach, dass jede Methode dieses Buches es lösen kann.
+Gerade deshalb eignet es sich, um die Methoden miteinander zu vergleichen. Als durchgehendes
+Beispiel dient das instabile skalare System
+\[ x_{k+1}=1.2\,x_k+u_k,\qquad J=\sum_{k=0}^\infty\big(x_k^2+u_k^2\big), \]
+also $a=1.2$, $b=1$, $q=r=1$.
+
+\paragraph{Weg 1: Dynamische Programmierung (Teil VII).} Ansatz $J_{k+1}(x)=P_{k+1}x^2$, dann ist
+\[ J_k(x)=\min_u\big(x^2+u^2+P_{k+1}(1.2x+u)^2\big). \]
+Ableiten nach $u$: $2u+2P_{k+1}(1.2x+u)=0$, also $u=-\frac{1.2P_{k+1}}{1+P_{k+1}}x$. Einsetzen
+liefert $J_k=P_kx^2$ mit
+\[ P_k=1+1.44\,P_{k+1}-\frac{1.44\,P_{k+1}^2}{1+P_{k+1}}. \]
+Das ist die Riccati-Rekursion. Ihr Fixpunkt löst $P^2-1.44P-1=0$:
+\[ P=0.72+\sqrt{0.72^2+1}=1.9522,\qquad K=\frac{1.2P}{1+P}=0.7935,\qquad a_{cl}=1.2-K=0.4065. \]
+
+\paragraph{Weg 2: Value Iteration (Teil IX).} Die Riccati-Rekursion, gestartet bei $P_0=0$, ist
+nichts anderes als Value Iteration: Man wendet den Bellman-Operator wiederholt auf eine
+Wertfunktion an, nur dass die Wertfunktion hier durch eine einzige Zahl $P$ beschrieben wird
+statt durch eine Tabelle. Die Folge lautet $0,\ 1,\ 1.72,\ 1.911,\ 1.945,\ 1.951,\ 1.952,\dots$
+
+\paragraph{Weg 3: Policy Iteration (Teil IX).} Man startet mit einer stabilisierenden Policy,
+etwa $K_0=1$ ($a_{cl}=0.2$), und wechselt ab:
+\begin{itemize}
+\item \emph{Policy Evaluation:} Die Kosten der festen Policy $u=-K_jx$ löst eine
+  Lyapunov-Gleichung, $P_j=q+rK_j^2+a_{cl}^2P_j$, also $P_j=(1+K_j^2)/(1-a_{cl}^2)$.
+\item \emph{Policy Improvement:} greedy bezüglich $P_j$, $K_{j+1}=\frac{1.2P_j}{1+P_j}$.
+\end{itemize}
+Ergebnis: $P_0=2.083$, $K_1=0.8108$; $P_1=1.9533$, $K_2=0.7937$; $P_2$ weicht nur noch um
+$7\cdot10^{-8}$ ab. In der Regelungstechnik heißt dieses Verfahren Algorithmus von Kleinman
+bzw.\ Hewer. Es ist ein Newton-Verfahren für die Riccati-Gleichung und konvergiert deshalb
+quadratisch (Abbildung~\ref{fig:vipi}), während Value Iteration nur linear konvergiert. Dieselbe
+Beobachtung aus Teil~IX, dass Policy Iteration nach wenigen Schritten am Ziel ist, findet hier ihren
+tieferen Grund.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,width=10cm,height=5cm,ymode=log,xlabel={Iteration},ylabel={$|P-P^*|$},xmin=0,xmax=10,ymin=1e-16,ymax=5,legend style={at={(0.98,0.32)},anchor=east}]
+  \addplot[haupt,mark=*,mark size=1.6pt,line width=1pt] coordinates {(0,1.95)(1,0.952)(2,0.232)(3,0.0416)(4,0.00698)(5,0.00116)(6,0.000191)(7,3.16e-05)(8,5.22e-06)(9,8.62e-07)(10,1.42e-07)};
+  \addlegendentry{Value Iteration (Riccati-Rekursion)}
+  \addplot[akzent,mark=square*,mark size=1.6pt,line width=1pt] coordinates {(0,0.131)(1,0.00104)(2,7.23e-08)(3,3.5e-16)};
+  \addlegendentry{Policy Iteration (Kleinman/Hewer)}
+\end{axis}
+\end{tikzpicture}
+\caption{Zwei Algorithmen aus dem Reinforcement Learning, angewandt auf das LQR-Beispiel.
+Policy Iteration ist ein Newton-Verfahren und konvergiert quadratisch.}
+\label{fig:vipi}
+\end{figure}
+
+\paragraph{Weg 4: Ein großes quadratisches Programm (Teil VII).} Eliminiert man die Zustände
+(sequentieller Ansatz), ist $\x=\bm\Phi x_0+\bm\Gamma\bm U$, und die Kosten über einen langen
+Horizont sind eine quadratische Funktion der Stellfolge $\bm U$,
+\[ J(\bm U)=\bm U^\top\bm H\bm U+2x_0\bm f^\top\bm U+\text{const},\qquad
+   \bm H=\bm\Gamma^\top\bar{\bm Q}\bm\Gamma+r\bm I. \]
+Ihr Minimum ist $\bm U^*=-\bm H^{-1}\bm f\,x_0$, die Lösung der Normalgleichungen eines
+Least-Squares-Problems. Rechnet man das für $N=40$ und $x_0=1$ aus, ist die erste Stellgröße
+$u_0^*=-0.7935$, genau $-K$, und die minimalen Kosten sind $1.9522=P$. Das ist unbeschränktes
+MPC. Mit Beschränkungen wird daraus ein QP, und genau dort geht MPC über den LQR hinaus.
+
+\paragraph{Weg 5: Pontryagin und die Hamilton-Matrix (Teil VII).} Zeitkontinuierlich, etwa für
+$\dot x=2x+u$ mit $\int(3x^2+u^2)\,dt$ aus Kapitel~\ref{kap:kont}, liefert das Minimumprinzip mit
+$H=3x^2+u^2+\lambda(2x+u)$ die Bedingungen $u=-\lambda/2$ und $\dot\lambda=-6x-2\lambda$.
+Mit dem Kozustand $p=\lambda/2$ erhält man das lineare Randwertproblem
+\[ \begin{pmatrix}\dot x\\\dot p\end{pmatrix}=\underbrace{\begin{pmatrix}2&-1\\-3&-2\end{pmatrix}}_{\text{Hamilton-Matrix}}\begin{pmatrix}x\\p\end{pmatrix}. \]
+Die Eigenwerte der Hamilton-Matrix liegen immer symmetrisch zur imaginären Achse, hier
+$\pm\sqrt7$. Bei unendlichem Horizont muss die Lösung abklingen, also im stabilen Eigenraum zu
+$-\sqrt7$ liegen. Der Eigenvektor ist $(1,\ 2+\sqrt7)^\top$, und damit gilt $p=(2+\sqrt7)\,x$: Der
+Kozustand ist proportional zum Zustand, $p=Px$ mit $P=2+\sqrt7$, genau die Riccati-Lösung aus
+Kapitel~\ref{kap:kont}. Allgemein liefert der Ansatz $\bm\lambda=2\bm P\x$ eingesetzt in die
+Pontryagin-Gleichungen die Riccati-Differentialgleichung, und der Kozustand ist der Gradient der
+Cost-to-go, $\bm\lambda=\nabla_{\x}(\x^\top\bm P\x)$. Pontryagin und HJB sind zwei Blickwinkel auf
+dasselbe Objekt.
+
+\paragraph{Weg 6: Quadratische Ergänzung und Lyapunov (Teil III).} Ohne jede Optimierungstheorie:
+Ist $\bm P$ die Riccati-Lösung, so lässt sich für jede Stellgröße schreiben
+\[ x^\top\bm Qx+u^\top\bm Ru+V(x_{k+1})-V(x_k)=(u+\bm Kx)^\top(\bm R+\bm B^\top\bm P\bm B)(u+\bm Kx). \]
+Summiert man über alle $k$ (Teleskopsumme, $V(x_\infty)=0$), ist
+\[ J=V(x_0)+\sum_k(u_k+\bm Kx_k)^\top(\bm R+\bm B^\top\bm P\bm B)(u_k+\bm Kx_k)\ \ge\ V(x_0). \]
+Gleichheit gilt genau für $u=-\bm Kx$. Damit ist bewiesen, dass $V(x_0)=x_0^\top\bm Px_0$ die
+minimalen Kosten sind, mit nichts als einer quadratischen Ergänzung und dem Argument aus der
+Lyapunov-Theorie.
+
+\paragraph{Weg 7, als Bonus: der Kalman-Filter.} Wegen der Dualität ist $P=1.9522$ zugleich die
+stationäre a-priori-Fehlervarianz eines Kalman-Filters für $x_{k+1}=1.2x_k+w_k$,
+$z_k=x_k+v_k$ mit $\Var w=\Var v=1$, und die Kalman-Verstärkung in Prädiktorform $L=1.2P/(P+1)=0.7935$
+ist dieselbe Zahl wie $K$.
+
+\begin{merke}
+Alle Wege führen zu $P=1.9522$, $K=0.7935$. Dynamische Programmierung, Value und Policy
+Iteration, Least Squares, Pontryagin, quadratische Ergänzung und Kalman-Filter sind beim LQR
+nur verschiedene Arten, dieselbe quadratische Struktur auszunutzen.
+\end{merke}
+
+% =====================================================================
+\chapter{Fünf gemeinsame Ideen}\label{kap:ideen}
+% =====================================================================
+
+Die Riccati-Gleichung war nur ein Beispiel für Verbindungen zwischen den Teilen. Dieses Kapitel ordnet die übrigen:
+Fast alle Verfahren des Buches lassen sich auf fünf Ideen zurückführen.
+
+\section{Eine Landkarte}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,zl/.style={minimum width=24mm,minimum height=9.5mm,inner sep=1pt,align=center,font=\scriptsize,draw=white,line width=1.5pt}]
+  \node[zl,fill=haupt!30,font=\scriptsize\bfseries] at (0.00,0) {Aus Fehlern\\lernen};
+  \node[zl,fill=tuerkis!30,font=\scriptsize\bfseries] at (2.45,0) {Mit Unsicher-\\heit rechnen};
+  \node[zl,fill=gruen!30,font=\scriptsize\bfseries] at (4.90,0) {Vom Ziel rück-\\wärts denken};
+  \node[zl,fill=rot!30,font=\scriptsize\bfseries] at (7.35,0) {Stabilität und\\Schrittweite};
+  \node[zl,fill=gray!30,font=\scriptsize\bfseries] at (9.80,0) {Modell und\\Wirklichkeit};
+  \node[anchor=east,font=\scriptsize\bfseries,align=right] at (-1.3,-0.98) {I Stochastik};
+  \node[zl,fill=gray!4] at (0.00,-0.98) {};
+  \node[zl,fill=tuerkis!12] at (2.45,-0.98) {Bayes, Gauß,\\Grenzwertsätze};
+  \node[zl,fill=gray!4] at (4.90,-0.98) {};
+  \node[zl,fill=gray!4] at (7.35,-0.98) {};
+  \node[zl,fill=gray!4] at (9.80,-0.98) {};
+  \node[anchor=east,font=\scriptsize\bfseries,align=right] at (-1.3,-1.96) {II Linear};
+  \node[zl,fill=haupt!12] at (0.00,-1.96) {Beobachter,\\I-Anteil};
+  \node[zl,fill=gray!4] at (2.45,-1.96) {};
+  \node[zl,fill=gray!4] at (4.90,-1.96) {};
+  \node[zl,fill=rot!12] at (7.35,-1.96) {Pole,\\Eigenwerte};
+  \node[zl,fill=gray!12] at (9.80,-1.96) {Stabilitäts-\\reserven};
+  \node[anchor=east,font=\scriptsize\bfseries,align=right] at (-1.3,-2.94) {III Nichtlinear};
+  \node[zl,fill=haupt!12] at (0.00,-2.94) {Sliding-Mode-\\Beobachter};
+  \node[zl,fill=gray!4] at (2.45,-2.94) {};
+  \node[zl,fill=gray!4] at (4.90,-2.94) {};
+  \node[zl,fill=rot!12] at (7.35,-2.94) {Lyapunov,\\Schalten};
+  \node[zl,fill=gray!12] at (9.80,-2.94) {exakte\\Linearisierung};
+  \node[anchor=east,font=\scriptsize\bfseries,align=right] at (-1.3,-3.92) {IV Optimierung};
+  \node[zl,fill=haupt!12] at (0.00,-3.92) {Gradient,\\Gauß-Newton};
+  \node[zl,fill=gray!4] at (2.45,-3.92) {};
+  \node[zl,fill=gruen!12] at (4.90,-3.92) {Multiplikatoren\\als Preise};
+  \node[zl,fill=rot!12] at (7.35,-3.92) {Liniensuche};
+  \node[zl,fill=gray!4] at (9.80,-3.92) {};
+  \node[anchor=east,font=\scriptsize\bfseries,align=right] at (-1.3,-4.90) {V Fusion};
+  \node[zl,fill=haupt!12] at (0.00,-4.90) {RLS,\\Kalman-Filter};
+  \node[zl,fill=tuerkis!12] at (2.45,-4.90) {Bayes-Filter,\\Partikel, Tests};
+  \node[zl,fill=gray!4] at (4.90,-4.90) {};
+  \node[zl,fill=gray!4] at (7.35,-4.90) {};
+  \node[zl,fill=gray!12] at (9.80,-4.90) {EKF, UKF};
+  \node[anchor=east,font=\scriptsize\bfseries,align=right] at (-1.3,-5.88) {VI Filter, Array};
+  \node[zl,fill=haupt!12] at (0.00,-5.88) {LMS, Stör-\\kompensation};
+  \node[zl,fill=tuerkis!12] at (2.45,-5.88) {Korrelation,\\MUSIC};
+  \node[zl,fill=gray!4] at (4.90,-5.88) {};
+  \node[zl,fill=rot!12] at (7.35,-5.88) {$\mu<2/\lambda_{\max}$};
+  \node[zl,fill=gray!4] at (9.80,-5.88) {};
+  \node[anchor=east,font=\scriptsize\bfseries,align=right] at (-1.3,-6.86) {VII Opt.\ Regelung};
+  \node[zl,fill=gray!4] at (0.00,-6.86) {};
+  \node[zl,fill=tuerkis!12] at (2.45,-6.86) {MPPI};
+  \node[zl,fill=gruen!12] at (4.90,-6.86) {Bellman, HJB,\\Pontryagin};
+  \node[zl,fill=rot!12] at (7.35,-6.86) {Cost-to-go,\\Bang-Bang};
+  \node[zl,fill=gray!12] at (9.80,-6.86) {MPC plant\\laufend neu};
+  \node[anchor=east,font=\scriptsize\bfseries,align=right] at (-1.3,-7.84) {VIII Adaptiv};
+  \node[zl,fill=haupt!12] at (0.00,-7.84) {MRAC, STR};
+  \node[zl,fill=gray!4] at (2.45,-7.84) {};
+  \node[zl,fill=gray!4] at (4.90,-7.84) {};
+  \node[zl,fill=rot!12] at (7.35,-7.84) {Lyapunov-\\Entwurf};
+  \node[zl,fill=gray!12] at (9.80,-7.84) {direkt, indirekt,\\Anregung};
+  \node[anchor=east,font=\scriptsize\bfseries,align=right] at (-1.3,-8.82) {IX RL};
+  \node[zl,fill=haupt!12] at (0.00,-8.82) {TD-Lernen,\\Policy Gradient};
+  \node[zl,fill=tuerkis!12] at (2.45,-8.82) {Monte Carlo,\\Softmax};
+  \node[zl,fill=gruen!12] at (4.90,-8.82) {Bellman,\\Backpropagation};
+  \node[zl,fill=rot!12] at (7.35,-8.82) {Kontraktion\\mit $\gamma$};
+  \node[zl,fill=gray!12] at (9.80,-8.82) {modellfrei,\\Exploration};
+\end{tikzpicture}
+\caption{Die fünf Ideen und wo sie vorkommen. Zeilenweise gelesen zeigt die Karte, worauf ein Teil aufbaut,
+spaltenweise, welche Verfahren miteinander verwandt sind.}
+\label{fig:landkarte}
+\end{figure}
+
+Jeder der folgenden Abschnitte geht eine Spalte von Abbildung~\ref{fig:landkarte} durch.
+
+\section{Aus Fehlern lernen}
+
+\paragraph{Neu gleich alt plus Verstärkung mal Fehler.} Wer laufend lernt, sagt etwas voraus, vergleicht es mit
+dem, was wirklich eintritt, und korrigiert sich um einen Teil des Unterschieds:
+\begin{center}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Verfahren (Teil) & Gelernt wird & Fehler & Verstärkung\\\midrule
+Luenberger (II) & Zustand $\hat\x$ & $\bm y-\bm C\hat\x$ & $\bm L$, aus Polvorgabe\\
+Kalman, RLS (V) & Zustand, Parameter & $\z-\bm H\hat\x$ & $\bm K$, aus Kovarianzen\\
+LMS (VI) & Filter $\bm b$ & $e=y-\bm b^\top\x$ & $\mu\x$\\
+MRAC (VIII) & Reglerparameter $\theta$ & $e=y-y_m$ & $-\gamma r$\\
+TD-Lernen (IX) & Wert $V(s)$ & $r+\gamma V(s')-V(s)$ & $\alpha$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Die Verfahren unterscheiden sich vor allem darin, woher die Verstärkung kommt. Das Kalman-Filter berechnet sie aus
+der Unsicherheit von Vorhersage und Messung, LMS und TD-Lernen geben sie fest vor.
+
+\begin{beispiel}[Was eine feste Schrittweite bedeutet]
+Ein Wert wird aus verrauschten Messungen mit Varianz 1 gelernt, $\hat x\leftarrow\hat x+\alpha(z-\hat x)$.
+Mit $\alpha=1/n$ entsteht der Mittelwert aller Messungen; die Varianz $1/n$ geht gegen null, aber Änderungen
+bemerkt man immer langsamer. Mit festem $\alpha=0.1$ bleibt die Varianz bei $\alpha/(2-\alpha)=0.053$ stehen. Das entspricht
+einem Mittelwert über 19 Messungen, dafür folgt die Schätzung jeder Änderung.
+
+Dasselbe $\alpha$ liefert ein stationäres Kalman-Filter, das annimmt, der Wert wandere in jedem Schritt zufällig mit der
+Varianz $\alpha^2/(1-\alpha)=0.011$, also um etwa 0.1. Eine feste Schrittweite ist damit eine Aussage über die Welt: Sie sagt, wie schnell sich
+das Gesuchte verändert.
+\end{beispiel}
+
+\paragraph{Störungen lernen statt messen.} Eine unbekannte Störung verrät sich durch den Fehler, den sie
+hinterlässt. Mehrere Verfahren nutzen das:
+\begin{itemize}
+\item Der I-Anteil (Abschnitt~\ref{sec:ianteil}) summiert den Regelfehler, bis die Stellgröße die Störung aufhebt. Am Ende
+  steht im Integrator die Störung selbst.
+\item Ein Beobachter oder Kalman-Filter führt die Störung als weiteren Zustand mit $\dot d=0$. Seine Korrektur
+  $\dot{\hat d}=\ell\,(y-\hat y)$ ist ebenfalls ein Integrator.
+\item Beim Sliding-Mode-Beobachter (Teil~III) ist der Mittelwert des schaltenden Terms ein Abbild der Störung.
+\item Die adaptive Störkompensation (Kapitel~\ref{kap:stoer}) hat ein Referenzsignal der Störung und lernt nur noch den
+  Weg, auf dem sie in die Messung gelangt.
+\item MRAC gleicht einen unbekannten Streckenparameter aus. Bei konstantem Sollwert $r$ wird aus
+  $\dot\theta=-\gamma er$ und $u=\theta r$ das Gesetz $\dot u=-\gamma r^2e$: ein reiner I-Regler.
+\end{itemize}
+
+\paragraph{Kleinste Quadrate in sechs Verkleidungen.} Fragt man, welche Korrektur die beste ist, landet man meist beim
+quadratischen Fehler:
+\begin{center}
+\begin{tikzpicture}[node distance=0.8cm and 2.6cm,kn/.style={block,minimum width=30mm,font=\small}]
+  \node[kn,fill=haupt!15] (ls) {Least Squares\\$(\bm\Psi^\top\bm\Psi)^{-1}\bm\Psi^\top\bm Y$};
+  \node[kn,right=of ls] (wh) {Wiener-Hopf\\$\bm R_{xx}^{-1}\bm r_{xy}$};
+  \node[kn,below=of ls] (rls) {RLS\\rekursiv};
+  \node[kn,below=of wh] (lms) {LMS\\stoch.\ Gradient};
+  \node[kn,below=of rls] (kf) {Kalman-Filter\\Zustand bewegt sich};
+  \node[kn,below=of lms] (mvdr) {MVDR\\mit Nebenbedingung};
+  \draw[pfeil] (ls) -- node[above,font=\scriptsize] {Erwartungswerte} (wh);
+  \draw[pfeil] (ls) -- node[left,font=\scriptsize] {Matrix-Inv.-Lemma} (rls);
+  \draw[pfeil] (wh) -- node[right,font=\scriptsize] {Momentanwerte} (lms);
+  \draw[pfeil] (rls) -- node[left,font=\scriptsize] {$\bm A\ne\bm I$, $\bm W\ne\bm0$} (kf);
+  \draw[pfeil] (wh.east) -- ++(0.9,0) |- node[right,font=\scriptsize,pos=0.25] {Lagrange} (mvdr.east);
+\end{tikzpicture}
+\end{center}
+Die Normalgleichungen aus Teil~V und die Wiener-Hopf-Gleichung aus Teil~VI sind dieselbe
+Gleichung: einmal mit Summen über Messdaten, einmal mit Erwartungswerten.
+$\bm\Psi^\top\bm\Psi/N$ ist eine Schätzung von $\bm R_{xx}$, $\bm\Psi^\top\bm Y/N$ eine von
+$\bm r_{xy}$. Rekursiv gelöst wird daraus RLS, mit stochastischem Gradienten LMS, mit
+bewegtem Zustand das Kalman-Filter, mit Nebenbedingung MVDR. Auch die Parameterschätzung des
+Self-Tuning Regulators (Teil~VIII) und Gauß-Newton (Teil~IV) gehören in diese Familie, und das
+Orthogonalitätsprinzip (der Fehler ist mit den Daten unkorreliert) gilt für alle: Die Innovation
+des Kalman-Filters ist weiß, der Fehler des Wiener-Filters ist orthogonal zum Eingang.
+
+\paragraph{Schritte gegen den Gradienten.} Ist die beste Lösung nicht direkt berechenbar, geht man in kleinen
+Schritten bergab:
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Verfahren & Teil & Update\\\midrule
+Gradientenverfahren & IV & $\bm w\leftarrow\bm w-t\nabla f$\\
+LMS & VI & $\bm b\leftarrow\bm b+\mu e\x$\\
+MIT-Regel & VIII & $\dot{\bm\theta}=-\gamma e\,\partial e/\partial\bm\theta$\\
+TD-Lernen, semi-Gradient & IX & $\bm w\leftarrow\bm w+\alpha\delta\nabla\hat v$\\
+Policy Gradient & IX & $\bm\theta\leftarrow\bm\theta+\alpha\nabla J$\\
+Backpropagation & IX & $\bm W\leftarrow\bm W-\eta\nabla L$ (Gradient per Rückwärtsmodus, Teil~VII)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Newton in vielen Rollen.} Das Newton-Verfahren erscheint als Nullstellensuche (Teil~VII), als
+Minimierungsverfahren (Teil~IV), als SQP auf den KKT-Bedingungen (ebenfalls Teil~IV), als Gauß-Newton für
+Kleinste-Quadrate-Probleme und, wie Kapitel~\ref{kap:riccati} zeigt, als Policy Iteration für die Riccati-Gleichung.
+Wo immer man quadratische Konvergenz beobachtet, steckt meist ein Newton-Schritt dahinter.
+
+\section{Mit Unsicherheit rechnen}
+
+\paragraph{Aus Wahrscheinlichkeit wird Optimierung.} Der wahrscheinlichste Wert maximiert nach Bayes
+$p(\z\mid\x)\,p(\x)$. Nimmt man den negativen Logarithmus, wird aus dem Produkt eine Summe und aus dem Maximum ein
+Minimum. Für $\z=\bm H\x+\bm w$ mit Gaußschem Rauschen $\bm w\sim\mathcal N(\bm0,\bm R)$ und Vorwissen
+$\x\sim\mathcal N(\hat\x_0,\bm P_0)$ bleibt
+\[ \hat\x=\arg\min_{\x}\ (\z-\bm H\x)^\top\bm R^{-1}(\z-\bm H\x)+(\x-\hat\x_0)^\top\bm P_0^{-1}(\x-\hat\x_0). \]
+Der erste Term ist gewichtetes Least Squares, der zweite ein Strafterm. Daraus liest man dreierlei ab:
+\begin{itemize}
+\item Kleinste Quadrate sind die richtige Wahl, wenn das Rauschen gaußsch ist. Bei Ausreißern ist es das nicht,
+  und ein einzelner falscher Messwert kann die Schätzung verderben.
+\item Regularisierung ist Vorwissen. Der Strafterm auf große Gewichte eines neuronalen Netzes (Teil~IX) sagt
+  dasselbe wie eine Normalverteilung um null, und der Startwert $\bm P_0$ im RLS ebenso.
+\item Die Gewichte sind keine freien Einstellungen, sondern inverse Kovarianzen: Was unsicher ist, zählt wenig.
+\end{itemize}
+
+\begin{beispiel}[Höhenmesser und Radar als Optimierung]
+In Beispiel~\ref{bsp:hoehe} misst der Höhenmesser 10.0\,m ($\sigma_1=0.5$\,m) und das Radar 10.6\,m
+($\sigma_2=1.0$\,m). Minimiert man
+\[ J(x)=\frac{(x-10.0)^2}{0.25}+\frac{(x-10.6)^2}{1}, \]
+folgt aus $J'(x)=0$ sofort $x=(40+10.6)/5=10.12$\,m, derselbe Wert wie beim Kalman-Update. Auch die Unsicherheit steckt in
+$J$: Die halbe Krümmung $\frac12J''=5$ ist die inverse Varianz, also $\sigma=1/\sqrt5=0.45$\,m. Ein
+spitzes Minimum bedeutet eine sichere Schätzung.
+\end{beispiel}
+
+Über die ganze Zeit hinweg löst das Kalman-Filter ein einziges großes Least-Squares-Problem: Es sucht die
+Trajektorie, die Messungen, Modell und Startwert zusammen am wenigsten verletzt, und rechnet es Takt für Takt
+aus. Eine quadratische Summe entlang einer linearen Dynamik ist aber auch das LQR-Problem. Daher die
+Dualität aus Kapitel~\ref{kap:riccati}.
+
+\paragraph{Stichproben mit Gewichten.} Wenn eine Rechnung analytisch nicht geht, zieht man Stichproben und gewichtet sie:
+\begin{center}
+\begin{tabular}{@{}llp{3.6cm}p{4.2cm}@{}}
+\toprule
+Verfahren & Teil & Stichproben & Gewicht\\\midrule
+Partikelfilter & V & Zustandshypothesen & Likelihood $p(\z|\x^{(i)})$\\
+Unscented Transformation & V & deterministische Sigma-Punkte & feste Gewichte\\
+Monte-Carlo-Prädiktion & IX & Episoden & Return, Importance Sampling $\pi/b$\\
+Softmax-Policy & IX & Aktionen & $\exp(q/\tau)$\\
+MPPI & VII & Stellfolgen & $\exp(-J/\lambda)$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Die exponentielle Gewichtung in MPPI und Softmax ist dieselbe Boltzmann-Verteilung; die Temperatur
+regelt, ob nur die beste Stichprobe zählt ($\to0$) oder alle gleich ($\to\infty$). Beim
+Partikelfilter wie bei MPPI degenerieren die Gewichte, wenn wenige Stichproben alles dominieren,
+und in beiden Fällen hilft es, neu zu ziehen. Das Gesetz der großen Zahlen und der zentrale
+Grenzwertsatz aus Teil~I sagen, wie genau solche Schätzungen sind: Der Fehler fällt wie
+$1/\sqrt N$, unabhängig von der Dimension.
+
+\paragraph{Temperatur.} Simulated Annealing akzeptiert Verschlechterungen mit
+$e^{-\Delta f/T}$, die Softmax-Policy (Teil~IX) wählt Aktionen mit $e^{q/\tau}$, MPPI (Teil~VII)
+gewichtet Stellfolgen mit $e^{-J/\lambda}$. In allen drei Fällen regelt eine Temperatur den
+Übergang von Erkunden (hohe Temperatur) zu Ausnutzen (niedrige Temperatur).
+
+\paragraph{Statistische Tests.} Die Mahalanobis-Distanz $d^2=\bm\nu^\top\bm S^{-1}\bm\nu$ und ihre $\chi^2$-Verteilung
+(Teil~V) tauchen in Gating, NEES-Test und Konsistenzprüfung des Kalman-Filters auf. Der
+SPRT der Track-Verwaltung ist ein Likelihood-Quotiententest, der Bayes' Satz aus Teil~I in
+logarithmischer Form fortschreibt. MUSIC (Teil~VI) bestimmt die Zahl der Quellen an der Lücke
+in den Eigenwerten, ein Modellordnungstest, und die Wahl der Ordnung eines Prädiktors per
+Levinson-Durbin oder der Modellordnung eines STR sind Varianten derselben Frage: Lohnt sich ein
+zusätzlicher Parameter, oder passe ich nur das Rauschen an?
+
+\section{Vom Ziel rückwärts denken}
+
+\paragraph{Bellman in drei Formen.} Was eine Entscheidung wert ist, hängt davon ab, was danach kommt. Deshalb rechnet man vom
+Ende her. Die Gleichung $V(x)=\min_u\{c(x,u)+V(x')\}$ kehrt dabei immer wieder:
+\begin{center}
+\begin{tabular}{@{}llp{6.2cm}@{}}
+\toprule
+Teil & Name & Besonderheit\\\midrule
+IX & Bellman-Optimalitätsgleichung & stochastisch, Belohnungen, Diskont $\gamma$, Modell oft unbekannt\\
+VII & Dynamische Programmierung & deterministisch, Kosten, endlicher Horizont\\
+VII & Hamilton-Jacobi-Bellman & zeitkontinuierlich, partielle DGL\\
+\bottomrule
+\end{tabular}
+\end{center}
+Der Unterschied zwischen optimaler Regelung und Reinforcement Learning liegt weniger in der
+Mathematik als in der Information: Die optimale Regelung kennt das Modell $\bm F$ und kann die
+Minimierung direkt ausführen. Reinforcement Learning kennt es nicht und schätzt Erwartungswerte
+aus Stichproben. MPC und modellbasiertes RL treffen sich in der Mitte; MPPI (Teil~VII) ist
+praktisch ein RL-Verfahren mit bekanntem Simulator. Auch der Fluch der Dimensionalität ist
+derselbe, und die Antwort darauf auch: Funktionsapproximation.
+
+\paragraph{Information läuft rückwärts.} Bellman rechnet für alle Zustände. Oft genügt eine einzige Trajektorie
+$\x_{k+1}=\bm f(\x_k,\bm u_k)$ mit Kosten $\sum_k\ell(\x_k,\bm u_k)$. Wie stark die Kosten von $\x_k$ abhängen, sagt dann
+die Rekursion
+\[ \bm\lambda_k=\nabla_{\x}\ell+\Big(\frac{\partial\bm f}{\partial\x}\Big)^{\!\top}\bm\lambda_{k+1},\qquad
+   \nabla_{\bm u_k}J=\nabla_{\bm u}\ell+\Big(\frac{\partial\bm f}{\partial\bm u}\Big)^{\!\top}\bm\lambda_{k+1}. \]
+In der optimalen Regelung heißt $\bm\lambda$ Kozustand (Kapitel~\ref{kap:kont}), in der algorithmischen Differentiation
+Adjungierte (Kapitel~\ref{kap:ad}), im neuronalen Netz Backpropagation. Dort ist der Zeitschritt eine Schicht,
+und die Stellgröße sind deren Gewichte. Für den LQR ist $\bm\lambda_k=2\bm P_k\x_k$, und aus der Rekursion für
+$\bm\lambda$ wird die Riccati-Rekursion für $\bm P$. Auch die Advantage-Schätzung in PPO (Abschnitt~\ref{sec:gae}) wird
+so berechnet, vom Ende der Episode zum Anfang.
+
+\begin{beispiel}[Ein Rückwärtsdurchlauf von Hand]
+System $x_{k+1}=1.2x_k+u_k$ aus Kapitel~\ref{kap:riccati}, zwei Schritte, $J=x_1^2+x_2^2+u_0^2+u_1^2$. Mit $x_0=1$, $u_0=-0.5$, $u_1=0$:
+\begin{align*}
+\text{vorwärts:}\quad & x_1=0.7, && x_2=0.84,\\
+\text{rückwärts:}\quad & \lambda_2=2x_2=1.68, && \lambda_1=2x_1+1.2\lambda_2=3.416,\\
+\text{Gradient:}\quad & \partial J/\partial u_1=2u_1+\lambda_2=1.68, && \partial J/\partial u_0=2u_0+\lambda_1=2.416.
+\end{align*}
+Beide Ableitungen sind positiv, also sollte man in beiden Schritten stärker gegensteuern. Ob man das einen Schritt
+des Schießverfahrens nennt oder das Training eines Netzes mit zwei Schichten, ist Geschmackssache.
+\end{beispiel}
+
+Bei jedem Schritt rückwärts wird mit $\partial\bm f/\partial\x$ multipliziert. Sind deren Eigenwerte betragsmäßig
+kleiner als 1, verschwindet das Signal über viele Schritte, sind sie größer, wächst es an. Deshalb sind
+tiefe Netze schwer zu trainieren und instabile Strecken schwer über lange Horizonte zu optimieren.
+
+\paragraph{Multiplikatoren sind Preise.} Die Schattenpreise im Simplex-Endtableau, der
+Lagrange-Multiplikator der Getränkedose, die KKT-Multiplikatoren der optimalen Regelung und der
+Kozustand $\bm\lambda(t)$ bei Pontryagin sind dasselbe Konzept: die Empfindlichkeit des
+optimalen Kostenwerts gegenüber der jeweiligen Nebenbedingung. Beim Kozustand ist die
+Nebenbedingung die Systemdynamik selbst, und $\bm\lambda(t)$ gibt an, was eine kleine Störung des
+Zustands zur Zeit $t$ kosten würde, weshalb er der Gradient der Cost-to-go ist. Beim
+MVDR-Beamformer (Teil~VI) liefert derselbe Lagrange-Ansatz die Gewichte.
+
+\paragraph{Strafen statt Verbote.} Die Straffunktionen der SUMT (Teil~IV) sind dieselbe Idee wie
+weiche Beschränkungen in MPC und MPPI (Teil~VII); die logarithmische Barriere ist der Kern der
+Innere-Punkte-Verfahren. Auch die Sliding-Mode-Regelung (Teil~III) lässt sich so lesen: Die
+Gleitfläche ist eine Nebenbedingung, die der Regler mit beliebig hoher \glqq Strafe\grqq{}
+erzwingt, mit Chattering als Preis.
+
+\section{Stabilität und Schrittweite}
+
+\paragraph{Eine Größe, die immer abnimmt.} Um zu zeigen, dass etwas zur Ruhe kommt, muss man es nicht ausrechnen.
+Es genügt eine nicht negative Größe, die in jedem Schritt kleiner wird:
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Wo (Teil) & Was abnimmt & Wie schnell\\\midrule
+Lyapunov (III) & Energie $V(\x)$ & $\dot V<0$\\
+Sliding Mode (III) & Abstand zur Fläche, $\frac12s^2$ & $s\dot s<0$, endliche Zeit\\
+Liniensuche (IV) & Kosten $f$ selbst & Armijo-Bedingung\\
+LQR (VII) & Cost-to-go $\x^\top\bm P\x$ & um die Kosten des Schritts\\
+MRAC (VIII) & Regel- und Parameterfehler & $\dot V=-e^2\le0$\\
+Value Iteration (IX) & größter Fehler $\max_s|v_k-v_*|$ & Faktor $\gamma$ pro Schritt\\
+\bottomrule
+\end{tabular}
+\end{center}
+Die LQR-Zeile verbindet Teil~III mit Teil~VII: Optimale Kosten sind eine Lyapunov-Funktion. Für das Beispiel aus
+Kapitel~\ref{kap:riccati} mit $P=1.9522$, $K=0.7935$ und $a_{cl}=0.4065$ ist
+\[ V(x_{k+1})-V(x_k)=P(a_{cl}^2-1)\,x_k^2=-1.63\,x_k^2=-(1+K^2)\,x_k^2. \]
+In jedem Schritt nimmt der Rest genau um das ab, was gerade bezahlt wurde. Wer optimal regelt, bekommt die Stabilität
+hier geschenkt. Mit Diskontierung ($\gamma<1$) gilt das nicht mehr von selbst: Liegen die Kosten weit genug in der
+Zukunft, kann es optimal sein, nicht einzugreifen. Eine gelernte Policy ist deshalb nicht automatisch stabil.
+
+\paragraph{Eine gemeinsame Grenze.} Für eine quadratische Kostenfunktion mit Hesse-Matrix-Eigenwerten $\lambda_i$ zerfällt jede dieser
+Iterationen in Faktoren $1-\mu\lambda_i$ und ist stabil für $0<\mu<2/\lambda_{\max}$. Exakt dieselbe
+Bedingung ergab sich beim expliziten Euler-Verfahren (Teil~VII): $|1+h\lambda|<1$, also
+$h<2/|\lambda|$. Das ist kein Zufall. Gradientenabstieg \emph{ist} das explizite Euler-Verfahren
+für die Differentialgleichung $\dot{\bm w}=-\nabla f(\bm w)$ (den Gradientenfluss), und die
+Schrittweite ist die Integrationsschrittweite. Eine große Eigenwertspreizung macht das Problem
+steif: Die steilste Richtung begrenzt die Schrittweite, die flachste bestimmt die Dauer. Das
+Newton-Verfahren entspricht einer Umskalierung, die alle Eigenwerte auf 1 setzt, und der NLMS ist
+eine Normierung mit derselben Absicht. Und schließlich ist auch der Lyapunov-Entwurf des MRAC
+(Teil~VIII) ein Gradientenfluss, nur einer, dessen Abstieg durch $\dot V\le0$ garantiert ist.
+
+\paragraph{Eigenwerte und Eigenvektoren.} Eigenvektoren zerlegen ein gekoppeltes Problem in unabhängige Richtungen,
+Eigenwerte sagen, was in jeder Richtung geschieht:
+\begin{itemize}
+\item \emph{Wie schnell?} Eigenwerte der Systemmatrix bestimmen Stabilität und Typ einer Ruhelage (Teil~II, III), die
+  der Hesse-Matrix die Konvergenz des Gradientenverfahrens (Teil~IV). Die Hamilton-Matrix trennt stabile
+  und instabile Lösungen (Teil~VII).
+\item \emph{Wie viel?} Eigenwerte der Kovarianzmatrix sind Varianzen. Kovarianzellipse (Teil~V), KLT und PCA
+  (Teil~VI) sind dieselbe Zerlegung $\bm R=\bm U\bm\Lambda\bm U^\top$. Der Eigenvektor-Beamformer nimmt den größten,
+  MUSIC die kleinsten Eigenvektoren.
+\end{itemize}
+
+\paragraph{Schalten.} Teil~III behandelt Zweipunktregler und Sliding-Mode-Regelung in der Phasenebene. Teil~VII zeigt mit
+Pontryagin, dass zeitoptimale Steuerungen mit beschränkter Stellgröße Bang-Bang-Charakter haben:
+Die Hamilton-Funktion ist linear in $u$, und das Minimum liegt immer an einer Grenze. Die
+Umschaltkurve, die Beispiel~\ref{bsp:zeitoptimal} geometrisch aus Parabelscharen konstruiert, ist genau die
+Nullstelle der Schaltfunktion aus Pontryagin. Wird die Schaltfunktion über ein Zeitintervall
+identisch null (\emph{singulärer Bogen}), schaltet die optimale Steuerung unendlich schnell, und
+man landet bei der äquivalenten Stellgröße der Sliding-Mode-Regelung. Und auch der gesättigte LQR
+gegen MPC aus Teil~VII gehört hierher: MPC bremst rechtzeitig, weil es die Begrenzung kennt, die
+der zeitoptimale Regler in den Mittelpunkt stellt.
+
+\section{Modell und Wirklichkeit}
+
+\paragraph{Mit oder ohne Modell.} Ist die Strecke unbekannt, gibt es zwei Wege. Der indirekte lernt zuerst ein
+Modell und berechnet daraus die Entscheidung, der direkte lernt die Entscheidung selbst:
+\begin{center}
+\begin{tabular}{@{}lp{5.3cm}p{5.3cm}@{}}
+\toprule
+ & indirekt, mit Modell & direkt, ohne Modell\\\midrule
+Adaptive Regelung (VIII) & Self-Tuning Regulator: RLS, dann Polvorgabe & MRAC: Reglerparameter aus dem Regelfehler\\
+Reinforcement Learning (IX) & Modell lernen, dann planen & Q-Learning, Policy Gradient\\
+Optimale Regelung (VII) & Modell aus der Physik, dann MPC & --\\
+\addlinespace
+Stärke & braucht wenige Daten, neue Ziele ohne neues Lernen & kein Modellfehler, Aufwand im Betrieb klein\\
+Schwäche & Modellfehler gehen in die Entscheidung ein & braucht viele Daten, gilt nur für das gelernte Ziel\\
+\bottomrule
+\end{tabular}
+\end{center}
+Der indirekte Weg behandelt die Schätzung meist so, als wäre sie wahr (Certainty Equivalence). Für lineare Systeme mit
+Gaußschem Rauschen und bekannten Parametern ist das nach dem Separationsprinzip sogar optimal. Sind die
+Parameter selbst unsicher, ist es nur eine Näherung.
+
+\paragraph{Erkunden oder ausnutzen.} Lernen kann man nur, was man anregt. Ein guter Regler hält alle Signale ruhig
+und liefert damit schlechte Daten für die Parameterschätzung; ein Agent, der immer die beste bekannte
+Aktion wählt, findet nie eine bessere. Persistente Anregung (Teil~VIII) und Exploration (Teil~IX) sind die Antwort
+auf dasselbe Problem, und beide kosten kurzfristig Güte. Auch die Suchdrohne steht vor dieser Wahl: das
+wahrscheinlichste Feld noch einmal ansehen oder ein unbekanntes anfliegen.
+
+\paragraph{Linearisieren auf drei Arten.} Selbst ein bekanntes Modell ist oft zu kompliziert. Dann ersetzt man es durch ein lineares:
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Art & Teil & Gültigkeit\\\midrule
+Taylor um eine Ruhelage (Jacobi-Matrix) & III, V (EKF) & lokal\\
+Statistische Linearisierung (Sigma-Punkte) & V (UKF) & im Bereich der Unsicherheit\\
+Exakte Linearisierung durch Rückführung & III & global, wo $L_gL_f^{r-1}h\ne0$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Die Jacobi-Linearisierung ist das Werkzeug des EKF, der indirekten Lyapunov-Methode und des
+Newton-Verfahrens zugleich. Die exakte Linearisierung ersetzt sie durch eine Rückführung, welche die
+Nichtlinearität aufhebt, und Flachheit liefert für dieselben Systeme die Trajektorienplanung:
+Eine flach geplante Trajektorie ist automatisch zulässig, eine Eigenschaft, die man bei MPC mühsam
+über Gleichungsnebenbedingungen erzwingt. Die Nulldynamik (Teil~III) schließlich entspricht den
+Nullstellen der Übertragungsfunktion, und eine instabile Nulldynamik verhindert die exakte
+Linearisierung aus demselben Grund, aus dem man instabile Nullstellen nicht wegkürzen darf.
+
+\paragraph{Mit Modellfehlern leben.} Kein Modell stimmt genau. Das Buch kennt vier Antworten: Reserven
+einplanen (Phasenreserve, Teil~II), den Fehler überstimmen (Sliding Mode, Teil~III), ihn lernen (I-Anteil, adaptive
+Regelung, Teil~II und VIII) oder in jedem Takt neu planen (MPC, Teil~VII). In der Praxis kombiniert man sie.
+
+\paragraph{Kompromisse sind Pareto-Fronten.} Die Gewichte $\bm Q$ und $\bm R$ des LQR, die
+Schrittweite $\mu$ des LMS (schnell gegen genau), der Vergessensfaktor des RLS (beweglich gegen
+rauscharm) und das Verhältnis von Bias und Varianz bei TD und Monte Carlo (Teil~IX) sind jeweils
+ein Punkt auf einer Pareto-Front zwischen zwei Zielen. Die multikriterielle Optimierung aus
+Teil~IV sagt, dass es dort kein \glqq richtig\grqq{} gibt, nur eine bewusste Wahl.
+
+\begin{merke}
+Fünf Fragen helfen, ein neues Verfahren einzuordnen: Aus welchem Fehler lernt es? Wie beschreibt es Unsicherheit? Wie
+kommt das Ziel in die heutige Entscheidung? Welche Größe nimmt ab? Und was geschieht, wenn das Modell nicht stimmt?
+\end{merke}
+
+% =====================================================================
+\chapter{Der ganze Weg: eine Suchdrohne}\label{kap:weg}
+% =====================================================================
+
+Zum Schluss verfolgen wir die Suchdrohne einmal durch die ganze Kette. Sie soll in einer
+unbekannten Region eine andere Drohne finden, deren Funkkontakt abgerissen ist; in der Luft sind auch
+Vögel, am Boden Felsen und Bäume, und der Wind wechselt. Jeder Schritt verwendet Werkzeuge aus einem anderen Teil des Buches, und an
+jeder Übergabestelle wird nicht nur ein Wert weitergereicht, sondern auch seine Unsicherheit.
+
+\begin{center}\kette{1,2,3,4,5}\end{center}
+
+\section{Signal}
+In jedem Takt kommen bei der Drohne an: die Signale der acht Radar-Empfangsantennen, das Signal des
+Beschleunigungssensors, Satellitennavigation und Höhenmesser sowie die Meldungen der Bilderkennung.
+Alle sind gestört. Die adaptive Störkompensation (Kapitel~\ref{kap:stoer}) entfernt die Vibration der
+Rotoren aus dem Beschleunigungssignal. Aus den Radarsignalen bestimmt das Array
+(Kapitel~\ref{kap:array}), aus welchen Richtungen Echos kommen, und MUSIC trennt dabei die gesuchte Drohne
+vom Vogel daneben.
+
+Schon hier fällt eine erste Entscheidung. Die Bilderkennung hat in einem Feld eine Drohne gemeldet;
+nach dem Satz von Bayes (Beispiel~\ref{bsp:test}) ist sie dort trotzdem nur mit 8.8\,\%
+Wahrscheinlichkeit. Die Suche wird deshalb nicht beendet, sondern das Feld noch einmal angesehen. Die
+Route der Suchdrohne hängt also selbst von einer Wahrscheinlichkeit ab.
+
+\section{Modell}
+Nahe dem Schwebeflug genügt für jede der drei Raumrichtungen ein Doppelintegrator
+(Beispiel~\ref{bsp:drohne}, Kapitel~\ref{kap:zustandsraum}), zeitdiskret mit der Abtastzeit des Reglers
+(Kapitel~\ref{kap:zeitdiskret}). Große Neigungen, der begrenzte Schub und Windböen passen nicht in
+dieses lineare Modell; Teil~III zeigt, wie man trotzdem Stabilität nachweist und robust regelt. Die
+Masse hängt von der Nutzlast ab und wird mit rekursiven kleinsten Quadraten laufend nachgeschätzt
+(Kapitel~\ref{kap:rls}).
+
+\section{Schätzung}
+Das Kalman-Filter (Kapitel~\ref{kap:kalman}) fusioniert Beschleunigung, Satellitennavigation und
+Höhenmesser zu Position und Geschwindigkeit, zusammen mit der
+Kovarianzmatrix $\bm P$. Fällt die Satellitennavigation aus, helfen wiedererkannte Felsen weiter.
+Die gesuchte Drohne und die Vögel werden als eigene Objekte verfolgt (Kapitel~\ref{kap:mot}). Passen
+mehrere Messungen nacheinander zur Bewegung einer Drohne, wächst die Sicherheit, dass sie gefunden ist. Der Konsistenztest (Kapitel~\ref{kap:bewertung}) prüft laufend, ob die
+Innovationen zur angegebenen Unsicherheit passen. Schlägt er an, ist ein Sensor gestört oder das
+Modell falsch; die Drohne wird dann langsamer, bis die Schätzung wieder
+konsistent ist.
+
+\section{Entscheidung}
+Entscheidungen fallen auf zwei Zeitskalen. Langfristig wählt eine gelernte Strategie (Teil~IX),
+wo die Drohne als Nächstes sucht und wann sie zum Laden umkehrt. Das ist ein
+Markov-Entscheidungsprozess (Kapitel~\ref{kap:mdp}) von derselben Art wie die Wartung der Maschine
+in Beispiel~\ref{bsp:maschine}. Kurzfristig berechnet die modellprädiktive Regelung
+(Kapitel~\ref{kap:mpc}) in jedem Takt eine Folge von Sollbeschleunigungen für die nächsten
+Sekunden, die zügig zur gefundenen Drohne führt und dabei Neigung, Schub und Abstände begrenzt. In jedem Takt wird
+also ein beschränktes Optimierungsproblem gelöst, wie es Teil~IV behandelt.
+
+Hier zeigt sich, warum die Unsicherheit weitergereicht werden muss. Der Mindestabstand zur
+anderen Drohne wird nicht auf den geschätzten Abstand bezogen, sondern auf dessen Unsicherheitsbereich. Hat
+die Schätzung in Flugrichtung die Standardabweichung $\sigma=0.5$\,m und soll der Abstand
+mindestens 3\,m betragen, plant die MPC mit $3\,\text{m}+3\sigma=4.5$\,m. Eine zu optimistische
+Kovarianz im Filter führt damit unmittelbar zu einem zu knappen Abstand, eine zu pessimistische zu
+einer Drohne, die ständig unnötig bremst.
+
+\section{Handlung}
+Der erste Wert der geplanten Folge geht an den unterlagerten Lageregler; alles Weitere wird im nächsten
+Takt neu geplant. Der Lageregler übersetzt die Sollbeschleunigung in Neigung und Schub
+(Beispiel~\ref{bsp:drohneflach}) und daraus in vier Rotordrehzahlen. Er ist robust
+gegen Windböen (Sliding Mode, Kapitel~\ref{kap:smc}) oder passt sich an die Nutzlast an
+(Teil~VIII). Die Bewegung verändert die Szene: Die Radarechos kommen aus neuen Richtungen, die
+Kamera sieht neues Gelände, und der Kreis beginnt von vorn.
+
+\section{Was die Kette zusammenhält}
+\begin{center}\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Stufe & Frage & Werkzeug im Beispiel & Teil\\\midrule
+Signal & Was wurde gemessen? & Störkompensation, Array, MUSIC & I, VI\\
+Modell & Wie entsteht das Signal? & Doppelintegrator, RLS & II, III, VIII\\
+Schätzung & Wo bin ich, wo ist die andere? & Kalman-Filter, Tracking, NIS-Test & V\\
+Entscheidung & Was ist jetzt das Beste? & MPC, gelernte Strategie & IV, VII, IX\\
+Handlung & Wie setze ich es um? & robuster bzw.\ adaptiver Regler & III, VIII\\
+\bottomrule
+\end{tabular}
+\end{center}
+Drei Dinge lassen sich aus diesem Durchgang mitnehmen. Erstens gibt jede Stufe mit ihrem Ergebnis
+auch dessen Unsicherheit weiter, und erst dadurch kann die nächste Stufe vernünftig damit umgehen.
+Zweitens lassen sich Fehler früher Stufen später nicht mehr ausgleichen: Ein schlecht bereinigtes
+Sensorsignal führt zu einer falschen Schätzung und diese zu einer falschen Entscheidung, auch wenn
+der Regler optimal ist. Drittens kehren auf allen Stufen dieselben Werkzeuge wieder: der Satz von
+Bayes, die kleinsten Quadrate und die Optimierung unter Nebenbedingungen. Wer sie beherrscht, kann
+den ganzen Weg vom unsicheren Signal zum sicheren Handeln gehen.

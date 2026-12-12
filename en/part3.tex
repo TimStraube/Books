@@ -1,0 +1,746 @@
+% =====================================================================
+\part{System Optimization}\label{teil:so}
+% =====================================================================
+
+\chapter{Fundamentals of Optimization}
+
+Engineers optimize constantly: cross-sections, so that components are light yet strong;
+production plans, so that profit increases; controller parameters, so that the loop responds quickly
+without oscillating. This part provides the mathematical tools. It forms the basis for optimal
+control in Part~VII, where the same methods are applied to dynamic systems, and for many algorithms
+in other parts that turn out, on closer inspection, to be optimization methods.
+
+\begin{einordnung}{4}
+A decision is a choice between alternatives according to a criterion under constraints;
+mathematically it is an optimization problem. How many parts of which type should production make,
+how large should the rotors of the search drone be, what is the best
+compromise between flight time and energy? At their core, almost all later methods, from the Kalman filter to model
+predictive control, solve such a problem.
+\end{einordnung}
+
+\section{The general optimization problem}
+
+Given are a \textbf{feasible set}\index{feasible set} $X$ and a \textbf{cost function}\index{cost function} (objective function)
+$f:X\to\R$. We seek
+\[ \x^*\in X\quad\text{with}\quad f^*=f(\x^*)=\min_{\x\in X}f(\x). \]
+At first, $f$ is only required to be computable. It may be a formula, but also a simulation or an
+experimental setup. The point $\x^*$ is called a \textbf{global minimum}\index{global minimum} if $f(\x^*)\le f(\x)$ for
+all $\x\in X$, and a \textbf{local minimum}\index{local minimum} if this holds only in a neighbourhood of $\x^*$.
+
+Maximization is not a separate case: $\max f(\x)$ and $\min\big(-f(\x)\big)$ have the same
+solution. We therefore write all problems as minimization.
+
+\paragraph{Classification.} The feasible set is formed by constraints. An equation $g_i(\x)=0$
+restricts to a surface of dimension $n-1$; an inequality $h_j(\x)\le0$ cuts out a subregion whose
+boundary lies at $h_j=0$.
+\begin{center}
+\begin{tabular}{@{}p{2.6cm}p{6.2cm}p{5.4cm}@{}}
+\toprule
+$X$ & Constraints & Name\\\midrule
+$X=\R^n$ & none & unconstrained optimization\\
+$X\subset\R^n$ & $\bm g(\x)=\bm0$ and/or $\bm h(\x)\le\bm0$ & constrained optimization\\
+$X\subset\mathbb Z^n$ & additionally integer & discrete optimization\\
+\bottomrule
+\end{tabular}
+\end{center}
+Combined with a linear or nonlinear cost function, three basic cases remain, which the following
+chapters treat: linear optimization (only meaningful with constraints, since otherwise a linear
+function decreases without bound), and unconstrained and constrained nonlinear optimization. In
+addition there is optimization with several objectives. Discrete optimization is a field of its
+own; here a warning must suffice: rounding a continuous solution can give arbitrarily bad results.
+
+\section{Convexity}\index{convexity}
+
+Numerical methods generally find only local minima. For an important class of problems that is enough.
+
+\begin{definition}[Convex set, convex function]
+A set $X$ is convex if, together with two points, the segment connecting them lies in $X$.
+A function $f$ is convex if $f(\theta\bm a+(1-\theta)\bm b)\le\theta f(\bm a)+(1-\theta)f(\bm b)$ for
+all $\theta\in[0,1]$: the chord lies above the graph. For twice differentiable $f$ this is
+equivalent to a positive semidefinite Hessian.
+\end{definition}
+
+\begin{satz}[Convex optimization problem]
+If $f$ is convex, the equality constraints are affine ($\bm g(\x)=\bm A\x-\bm b$) and all $h_j$ in
+$\bm h(\x)\le\bm0$ are convex, then the problem is convex. Every local minimum is then a global one.
+\end{satz}
+
+This is why problems are preferably formulated as convex: a local method is then guaranteed to find
+the best solution. Examples of convex functions are $x^2$, $e^x$, $|x|$, every affine function $ax+b$
+(it is both convex and concave) and every norm; $\cos x$ is not, $\ln x$ is concave. Every linear
+program is convex.
+
+\section{Modelling}
+
+Often the hardest part is not solving the problem but setting it up. This takes three steps:
+\begin{enumerate}
+\item Fix the \textbf{optimization variables}\index{optimization variables}: what am I free to choose?
+\item Set up the \textbf{cost function}\index{cost function}: what should become as small (or large) as possible?
+\item Set up the \textbf{constraints}\index{constraints}: what must be satisfied? This includes the seemingly
+obvious, such as quantities not being negative. An optimizer has no common sense.
+\end{enumerate}
+
+\paragraph{Useful reformulations.}
+\begin{itemize}
+\item A system of equations $\bm F(\x)=\bm0$ can be solved as an optimization:
+  $f(\x)=\bm F(\x)^\top\bm F(\x)=\sum_iF_i^2(\x)$. A global minimum with $f^*=0$ is a solution of
+  the system.
+\item A \emph{strictly increasing} function may be applied to or removed from the cost function
+  without changing the solution; for a distance, for example, the square root can be omitted.
+  Squaring, in contrast, is only allowed if the function does not become negative.
+\item An inequality with $\ge$ becomes one with $\le$ by multiplication by $-1$.
+\item A variable without sign restriction is written as the difference of two non-negative
+  variables, $x=x^+-x^-$.
+\end{itemize}
+
+\begin{beispiel}[Production planning]
+A workshop produces two housing types. A batch of type~1 yields a contribution margin of 200\,€,
+one of type~2 300\,€. Type~1 needs one hour on the milling machine and one hour on the drill,
+type~2 one hour of milling and three hours of drilling. Per shift, four milling hours and six
+drilling hours are available. With the batch counts $x_1,x_2$ and the profit in hundreds of euros:
+\[ \min_{\x}\ -2x_1-3x_2\qquad\text{s.\,t.}\qquad x_1+x_2\le4,\quad x_1+3x_2\le6,\quad x_1,x_2\ge0. \]
+Cost function and constraints are linear: a linear program. We solve it in the next chapter.
+\end{beispiel}
+
+% =====================================================================
+\chapter{Linear Optimization}\index{linear optimization}
+% =====================================================================
+
+\section{Standard form and geometry}
+
+A linear program (LP) in standard form reads
+\[ \min_{\x}\ \bm c^\top\x\qquad\text{s.\,t.}\qquad\bm A\x\le\bm b,\quad\x\ge\bm0 \]
+with $\bm c,\x\in\R^n$, $\bm A\in\R^{l\times n}$, $\bm b\in\R^l$. The feasible set is an
+intersection of half-spaces, i.e.\ a convex \textbf{polyhedron}\index{polyhedron}, in the bounded case a
+\textbf{polytope}\index{polytope}. The level sets of $\bm c^\top\x$ are parallel lines (hyperplanes); one shifts
+them in the direction $-\bm c$ until they just touch the feasible set (Figure~\ref{fig:lp}).
+
+Three cases are possible:
+\begin{enumerate}
+\item \textbf{Unique solution:}\index{unique solution@Unique solution} it always lies at a \textbf{vertex}\index{vertex} of the polyhedron.
+\item \textbf{Infinitely many solutions:}\index{infinitely many solutions@Infinitely many solutions} the level lines are parallel to an edge; the whole edge
+  is optimal.
+\item \textbf{No solution:}\index{no solution@No solution} the set is unbounded in the direction of decreasing cost (or it is
+  empty).
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.15]
+  \fill[haupt!12] (0,0) -- (4,0) -- (3,1) -- (0,2) -- cycle;
+  \draw[haupt,line width=1pt] (0,0) -- (4,0) -- (3,1) -- (0,2) -- cycle;
+  \draw[haupt!60,dashed] (4,0) -- (5,-1) node[right,font=\scriptsize] {$x_1+x_2=4$};
+  \draw[haupt!60,dashed] (0,2) -- (-1.2,2.4) node[above,font=\scriptsize] {$x_1+3x_2=6$};
+  \foreach \c in {3,6} \draw[gray,line width=0.5pt] (-0.3,{(\c+0.6)/3}) -- ({\c/2+0.3},-0.2);
+  \draw[akzent,line width=1.3pt] (1.5,2) -- (4.5,0);
+  \fill[akzent] (3,1) circle (2.6pt) node[above right,font=\small] {$\x^*=(3,1)$};
+  \draw[-{Stealth},line width=0.9pt,gruen] (1,1.9) -- ++(0.4,0.6) node[above,font=\scriptsize] {$-\bm c$};
+  \draw[-{Stealth}] (-0.3,0) -- (5.6,0) node[right,font=\small] {$x_1$};
+  \draw[-{Stealth}] (0,-0.3) -- (0,2.9) node[above,font=\small] {$x_2$};
+  \node[font=\scriptsize,haupt] at (1.3,0.7) {$X$};
+  \foreach \p in {(0,0),(4,0),(0,2)} \fill[haupt] \p circle (1.6pt);
+\end{tikzpicture}
+\caption{Production example: feasible set (blue), level lines of $f=-2x_1-3x_2$ (grey). The level
+line $f=-9$ (green) touches the set only at the vertex $(3,1)$.}
+\label{fig:lp}
+\end{figure}
+
+\section{The simplex algorithm}\index{simplex algorithm}
+
+Because the optimum lies at a vertex, it suffices to examine vertices. The \textbf{simplex
+algorithm} (Dantzig, 1947) moves from vertex to vertex along the edges, always to a neighbouring
+vertex with a smaller cost, until no better neighbour exists.
+
+\paragraph{Slack variables.} First the inequalities are turned into equations by introducing a
+\textbf{slack variable}\index{slack variable} $x_{S,i}\ge0$ for each, which states how much of the resource remains:
+$\bm A\x+\bm I\x_S=\bm b$. With $\bar\x=(\x,\x_S)$ and $\bar{\bm c}=(\bm c,\bm0)$, everything is
+collected in a \textbf{tableau}\index{tableau}
+\[ \bm T=\left(\begin{array}{c|c}\bm A\ \ \bm I&\bm b\\\hline\bar{\bm c}^\top&0\end{array}\right). \]
+Initially $\x=\bm0$, $\x_S=\bm b$: the vertex at the origin (feasible if $\bm b\ge\bm0$).
+
+\begin{algorithmus}{Simplex iteration}
+\begin{enumerate}[leftmargin=1.5em]
+\item \textbf{Pivot column $k$:} the column with the smallest (most negative) entry in the
+  objective row. If no entry is negative, the optimum has been reached.
+\item \textbf{Pivot row $q$} (ratio test): among the rows with $a_{ik}>0$, the one with the
+  smallest ratio $b_i/a_{ik}$. If there is no such row, the problem is unbounded.
+\item \textbf{Pivot:}\index{pivot@Pivot} divide row $q$ by $a_{qk}$ and use row operations to make all other entries
+  of column $k$ (including the objective row) zero.
+\end{enumerate}
+\end{algorithmus}
+
+The columns that are unit vectors belong to the \textbf{basic variables}\index{basic variables}; their value is in the
+right-hand column. All other variables are zero. The bottom right entry is $-f$. The pivot column
+determines which variable enters the basis (the one with the steepest descent), the ratio test
+which one leaves (the one that first drops to zero, so that feasibility is preserved).
+
+\begin{beispiel}[Simplex for production planning]
+With slack variables $x_3$ (free milling hours) and $x_4$ (free drilling hours):
+\[
+\begin{array}{cccc|c}
+x_1&x_2&x_3&x_4&\\\hline
+1&1&1&0&4\\
+1&3&0&1&6\\\hline
+-2&-3&0&0&0
+\end{array}
+\quad\xrightarrow[\ q=2\ ]{k=2}\quad
+\begin{array}{cccc|c}
+\tfrac23&0&1&-\tfrac13&2\\[2pt]
+\tfrac13&1&0&\tfrac13&2\\\hline
+-1&0&0&1&6
+\end{array}
+\quad\xrightarrow[\ q=1\ ]{k=1}\quad
+\begin{array}{cccc|c}
+1&0&\tfrac32&-\tfrac12&3\\[2pt]
+0&1&-\tfrac12&\tfrac12&1\\\hline
+0&0&\tfrac32&\tfrac12&9
+\end{array}
+\]
+In the first step $x_2$ has the largest profit per batch; the ratio test $\min(4/1,\,6/3)$ selects
+the drilling row: the drill is the first to be fully used. Result after the first step: vertex
+$(0,2)$ with profit 600\,€. In the second step, $x_1$ still pays off (objective row $-1$); the
+ratio test $\min(2/\tfrac23,\,2/\tfrac13)=3$ selects the milling row. Afterwards the objective row
+is non-negative: optimum $x_1=3$, $x_2=1$, profit 900\,€, both machines fully used ($x_3=x_4=0$).
+\end{beispiel}
+
+\paragraph{Shadow prices.} The entries of the objective row below the slack variables in the final
+tableau have an economic meaning: an additional milling hour would increase the profit by
+$\tfrac32$ (i.e.\ 150\,€), an additional drilling hour by 50\,€. These are the solutions of the
+\emph{dual} LP and at the same time the Lagrange multipliers of the constraints
+(Chapter~\ref{kap:sobeschr}). A constraint with positive slack at the optimum is \emph{not
+binding}; its shadow price is zero, because some of the resource is left over anyway.
+
+\paragraph{Initialization (phase 1).} If some $b_i<0$ (for instance for a minimum quantity
+$x_1+x_2\ge3$, i.e.\ $-x_1-x_2\le-3$), the origin is not feasible. For such rows one introduces
+\textbf{artificial variables}\index{artificial variables} $x_{R}\ge0$ and first minimizes their sum with the normal simplex.
+If the minimum is zero, a feasible vertex has been found; one deletes the artificial columns,
+inserts the real objective row, brings its entries above the basic variables to zero and continues
+(phase~2). If the minimum is greater than zero, the feasible set is empty.
+
+\paragraph{Special cases.}
+\begin{itemize}
+\item All entries of the pivot column $\le0$: the problem is unbounded.
+\item A non-basic column has objective row value 0 in the final tableau: a further basis exchange
+  does not change $f$; there are infinitely many solutions (a whole edge).
+\item If the choice of pivot row or column is not unique (degeneracy), the algorithm can enter a
+  \emph{cycle} and repeat the same tableaus. A different choice (e.g.\ Bland's rule: always the
+  smallest index) breaks it.
+\item A negative $b_i$ during the iteration indicates an arithmetic error.
+\end{itemize}
+
+\begin{merke}
+In the worst case the simplex algorithm visits exponentially many vertices. In practice it is
+nevertheless very fast. Interior point methods (Karmarkar, 1984), which run through the interior
+of the polyhedron, have polynomial running time even in the worst case; their idea reappears in
+Chapter~\ref{kap:sobeschr}.
+\end{merke}
+
+% =====================================================================
+\chapter{Unconstrained Nonlinear Optimization}\label{kap:sounbeschr}
+% =====================================================================
+
+\section{Optimality conditions}
+
+\paragraph{One variable.} If $f$ is twice continuously differentiable:
+\begin{itemize}
+\item \emph{Necessary} for a local minimum is $f'(x^*)=0$. Not sufficient: $f(x)=x^3$ has a
+  horizontal tangent at $0$ but no minimum.
+\item \emph{Sufficient} are $f'(x^*)=0$ and $f''(x^*)>0$.
+\item If $f''(x^*)=0$, higher derivatives decide ($x^4$ has a minimum, $x^3$ does not).
+\end{itemize}
+
+\paragraph{Several variables.} The Taylor expansion around $\x^*$,
+\[ f(\x)\approx f(\x^*)+\nabla f(\x^*)^\top(\x-\x^*)+\tfrac12(\x-\x^*)^\top\bm H_f(\x^*)(\x-\x^*), \]
+contains the \textbf{gradient}\index{gradient} $\nabla f$ and the \textbf{Hessian matrix}\index{hessian matrix@Hessian matrix} $\bm H_f$ of second
+derivatives, which is symmetric. The gradient points in the direction of steepest ascent and is
+perpendicular to the level sets. At the minimum there must be no descent direction, and the
+quadratic form must curve upwards in all directions:
+\begin{satz}[Optimality conditions without constraints]
+Necessary for a local minimum: $\nabla f(\x^*)=\bm0$. Sufficient for a strict local minimum:
+$\nabla f(\x^*)=\bm0$ and $\bm H_f(\x^*)$ positive definite.
+\end{satz}
+
+\paragraph{Definiteness.} Whether a symmetric matrix is positive definite is most easily read off
+from its eigenvalues:
+\begin{center}
+\begin{tabular}{@{}lllp{4.2cm}@{}}
+\toprule
+Type & $\x^\top\bm M\x$ for $\x\ne\bm0$ & Eigenvalues & Stationary point is \dots\\\midrule
+positive definite & $>0$ & all $>0$ & minimum\\
+negative definite & $<0$ & all $<0$ & maximum\\
+indefinite & both signs & mixed signs & saddle point\\
+semidefinite & $\ge0$ or $\le0$ & at least one $=0$ & no statement\\
+\bottomrule
+\end{tabular}
+\end{center}
+For $2\times2$ matrices the formula $\lambda_{1,2}=\frac12\big(\spur\bm M\pm\sqrt{\spur^2\bm M-4\det\bm M}\big)$
+from Part~III helps; even quicker: $\det\bm M>0$ and $\spur\bm M>0$ means positive definite,
+$\det\bm M<0$ indefinite. Only for diagonal matrices are the diagonal elements the eigenvalues.
+
+\begin{beispiel}[Classifying stationary points]
+$f(\x)=x_1^3-3x_1+x_2^2$. The gradient $\nabla f=(3x_1^2-3,\ 2x_2)^\top=\bm0$ gives $(1,0)$ and
+$(-1,0)$. Hessian $\bm H_f=\operatorname{diag}(6x_1,\ 2)$:
+\begin{itemize}
+\item at $(1,0)$: $\operatorname{diag}(6,2)$, positive definite, hence a local minimum with $f=-2$;
+\item at $(-1,0)$: $\operatorname{diag}(-6,2)$, indefinite, hence a saddle point.
+\end{itemize}
+There is no global minimum, since $f\to-\infty$ for $x_1\to-\infty$.
+\end{beispiel}
+
+\paragraph{Quadratic functions.} For $f(\x)=\frac12\x^\top\bm H\x-\bm b^\top\x+c$ with a constant,
+positive definite matrix $\bm H$, the only stationary point $\x^*=\bm H^{-1}\bm b$ is automatically
+the global minimum. Quadratic functions are the most important test problem for algorithms,
+because every smooth function behaves like this near a minimum.
+
+\paragraph{Caution with sections.} Even if $f$ has a minimum at a point along every straight line
+through it, the point need not be a local minimum: $f$ may still decrease along curved
+paths, such as a parabola. The conditions with gradient and Hessian are therefore the safe way.
+
+\section{Descent methods}\index{descent method}
+
+Usually $\nabla f=\bm0$ cannot be solved in closed form, or $f$ is only available as a simulation.
+The remedy is to iterate
+\[ \x^{(k+1)}=\x^{(k)}+\alpha^{(k)}\bm s^{(k)} \]
+with a \textbf{descent direction}\index{descent direction} $\bm s^{(k)}$ ($\nabla f^\top\bm s<0$) and a \textbf{step size}\index{step size}
+$\alpha^{(k)}>0$. One stops when $f$ or $\x$ hardly changes or the gradient is small:
+$|f^{(k)}-f^{(k+1)}|<\epsilon_F$, $\|\x^{(k)}-\x^{(k+1)}\|<\epsilon_X$, $\|\nabla f\|<\epsilon_D$,
+and additionally limits the number of iterations.
+
+\paragraph{Gradient method.} $\bm s^{(k)}=-\nabla f(\x^{(k)})$, the direction of steepest descent.
+With \emph{exact} line search, every new gradient is perpendicular to the last direction; with
+elongated level sets the method therefore zigzags and converges only linearly, with the factor
+$(\kappa-1)/(\kappa+1)$ per step, where $\kappa=\lambda_{\max}/\lambda_{\min}$ is the condition
+number of the Hessian.
+
+\paragraph{Conjugate gradients (CG).} Part of the old direction is mixed into the new one:
+\[ \bm s^{(0)}=-\nabla f^{(0)},\qquad \bm s^{(k)}=-\nabla f^{(k)}+\beta^{(k)}\bm s^{(k-1)},\qquad
+   \beta^{(k)}=\frac{\|\nabla f^{(k)}\|^2}{\|\nabla f^{(k-1)}\|^2}\quad\text{(Fletcher-Reeves)}. \]
+The directions are then \emph{conjugate} with respect to $\bm H$, $\bm s^{(i)\top}\bm H\bm s^{(j)}=0$:
+a step does not undo the progress of the previous ones. For a quadratic function with exact line
+search, CG reaches the goal after at most $n$ steps, using only gradients.
+
+\paragraph{Newton's method.} The direction minimizes the quadratic Taylor approximation:
+\[ \bm H_f(\x^{(k)})\,\bm s^{(k)}=-\nabla f(\x^{(k)}),\qquad\alpha^{(k)}=1. \]
+In practice the system of equations is solved rather than the Hessian inverted. For quadratic $f$ a single step
+reaches the goal; in general the method converges quadratically near the minimum.
+Disadvantages: the Hessian is expensive, it must be positive definite (otherwise $\bm s$ is not a
+descent direction), and at a stationary point, such as a saddle, the method simply stops because
+$\nabla f=\bm0$.
+
+\paragraph{Quasi-Newton methods.} They gradually build an approximation of the (inverse) Hessian
+from the observed changes in the gradient. The best known is BFGS. They combine the low cost of the
+gradient method with almost the speed of Newton's method.
+For least-squares problems $f=\frac12\|\bm r(\x)\|^2$, the
+\textbf{Gauss-Newton method}\index{gauss-newton method@Gauss-Newton method} replaces the Hessian by $\bm J^\top\bm J$ and needs only
+the first derivatives of $\bm r$. For the direction to point downhill, the approximation must in any case
+be positive definite.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,width=10.5cm,height=6.2cm,xlabel={$x_1$},ylabel={$x_2$},xmin=-2.6,xmax=3.4,ymin=-0.9,ymax=2.3,
+    legende oben=3,unbounded coords=jump]
+  \addplot[gray!45,line width=0.5pt,forget plot] table[x=x,y=y]{daten/so_hoehen.dat};
+  \addplot[haupt,mark=*,mark size=1.3pt,line width=0.9pt] table[x=x,y=y]{daten/so_grad.dat};
+  \addlegendentry{gradient, exact line search}
+  \addplot[gruen,mark=square*,mark size=1.6pt,line width=1.1pt] table[x=x,y=y]{daten/so_cg.dat};
+  \addlegendentry{conjugate gradients}
+  \addplot[akzent,dashed,mark=*,mark size=1.6pt,line width=1.1pt] table[x=x,y=y]{daten/so_newton.dat};
+  \addlegendentry{Newton}
+\end{axis}
+\end{tikzpicture}
+\caption{Minimization of $f=x_1^2+x_1x_2+4x_2^2-3x_1-4x_2$ from $(-2,2)$. The gradient method
+makes right angles and needs many steps; CG reaches the minimum $(\frac43,\frac13)$ after two
+steps ($n=2$), Newton after one.}
+\label{fig:socg}
+\end{figure}
+
+\paragraph{Numerical derivatives.} If $f$ is only available as a program, the gradient is
+approximated with difference quotients,
+$\partial f/\partial x_i\approx\big(f(\x)-f(\x-\delta_i\bm e_i)\big)/\delta_i$. This costs $n$
+additional evaluations per gradient and is only accurate to about half the number of digits. Exact
+derivatives of a program are provided by algorithmic differentiation (Part~VII).
+
+\section{Line search}\index{line search}
+
+Once the direction has been chosen, a one-dimensional problem remains:
+$\tilde f(\alpha)=f(\x^{(k)}+\alpha\bm s^{(k)})\to\min$. The derivative at the start is already
+known from the chain rule, $\tilde f'(0)=\nabla f^\top\bm s$.
+\begin{itemize}
+\item \textbf{Exact}\index{exact@Exact}: $\tilde f'(\alpha)=0$. For a quadratic function this gives
+  $\alpha=-\nabla f^\top\bm s/(\bm s^\top\bm H\bm s)$.
+\item \textbf{Parabolic interpolation}\index{parabolic interpolation@Parabolic interpolation}: from $\tilde f(0)$, $\tilde f'(0)$ and one further value
+  $\tilde f(\beta)$ one fits a parabola and takes its minimum. Fast if $\tilde f$ is roughly
+  quadratic.
+\item \textbf{Golden section}\index{golden section@Golden section}: interval nesting without derivatives. One keeps two interior points
+  in the ratio $\frac12(\sqrt5-1)\approx0.618$, compares their function values and discards the
+  part beyond the worse one. Because of the special ratio, one interior point can be reused in the
+  next step, so that each step costs only one new evaluation and the interval shrinks by the
+  factor 0.618.
+\item \textbf{Armijo rule}\index{armijo rule@Armijo rule}: in practice one often does not look for the exact minimum but tries
+  $\alpha=1,\frac12,\frac14,\dots$ until $f$ has decreased sufficiently:
+  $f(\x+\alpha\bm s)\le f(\x)+\gamma\alpha\nabla f^\top\bm s$ with small $\gamma$. This makes Newton-type
+  methods converge even far from the optimum.
+\end{itemize}
+
+\begin{beispiel}[Golden section]
+First step in Figure~\ref{fig:socg}: $\bm s=-\nabla f(-2,2)=(5,-10)^\top$; exact would be
+$\alpha=\frac16$. The golden section on $[0,1]$ yields the intervals $[0,1]$, $[0,0.618]$,
+$[0,0.382]$, $[0,0.236]$, $[0.090,0.236]$, \dots{} and encloses the optimum in an interval of
+length $0.15$ after five evaluations.
+\end{beispiel}
+
+\section{Derivative-free methods}
+
+\paragraph{Coordinate search.} One optimizes in turn along the coordinate axes. Simple, but very
+slow for obliquely oriented valleys.
+
+\paragraph{Nelder-Mead simplex method.} (Not to be confused with the simplex algorithm of linear
+optimization.) One works with $n+1$ points, a ``simplex'', in $\R^2$ a triangle. Sorted by
+$f(\x^{(1)})\le\dots\le f(\x^{(n+1)})$, the worst point is reflected through the centroid
+$\x^{(S)}$ of the others:
+\[ \x^{(R)}=\x^{(S)}+(\x^{(S)}-\x^{(n+1)}). \]
+If the reflected point is very good, the method goes further (\emph{expansion}); if it is bad, it
+goes less far (\emph{contraction}); if neither helps, all points are pulled towards the best one
+(\emph{shrinking}). In this way the triangle crawls down the slope, adapts its shape to the
+terrain and becomes small at the minimum.
+
+\begin{center}
+\begin{tikzpicture}[scale=1.3]
+  \coordinate (b) at (0,0); \coordinate (g) at (1.6,0.3); \coordinate (w) at (0.5,1.6);
+  \coordinate (s) at ($(b)!0.5!(g)$);
+  \fill[haupt!10] (b) -- (g) -- (w) -- cycle; \draw[haupt,line width=0.9pt] (b) -- (g) -- (w) -- cycle;
+  \coordinate (r) at ($(s)!-1!(w)$); \coordinate (e) at ($(s)!-2!(w)$); \coordinate (c) at ($(s)!-0.5!(w)$);
+  \draw[gray,dashed] (w) -- (e);
+  \draw[akzent,line width=0.8pt,dashed] (b) -- (r) -- (g);
+  \foreach \p/\n/\a in {b/{$\x^{(1)}$ (best)}/left,g/{$\x^{(2)}$}/right,w/{$\x^{(3)}$ (worst)}/above}
+    {\fill[haupt] (\p) circle (1.8pt) node[\a,font=\scriptsize] {\n};}
+  \fill (s) circle (1.4pt) node[below left,font=\scriptsize] {$\x^{(S)}$};
+  \fill[akzent] (r) circle (1.8pt) node[left,font=\scriptsize] {reflection};
+  \fill[gruen] (e) circle (1.8pt) node[right,font=\scriptsize] {expansion};
+  \fill[tuerkis] (c) circle (1.8pt) node[right,font=\scriptsize] {contraction};
+\end{tikzpicture}
+\end{center}
+
+\paragraph{Evolutionary algorithms.} A \emph{population} of candidate solutions is evaluated, the
+best are selected (selection), combined in pairs (e.g.\ averaged) and randomly modified
+(mutation). Rare large mutations help to escape local minima. Such methods need many function
+evaluations but cope with discontinuous, noisy and multimodal cost functions.
+
+\paragraph{Simulated annealing.} Modelled on the slow cooling of a metal, the method takes random
+steps and accepts not only improvements but also deteriorations $\Delta f>0$, with probability
+\[ P(\text{accept})=e^{-\Delta f/T}. \]
+At high ``temperature'' $T$ the method jumps around almost arbitrarily and can leave valleys; if
+$T$ is lowered slowly, it settles in the deepest valley. The same Boltzmann weighting appears in
+the softmax policy (Part~IX) and in MPPI (Part~VII).
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,width=8cm,height=4.6cm,xlabel={deterioration $\Delta f$},ylabel={$P$(accept)},xmin=0,xmax=4,ymin=0,ymax=1.05,legend pos=north east]
+  \addplot[haupt,line width=1.1pt,domain=0:4,samples=60] {exp(-x/2)}; \addlegendentry{$T=2$}
+  \addplot[gruen,line width=1.1pt,domain=0:4,samples=60] {exp(-x/0.7)}; \addlegendentry{$T=0.7$}
+  \addplot[akzent,line width=1.1pt,domain=0:4,samples=60] {exp(-x/0.2)}; \addlegendentry{$T=0.2$}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+
+% =====================================================================
+\chapter{Constrained Nonlinear Optimization}\label{kap:sobeschr}
+% =====================================================================
+
+With constraints, $\nabla f=\bm0$ generally \emph{no longer} holds at the minimum: the gradient may
+be non-zero as long as every descent direction leads out of the feasible set.
+
+\section{Equality constraints}
+
+Consider $\min f(\x)$ subject to $\bm g(\x)=\bm0$ with $n$ variables and $m<n$ equations. There are
+three equivalent approaches.
+
+\paragraph{1. Solve and substitute.} One solves the constraints for $m$ variables, substitutes them
+into $f$ and obtains an unconstrained problem in $n-m$ variables. This is the fastest way if the
+solving succeeds, typically for linear constraints.
+
+\paragraph{2. Admissible variations.} A small displacement $\bm d$ satisfies the constraints (to
+first order) if $\bm J_g(\x^*)\,\bm d=\bm0$; $\bm J_g$ is the Jacobian of $\bm g$. Such $\bm d$ are
+called \textbf{admissible variations}\index{admissible variations}; they are tangent to the surface $\bm g=\bm0$. At the minimum,
+$f$ must not decrease in any admissible direction:
+\[ \nabla f(\x^*)^\top\bm d=0\qquad\text{for all $\bm d$ with } \bm J_g(\x^*)\bm d=\bm0. \]
+
+\paragraph{3. Lagrangian.} The condition above states that $\nabla f$ is perpendicular to all
+tangent directions, i.e.\ it lies in the space spanned by the gradients of the constraints:
+$\nabla f(\x^*)=-\sum_i\lambda_i\nabla g_i(\x^*)$. With the \textbf{Lagrangian}\index{lagrangian@Lagrangian}
+\[ L(\x,\bm\lambda)=f(\x)+\bm\lambda^\top\bm g(\x) \]
+this reads very compactly:
+\begin{satz}[Lagrange condition]
+If $\x^*$ is a local minimum (and the $\nabla g_i(\x^*)$ are linearly independent), there are
+multipliers $\bm\lambda^*$ with
+\[ \nabla_{\x}L(\x^*,\bm\lambda^*)=\nabla f(\x^*)+\sum_{i=1}^m\lambda_i^*\nabla g_i(\x^*)=\bm0,\qquad \bm g(\x^*)=\bm0. \]
+\end{satz}
+These are $n+m$ equations for $n+m$ unknowns. The point is a saddle point of $L$, not a minimum,
+since $L$ is linear in $\bm\lambda$. The three approaches have $n-m$, $n$ and $n+m$ equations; the
+Lagrange approach is the largest but the most systematic and the only one that generalizes well.
+
+\paragraph{Sufficient condition.} If in addition the Hessian of the Lagrangian
+$\bm H_L=\nabla^2_{\x}L(\x^*,\bm\lambda^*)$ is positive definite on the admissible variations,
+$\bm d^\top\bm H_L\bm d>0$ for all $\bm d\ne\bm0$ with $\bm J_g\bm d=\bm0$, there is a strict local
+minimum. Unlike the unconstrained case, the curvature only has to be positive in the permitted
+directions.
+
+\begin{beispiel}[Beverage can with minimal sheet metal]
+A cylindrical can should hold $V=1000$\,cm$^3$ while using as little sheet metal as possible.
+Variables: radius $r$ and height $h$. Cost function: surface $A=2\pi r^2+2\pi rh$. Constraint:
+$g=\pi r^2h-V=0$.
+
+\emph{Substitution:} $h=V/(\pi r^2)$ gives $A(r)=2\pi r^2+2V/r$. From $A'(r)=4\pi r-2V/r^2=0$ it
+follows that $r^3=V/(2\pi)$, so $r=5.42$\,cm and $h=10.84$\,cm. Because $A''=4\pi+4V/r^3>0$, this is
+a minimum with $A=554$\,cm$^2$.
+
+\emph{Lagrange:} $L=2\pi r^2+2\pi rh+\lambda(\pi r^2h-V)$.
+\[ \frac{\partial L}{\partial h}=2\pi r+\lambda\pi r^2=0\ \Rightarrow\ \lambda=-\frac2r,\qquad
+   \frac{\partial L}{\partial r}=4\pi r+2\pi h+2\lambda\pi rh=0\ \Rightarrow\ 4\pi r-2\pi h=0. \]
+So $h=2r$: the optimal can is as tall as it is wide, independent of the volume. The constraint
+then gives the same radius as above.
+
+\emph{Meaning of $\lambda$:} the optimal sheet consumption grows with volume as
+$dA^*/dV=-\lambda=2/r=0.37$\,cm$^2$ per cm$^3$. The multiplier is the price of the constraint,
+exactly like the shadow price in the LP.
+\end{beispiel}
+
+\section{Inequalities: the KKT conditions}\index{kkt conditions@KKT conditions}
+
+With inequalities $h_j(\x)\le0$, the Lagrangian is extended by multipliers $\mu_j$:
+\[ L(\x,\bm\lambda,\bm\mu)=f(\x)+\bm\lambda^\top\bm g(\x)+\bm\mu^\top\bm h(\x). \]
+\begin{satz}[Karush-Kuhn-Tucker]
+If $\x^*$ is a local minimum (and a regularity condition such as LICQ holds), there are $\bm\lambda^*,\bm\mu^*$
+with
+\[ \nabla_{\x}L=\bm0,\qquad\bm g(\x^*)=\bm0,\qquad\bm h(\x^*)\le\bm0,\qquad\bm\mu^*\ge\bm0,\qquad\mu_j^*h_j(\x^*)=0\ \ \forall j. \]
+\end{satz}
+The last condition, \textbf{complementarity}\index{complementarity}, is the core: either the minimum lies in the interior
+with respect to the inequality ($h_j<0$), and then it plays no role ($\mu_j=0$); or it lies on the
+boundary ($h_j=0$), and then it acts like an equation whose multiplier must not be negative: the
+constraint may only ``push'', not ``pull''. The KKT conditions are necessary but not constructive:
+one has to guess which inequalities are active and try out the cases.
+
+\begin{beispiel}[Projection onto a half-plane]
+$\min(x_1-2)^2+(x_2-1)^2$ subject to $h=x_1+x_2-2\le0$. The unconstrained minimum $(2,1)$ violates
+the inequality, so it is active. From $\nabla_{\x}L=\big(2(x_1-2)+\mu,\ 2(x_2-1)+\mu\big)=\bm0$ and
+$x_1+x_2=2$ it follows that $x_1-2=x_2-1$, so $\x^*=(1.5,\ 0.5)$ and $\mu=1\ge0$: a KKT point, and
+since the problem is convex, the global minimum. Geometrically, $\x^*$ is the point of the
+half-plane closest to $(2,1)$.
+\end{beispiel}
+
+\paragraph{LICQ.} The \emph{linear independence constraint qualification} requires that the gradients
+of all equations and all active inequalities at $\x^*$ be linearly independent. Without such a
+regularity condition the KKT conditions can be violated at a minimum, e.g.\ when two constraints
+merely touch.
+
+\paragraph{Second order.} As with equations, the Hessian of the Lagrangian must in addition be positive
+(semi)definite on the directions that do not violate the active constraints.
+
+\begin{beispiel}[KKT by hand]
+\[ \min_{x_1,x_2}\ x_1+x_2\quad\text{s.\,t.}\quad h(\x)=x_1^2+x_2^2-2\le0. \]
+We seek the point in the circle of radius $\sqrt2$ at which $x_1+x_2$ is smallest. Lagrangian:
+$L=x_1+x_2+\mu(x_1^2+x_2^2-2)$. Stationarity: $1+2\mu x_1=0$, $1+2\mu x_2=0$. If $\mu=0$, we
+would get $1=0$; so $\mu>0$ and the constraint is active: $x_1=x_2=-1/(2\mu)$ and $x_1^2+x_2^2=2$,
+hence $x_1=x_2=-1$ and $\mu=\frac12\ge0$. LICQ: $\nabla h=(-2,-2)^\top\ne\bm0$, satisfied. Because the
+cost is linear and the disc convex, $\x^*=(-1,-1)$ is the global minimum with $f^*=-2$. The shadow
+price $\mu=\frac12$ says: allowing $x_1^2+x_2^2\le2+\Delta$ lowers the optimal cost by about $\Delta/2$.
+\begin{center}
+\begin{tikzpicture}[scale=1.0]
+  \fill[haupt!10] (0,0) circle (1.414);
+  \draw[haupt,line width=1pt] (0,0) circle (1.414);
+  \foreach \c in {-3,-2,-1,0,1,2} \draw[gray!60,dashed] ({\c/2-1.3},{\c/2+1.3}) -- ({\c/2+1.3},{\c/2-1.3});
+  \draw[akzent,line width=1.2pt] (-2.3,0.3) -- (0.3,-2.3);
+  \fill[akzent] (-1,-1) circle (2.5pt) node[below=9pt,font=\small,akzent!80!black] {$\x^*$};
+  \draw[-{Stealth},line width=0.9pt] (-1,-1) -- (-1.6,-1.6) node[left,font=\scriptsize] {$\nabla h$};
+  \draw[-{Stealth},line width=0.9pt,gruen] (-1,-1) -- (-0.4,-0.4) node[left=2pt,yshift=2pt,font=\scriptsize] {$\nabla f$};
+  \draw[-{Stealth},line width=0.4pt] (-2.4,0) -- (2.2,0) node[right,font=\small] {$x_1$};
+  \draw[-{Stealth},line width=0.4pt] (0,-2.4) -- (0,2.2) node[above,font=\small] {$x_2$};
+  \node[font=\scriptsize,haupt] at (0.6,0.6) {$X$};
+\end{tikzpicture}
+\end{center}
+Dashed: level lines of $f$; green the lowest one that still touches $X$. At the optimum,
+$\nabla f$ and $\nabla h$ point in opposite directions, $\nabla f=-\mu\nabla h$.
+\end{beispiel}
+
+In the literature the inequalities are often written as $\bm h\ge\bm0$ and the Lagrangian with a minus
+sign. Nothing changes in substance; this book stays with $\bm h\le\bm0$.
+
+\section{Penalty and barrier methods}\index{penalty function}
+
+Lagrange and KKT require explicit formulas and do not solve the problem constructively. The
+\textbf{sequential unconstrained minimization technique}\index{sequential unconstrained minimization technique} (SUMT) therefore replaces the constrained
+problem by a sequence of unconstrained substitute problems, which are solved with the methods from
+Chapter~\ref{kap:sounbeschr}.
+
+\paragraph{Penalty function.} Violations of the constraints are penalized:
+\[ \phi(\x,\sigma)=f(\x)+\sigma\sum_ig_i^2(\x)+\sigma\sum_j\big(\max(0,h_j(\x))\big)^2. \]
+For inequalities one must not simply square, otherwise the permitted region $h_j<0$ would also be
+penalized; the $\max$ term only acts on violation. For $\sigma\to\infty$ the solution converges to
+that of the constrained problem. The substitute solution, however, always violates the constraints
+slightly, and for large $\sigma$ the valley around $\bm g=\bm0$ becomes narrow and steep, i.e.\
+numerically difficult. One therefore increases $\sigma$ step by step and starts each time from the
+previous solution.
+
+\begin{beispiel}[Penalty term]
+$\min x_1^2+x_2^2$ subject to $x_1+x_2=2$, solution $(1,1)$. With
+$\phi=x_1^2+x_2^2+\sigma(x_1+x_2-2)^2$, by symmetry the minimum is $x_1=x_2=t$ with
+$t=2\sigma/(1+2\sigma)$: $0.5$ for $\sigma=0.5$, $0.8$ for $\sigma=2$, $0.95$ for $\sigma=10$. The
+constraint is only satisfied in the limit.
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,width=8.5cm,height=4.8cm,xlabel={$t=x_1=x_2$},ylabel={$\phi$},xmin=0,xmax=1.5,ymin=0,ymax=6,legend pos=north west]
+  \addplot[haupt,line width=1.1pt,domain=0:1.5,samples=60] {2*x^2+0.5*(2*x-2)^2}; \addlegendentry{$\sigma=0.5$}
+  \addplot[gruen,line width=1.1pt,domain=0:1.5,samples=60] {2*x^2+2*(2*x-2)^2}; \addlegendentry{$\sigma=2$}
+  \addplot[akzent,line width=1.1pt,domain=0:1.5,samples=100] {2*x^2+10*(2*x-2)^2}; \addlegendentry{$\sigma=10$}
+  \addplot[gray,dashed] coordinates {(1,0)(1,6)};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+\end{beispiel}
+
+\paragraph{Barrier function.} Instead of penalizing violations, one prevents them: a term such as
+$\sigma\sum_j1/(-h_j(\x))$ or $-\sigma\sum_j\ln(-h_j(\x))$ becomes infinitely large at the boundary.
+The starting point must be feasible, and all iterates remain so. Here one lets $\sigma\to0$.
+
+\begin{beispiel}[Barrier]
+$\min(x-2)^2$ s.\,t.\ $x\le1$. The optimum lies on the boundary, $x^*=1$. With the barrier
+$-\sigma\ln(1-x)$ the minimum lies at $x=\wBarrA$ ($\sigma=1$), $\wBarrB$ ($\sigma=0.3$) and $\wBarrC$
+($\sigma=0.05$) and approaches the boundary from inside as $\sigma\to0$.
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,width=9cm,height=5cm,xlabel={$x$},ylabel={cost},xmin=-0.5,xmax=1.02,ymin=0,ymax=8,legend pos=north east]
+  \addplot[black,dashed,line width=0.8pt] table[x=x,y=f]{daten/barriere.dat};
+  \addlegendentry{$(x-2)^2$}
+  \addplot[haupt] table[x=x,y=t1]{daten/barriere.dat};
+  \addlegendentry{$\sigma=1$}
+  \addplot[tuerkis] table[x=x,y=t03]{daten/barriere.dat};
+  \addlegendentry{$\sigma=0.3$}
+  \addplot[akzent] table[x=x,y=t005]{daten/barriere.dat};
+  \addlegendentry{$\sigma=0.05$}
+  \addplot[rot,line width=0.6pt] coordinates {(1,0)(1,8)};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+\end{beispiel}
+
+\begin{merke}
+Three ways of handling constraints: eliminate them (substitution), capture them with multipliers
+(Lagrange, KKT) or move them into the cost function (penalty and barrier functions). The
+components can be read back from a given substitute function $\phi$: terms without $\sigma$ are $f$,
+terms $\sigma(\cdot)^2$ equations, terms $\sigma\max(0,\cdot)^2$ inequalities.
+\end{merke}
+
+\section{SQP and interior point methods}\index{sequential quadratic programming}
+
+Modern solvers combine the multipliers with Newton's method. Two methods have prevailed; both are also
+the basis of optimal control in Part~VII, because they converge quickly and exploit the structure of the
+problems well.
+
+\paragraph{Sequential quadratic programming (SQP).} Newton's method is applied to the KKT conditions.
+Each step yields a quadratic program (QP): a quadratic model of the
+Lagrangian with linearized constraints. Its solution provides the step direction, a line search the step
+size.
+
+\paragraph{Interior point methods.}\index{interior point method} The difficult complementarity $\mu_jh_j=0$ is smoothed to
+$\mu_jh_j=-\sigma$ with a small $\sigma>0$. This is equivalent to the logarithmic barrier: at the minimum of
+\[ f(\x)-\sigma\sum_j\ln(-h_j(\x)), \]
+$\nabla f+\sum_j\mu_j\nabla h_j=\bm0$ holds with $\mu_j=-\sigma/h_j>0$.
+The smoothed problems are solved with Newton and $\sigma$ is reduced step by step; the solutions follow
+the \emph{central path} through the interior of the feasible set to the optimum.
+
+% =====================================================================
+\chapter{Multi-Objective Optimization}\index{multi-objective optimization}
+% =====================================================================
+
+\section{Pareto optimality}\index{pareto optimality@Pareto optimality}
+
+Often there are several conflicting objectives rather than one: low cost and low losses, fast control
+and little control effort. The cost function is then a vector $\bm f(\x)=(f_1(\x),\dots,f_p(\x))^\top$,
+and usually there is no $\x$ that minimizes all components at once.
+
+\begin{definition}[Efficient solution]
+$\hat\x\in X$ is called \textbf{efficient}\index{efficient} (\textbf{Pareto optimal}\index{pareto optimal@Pareto optimal}) if there is no $\x\in X$ that is
+at least as good in all criteria and strictly better in one. The set of all efficient solutions is
+$X_E$. Its image in criterion space is called the \textbf{non-dominated set}\index{non-dominated set} or \textbf{Pareto front}\index{pareto front@Pareto front}
+$Y_N\subseteq Y=\bm f(X)$.
+\end{definition}
+
+With two criteria, $Y_N$ is the ``lower left boundary'' of the image set $Y$
+(Figure~\ref{fig:pareto}). Every point on it is a legitimate compromise; mathematics cannot tell us
+which one to choose. The minimum of each individual criterion lies on the front
+and marks its end. In general the front can only be computed point by point, by reducing the
+problem to a scalar one.
+
+\section{Scalarization}\index{scalarization}
+
+\paragraph{Weighted sum.} $\bar f(\x)=\sum_jw_jf_j(\x)$ with $w_j\ge0$. For two criteria the level
+sets are lines with slope $-w_1/w_2$; the optimum is the point at which such a line touches the
+front. Changing the weights moves the point of contact. Weakness: if the front is not convex, its
+indented parts cannot be reached with any weighting (Figure~\ref{fig:pareto}, right).
+
+\paragraph{Weighted maximum.} $\bar f(\x)=\max_j\big(w_jf_j(\x)\big)$ optimizes the worst criterion.
+It reaches every point of the front, even for non-convex shapes; the function has kinks, however,
+and the solution lies exactly there.
+
+\paragraph{Flexible bounds.} $\bar f(\x)=e^{f_1(\x)/w_1}+e^{f_2(\x)/w_2}$ is a smooth alternative:
+below $w_j$ a term hardly increases, above it it dominates. The $w_j$ act like soft upper limits.
+
+\paragraph{Distance to the utopia point.} The utopia point $(f_1^*,\dots,f_p^*)$ combines the
+individual optima and is usually unattainable. One minimizes the distance to it,
+$\bar f(\x)=\sum_j\big(f_j(\x)-f_j^*\big)^2$.
+
+\paragraph{One objective as a constraint.} One optimizes one criterion and bounds the others, for
+example: minimum cost with at most 2\,\% losses.
+
+\begin{beispiel}[Cable cross-section]
+A cable with cross-section $A$ (in normalized units) costs $f_1=A$ and causes line losses
+$f_2=1/A$. Because there is only one variable, the entire image set is efficient: the front is the
+hyperbola $f_2=1/f_1$, and it is convex. The weighted sum $w_1A+w_2/A$ has its minimum at
+$A^*=\sqrt{w_2/w_1}$; with $w_1=w_2$, $A^*=1$, and the line $f_1+f_2=2$ touches the front at the
+point $(1,1)$. Anyone who weights losses twice as heavily chooses $A^*=\sqrt2$.
+\end{beispiel}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[halb,xlabel={$f_1$ (cost)},ylabel={$f_2$ (losses)},xmin=0,xmax=3.2,ymin=0,ymax=3.2]
+  \addplot[akzent,line width=1.6pt,domain=0.33:3,samples=60] {1/x};
+  \addplot[gruen,line width=0.9pt,dashed,domain=0:3] {2-x};
+  \addplot[only marks,mark=*,mark size=2pt,gruen] coordinates {(1,1)};
+  \node[font=\scriptsize,akzent!80!black] at (axis cs:2.4,0.65) {$Y_N=Y$};
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[halb,xlabel={$f_1$},ylabel={$f_2$},xmin=0,xmax=3.2,ymin=0,ymax=3.2]
+  \addplot[akzent,line width=1.6pt,smooth] coordinates {(0.3,2.8)(0.7,2.0)(1.3,1.8)(1.8,1.25)(2.1,0.7)(2.8,0.3)};
+  \addplot[gruen,line width=0.9pt,dashed,domain=0:3.2] {3.1-x};
+  \addplot[only marks,mark=*,mark size=2pt,gruen] coordinates {(0.3,2.8)(2.8,0.3)};
+  \addplot[only marks,mark=o,mark size=2.4pt,rot,line width=0.8pt] coordinates {(1.3,1.8)};
+  \node[font=\scriptsize,rot,anchor=south west] at (axis cs:1.35,1.85) {not reachable};
+\end{axis}
+\end{tikzpicture}
+\caption{Left: cable example with a convex front; the weighted sum (green) touches it at the
+compromise $(1,1)$. Right: with an indented front, the weighted sum jumps between the end points;
+the red point cannot be reached with any weighting.}
+\label{fig:pareto}
+\end{figure}
+
+\section{Overview}
+
+\begin{center}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{5.6cm}@{}}
+\toprule
+Problem class & Analytical & Numerical\\\midrule
+linear & comparing vertices & simplex, interior point methods\\
+unconstrained nonlinear & $\nabla f=\bm0$, Hessian & gradient, CG, (quasi-)Newton; Nelder-Mead, evolution, simulated annealing\\
+constrained nonlinear & substitution, Lagrange, KKT & SUMT (penalty, barrier), SQP, interior point\\
+multi-objective & Pareto front & scalarization, then as above\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The idea of the weighted sum reappears in optimal control: the cost
+$\x^\top\bm Q\x+\bm u^\top\bm R\bm u$ of the LQR (Part~VII) is a scalarization of the two goals
+``small control error'' and ``small control effort''. Varying $\bm Q$ and $\bm R$ moves along a
+Pareto front.

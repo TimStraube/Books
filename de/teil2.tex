@@ -1,0 +1,1294 @@
+% =====================================================================
+\part{Nichtlineare Systeme}
+% =====================================================================
+
+\chapter{Grundlagen nichtlinearer Systeme}\label{kap:nlgrund}
+
+Die Regelungstechnik linearer Systeme ist eine geschlossene, elegante Theorie
+mit Übertragungsfunktionen, Polen und Frequenzgängen. Reale Systeme sind aber fast nie linear.
+Ein Pendel hat den Sinus in seiner Gleichung, ein Motor sättigt, ein Ventil hat Reibung
+und Totzone, ein Schaltnetzteil schaltet. Für kleine Auslenkungen um einen Arbeitspunkt
+genügt oft eine lineare Näherung; dieser Teil des Buchs behandelt, was man tun kann,
+wenn sie nicht genügt.
+
+\begin{einordnung}{2,5}
+Reale Modelle sind selten linear. Bei der Suchdrohne wächst der Schub quadratisch mit der
+Rotordrehzahl, die Neigung geht über Sinus und Kosinus ein, und die Motoren haben eine Höchstleistung.
+Ohne Regler ist der Schwebeflug außerdem instabil. Dieser Teil zeigt, wie man
+für solche Modelle trotzdem Aussagen über Ruhelagen und Stabilität trifft und wie man Regler und
+Beobachter baut, die gegen Modellfehler und Störungen robust sind, damit die Handlung am Ende der
+Kette auch dann zuverlässig wirkt, wenn das Modell nur ungefähr stimmt.
+\end{einordnung}
+
+\section{Was heißt nichtlinear?}
+
+Wir betrachten Systeme in Zustandsdarstellung
+\[ \dot{\x}=\bm f(\x,u,t),\qquad \x\in\R^n. \]
+Das System ist linear, wenn $\bm f(\x,u,t)=\bm A\x+\bm bu$ gilt. Dann gilt das
+\textbf{Superpositionsprinzip}\index{superpositionsprinzip@Superpositionsprinzip}: Die Antwort auf eine Summe von Anfangswerten oder
+Eingängen ist die Summe der Einzelantworten, und doppelte Anregung ergibt doppelte
+Antwort. Ein System heißt nichtlinear, wenn das Superpositionsprinzip nicht gilt. Damit
+fällt das wichtigste Werkzeug der linearen Theorie weg: Man kann die Lösung nicht mehr
+aus Grundlösungen zusammensetzen, und das Verhalten kann sich qualitativ von dem jedes
+linearen Systems unterscheiden.
+
+\section{Typische nichtlineare Effekte}
+
+\paragraph{Mehrere Ruhelagen.} Ein lineares System hat genau eine Ruhelage (den Ursprung)
+oder einen ganzen Unterraum davon. Ein Pendel hat dagegen zwei isolierte Ruhelagen: unten
+(stabil) und oben (instabil), periodisch wiederholt; das System $\dot x=\sin x$ hat sogar
+unendlich viele.
+
+\paragraph{Abhängigkeit von Anfangswert und Amplitude.} Ob eine Lösung abklingt oder
+wegläuft, kann davon abhängen, wo sie startet. Das System $\dot x=-x+x^2$ konvergiert für
+$x_0<1$ gegen 0, für $x_0>1$ läuft es weg. \glqq Stabil\grqq{} ist dann keine Eigenschaft
+des Systems mehr, sondern einer Ruhelage und eines Gebiets um sie herum.
+
+\paragraph{Finite Escape Time.} Lineare Systeme können exponentiell wachsen, aber nie in
+endlicher Zeit unendlich werden. Nichtlineare schon: $\dot x=x^2$ hat die Lösung
+\[ x(t)=\frac{x_0}{1-x_0t}, \]
+die für $x_0>0$ bei $t=1/x_0$ gegen unendlich geht (Abbildung~\ref{fig:escape}).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[halb,xlabel={$t$},ylabel={$x(t)$},ymin=0,ymax=10,xmin=0,xmax=2.2,
+    legend pos=north east,title={\small $\dot x=x^2$}]
+  \addplot[haupt,domain=0:0.9,samples=120] {1/(1-x)};
+  \addlegendentry{$x_0=1$}
+  \addplot[akzent,domain=0:1.9,samples=120] {0.5/(1-0.5*x)};
+  \addlegendentry{$x_0=0.5$}
+  \addplot[gray,dashed,line width=0.6pt] coordinates {(1,0)(1,10)};
+  \addplot[gray,dashed,line width=0.6pt] coordinates {(2,0)(2,10)};
+  \addplot[tuerkis,domain=0:2.2,samples=60] {0.5*exp(x)};
+  \addlegendentry{linear: $\dot x=x$}
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[halb,xlabel={Parameter $\mu$},ylabel={Ruhelagen $x_R$},xmin=-1,xmax=1,ymin=-1.1,ymax=1.1,
+    title={\small Pitchfork: $\dot x=\mu x-x^3$}]
+  \addplot[haupt,line width=1.4pt] coordinates {(-1,0)(0,0)};
+  \addplot[haupt,line width=1.4pt,dashed] coordinates {(0,0)(1,0)};
+  \addplot[haupt,line width=1.4pt,domain=0:1,samples=80] {sqrt(x)};
+  \addplot[haupt,line width=1.4pt,domain=0:1,samples=80] {-sqrt(x)};
+  \node[font=\scriptsize,anchor=south] at (axis cs:0.55,0) {instabil};
+  \node[font=\scriptsize,anchor=north west] at (axis cs:0.3,0.5) {stabil};
+\end{axis}
+\end{tikzpicture}
+\caption{Links: Finite Escape Time; die nichtlinearen Lösungen werden bei $t=1/x_0$
+unendlich. Rechts: Bifurkation; bei $\mu=0$ verliert die Ruhelage $x_R=0$ ihre Stabilität,
+und zwei neue stabile Ruhelagen $\pm\sqrt\mu$ entstehen.}
+\label{fig:escape}
+\end{figure}
+
+\paragraph{Grenzzyklen.} Nichtlineare Systeme können isolierte, stabile Dauerschwingungen
+zeigen, deren Amplitude nicht vom Anfangswert abhängt. Das bekannteste Beispiel ist der
+Van-der-Pol-Oszillator $\ddot x-\varepsilon(1-x^2)\dot x+x=0$ (Kapitel~\ref{kap:grenzzyklen}).
+Lineare Systeme kennen nur Dauerschwingungen bei rein imaginären Eigenwerten, und deren
+Amplitude hängt vom Anfangswert ab.
+
+\paragraph{Bifurkation.} Ändert man einen Parameter, kann sich das Verhalten qualitativ
+ändern: Ruhelagen entstehen, verschwinden oder wechseln die Stabilität
+(Abbildung~\ref{fig:escape} rechts).
+
+\paragraph{Chaos.} Deterministische Systeme ab Ordnung drei können so empfindlich auf den
+Anfangswert reagieren, dass eine Langzeitvorhersage praktisch unmöglich ist. Das
+Doppelpendel ist das Standardbeispiel.
+
+\section{Existenz und Eindeutigkeit von Lösungen}
+
+Bei linearen Systemen ist selbstverständlich, dass es zu jedem Anfangswert genau eine
+Lösung gibt. Bei nichtlinearen muss man das fordern.
+
+\begin{definition}[Lipschitz-Stetigkeit]
+$\bm f$ heißt lokal Lipschitz-stetig, wenn es um jeden Punkt eine Umgebung und eine
+Konstante $L$ gibt, sodass dort
+\[ \|\bm f(\x)-\bm f(\bm y)\|\le L\|\x-\bm y\|. \]
+Gilt das mit einem $L$ für alle $\x,\bm y\in\R^n$, heißt $\bm f$ global Lipschitz.
+\end{definition}
+
+\begin{satz}[Existenz und Eindeutigkeit]
+Ist $\bm f$ lokal Lipschitz-stetig, so besitzt $\dot\x=\bm f(\x)$ zu jedem Anfangswert
+lokal (für ein kleines Zeitintervall) eine eindeutige Lösung. Ist $\bm f$ global
+Lipschitz, existiert die Lösung für alle $t\ge0$.
+\end{satz}
+
+Die Lipschitz-Bedingung verbietet, dass $\bm f$ \glqq unendlich steil\grqq{} wird.
+Hinreichend ist, dass die partiellen Ableitungen $\partial f_i/\partial x_j$ stetig
+(lokal) bzw.\ beschränkt (global) sind. Das Beispiel $\dot x=x^2$ ist lokal, aber nicht
+global Lipschitz, und hat deshalb eine Finite Escape Time.
+
+\begin{beispiel}[Mehrdeutige Lösung]
+$\dot x=\sqrt x$ mit $x_0=0$. Offensichtlich ist $x(t)\equiv0$ eine Lösung. Aber auch
+$x(t)=t^2/4$ erfüllt $\dot x=t/2=\sqrt{t^2/4}$, und ebenso jede Funktion, die bis zu
+einem beliebigen Zeitpunkt $T$ null bleibt und dann als $(t-T)^2/4$ weiterläuft. Ursache:
+$\sqrt x$ hat bei $x=0$ eine unendliche Steigung und ist dort nicht Lipschitz.
+\end{beispiel}
+
+\section{Ruhelagen und Linearisierung}
+
+\begin{definition}[Ruhelage]
+$\x_R$ ist eine Ruhelage (Gleichgewichtslage) für den konstanten Eingang $u_R$, wenn
+$\bm f(\x_R,u_R)=\bm0$. Ein dort startendes System bleibt für alle Zeit dort.
+\end{definition}
+
+Ruhelagen findet man, indem man das (meist nichtlineare) Gleichungssystem $\bm f=\bm0$
+löst. Für die Theorie verschiebt man sie in den Ursprung: Mit $\tilde\x=\x-\x_R$ und
+$\tilde u=u-u_R$ hat das neue System die Ruhelage $\tilde\x=\bm0$. Deshalb betrachten wir
+im Folgenden fast immer die Ruhelage $\bm0$.
+
+Beim \textbf{Tracking}\index{tracking@Tracking} soll das System einer Solltrajektorie $\x_d(t)$ folgen. Man
+betrachtet dann den Fehler $\bm e=\x-\x_d$; dessen Ruhelage $\bm e=\bm0$ beschreibt
+perfektes Folgen. Weil $\x_d$ von der Zeit abhängt, ist die Fehlerdynamik im Allgemeinen
+\emph{nicht-autonom} ($\bm f$ hängt explizit von $t$ ab).
+
+Nahe einer Ruhelage kann man $\bm f$ in eine Taylorreihe entwickeln und nach dem linearen
+Glied abbrechen:
+\begin{equation}
+\dot{\tilde{\x}}=\bm A\tilde{\x}+\bm b\tilde u,\qquad
+\bm A=\left.\frac{\partial\bm f}{\partial\x}\right|_{\x_R,u_R},\qquad
+\bm b=\left.\frac{\partial\bm f}{\partial u}\right|_{\x_R,u_R}.
+\end{equation}
+$\bm A$ ist die Jacobi-Matrix. Die Linearisierung beschreibt das Verhalten für kleine
+Abweichungen; wie weit man ihr trauen darf, klärt Kapitel~\ref{kap:lyapunov}.
+
+\begin{beispiel}[Pendel]\label{bsp:pendel}
+$\ddot\varphi=-\frac gl\sin\varphi-d\,\dot\varphi$ mit $x_1=\varphi$, $x_2=\dot\varphi$:
+$\bm f=\big(x_2,\ -\frac gl\sin x_1-dx_2\big)^\top$. Ruhelagen: $x_2=0$ und
+$\sin x_1=0$, also $x_1=0$ (unten) und $x_1=\pi$ (oben). Jacobi-Matrix:
+\[ \bm A=\begin{pmatrix}0&1\\-\frac gl\cos x_1&-d\end{pmatrix},\qquad
+\bm A_{\text{unten}}=\begin{pmatrix}0&1\\-\frac gl&-d\end{pmatrix},\qquad
+\bm A_{\text{oben}}=\begin{pmatrix}0&1\\\frac gl&-d\end{pmatrix}. \]
+Unten ist $\det\bm A=g/l>0$ und $\spur\bm A=-d<0$: stabil. Oben ist $\det\bm A=-g/l<0$:
+ein Sattelpunkt, also instabil.
+\end{beispiel}
+
+\begin{beispiel}[Drohne im Schwebeflug]\label{bsp:drohne}
+Wir betrachten die Suchdrohne in einer senkrechten Ebene: Position $x$, Höhe $z$, Neigung
+$\theta$ (positiv nach rechts), Masse $m$, Trägheitsmoment $J$. Die Rotoren erzeugen zusammen den
+Schub $F$ entlang der Hochachse der Drohne und durch unterschiedliche Drehzahlen das Moment $M$.
+
+\begin{center}
+\begin{tikzpicture}[>={Stealth[length=2.4mm]}]
+  \draw[->,haupt!70] (-3.4,-1.3) -- (-2.3,-1.3) node[right,font=\small] {$x$};
+  \draw[->,haupt!70] (-3.4,-1.3) -- (-3.4,-0.2) node[above,font=\small] {$z$};
+  \draw[dashed,gray] (0,0) -- (0,2.1);
+  \begin{scope}[rotate=-25]
+    \draw[haupt,line width=2pt] (-1.5,0) -- (1.5,0);
+    \foreach \s in {-1.5,1.5} {
+      \draw[haupt,line width=1.2pt] (\s,0) -- (\s,0.28);
+      \draw[tuerkis,line width=1.6pt] (\s-0.5,0.28) -- (\s+0.5,0.28);
+    }
+    \draw[pfeil,akzent] (0,0) -- (0,1.9) node[right=2pt,font=\small] {$F$};
+  \end{scope}
+  \draw[pfeil,rot] (0,0) -- (0,-1.25) node[right,font=\small] {$mg$};
+  \draw[->,haupt] (0,1.3) arc[start angle=90,end angle=65,radius=1.3];
+  \node[font=\small] at (0.35,1.6) {$\theta$};
+  \fill[haupt] (0,0) circle (2.2pt);
+\end{tikzpicture}
+\end{center}
+
+\[ m\ddot x=F\sin\theta,\qquad m\ddot z=F\cos\theta-mg,\qquad J\ddot\theta=M. \]
+In der Ruhelage schwebt die Drohne: $\theta_R=0$, $F_R=mg$, $M_R=0$, an einer beliebigen Stelle
+$(x_R,z_R)$. Mit $F=mg+\tilde F$ und für kleine Neigung liefert die Linearisierung
+\[ \ddot{\tilde x}=g\,\theta,\qquad \ddot{\tilde z}=\frac{\tilde F}{m},\qquad \ddot\theta=\frac MJ. \]
+Höhe und waagrechte Bewegung sind entkoppelt. Die Höhe ist ein Doppelintegrator, die waagrechte
+Bewegung eine Kette aus vier Integratoren von $M$ nach $x$. Alle sechs Eigenwerte sind null; schon
+eine kleine bleibende Neigung lässt die Drohne immer schneller wegdriften. Regelt ein schneller innerer Regler
+die Neigung, kann man $\theta$ als Eingang ansehen, und auch waagrecht bleibt ein Doppelintegrator
+übrig. Bei $\theta=10^\circ$ ist der Fehler der Näherung noch klein: Beim Halten der Höhe ist die exakte Beschleunigung
+$g\tan\theta=1.73\,\text{m/s}^2$, die linearisierte $g\theta=1.71\,\text{m/s}^2$.
+\end{beispiel}
+
+% =====================================================================
+\chapter{Die Phasenebene}\index{phasenebene@Phasenebene}
+% =====================================================================
+
+Systeme zweiter Ordnung haben einen großen Vorteil: Man kann ihr gesamtes Verhalten in
+einem Bild darstellen. Statt $x_1(t)$ und $x_2(t)$ getrennt über der Zeit aufzutragen,
+zeichnet man die Kurve $\big(x_1(t),x_2(t)\big)$ in der \textbf{Phasenebene}\index{phasenebene@Phasenebene}. Die Zeit
+wird zum Kurvenparameter, und eine Schar solcher \textbf{Trajektorien} heißt
+\textbf{Phasenportrait}\index{phasenportrait@Phasenportrait}.
+
+\section{Richtungsfeld und Isoklinen}
+
+In jedem Punkt der Ebene gibt $\bm f(\x)$ die Richtung und Geschwindigkeit an, mit der
+eine Trajektorie dort weiterläuft; die Trajektorie berührt das Vektorfeld tangential.
+Die Steigung der Trajektorie ist
+\[ \frac{dx_2}{dx_1}=\frac{\dot x_2}{\dot x_1}=\frac{f_2(x_1,x_2)}{f_1(x_1,x_2)}. \]
+Eine \textbf{Isokline}\index{isokline@Isokline} ist eine Kurve, auf der diese Steigung konstant ist. Zeichnet man
+einige Isoklinen und auf ihnen kurze Striche der jeweiligen Steigung, kann man
+Trajektorien von Hand skizzieren.
+
+\begin{beispiel}[Isoklinen des ungedämpften Oszillators]
+$\dot x_1=x_2$, $\dot x_2=-x_1$: Steigung $dx_2/dx_1=-x_1/x_2$. Die Isokline zur Steigung
+$m$ ist $x_2=-x_1/m$, eine Gerade durch den Ursprung. Die Trajektorien stehen senkrecht auf
+diesen Geraden; das sind Kreise. Tatsächlich ergibt die Trennung der Variablen
+$x_2\,dx_2=-x_1\,dx_1$, also $x_1^2+x_2^2=\text{const}$.
+\end{beispiel}
+
+\section{Klassifikation singulärer Punkte}
+
+Ruhelagen heißen in der Phasenebene auch singuläre Punkte, weil dort $\bm f=\bm0$ ist
+und die Steigung unbestimmt wird. Bei einem linearen System $\dot\x=\bm A\x$ bestimmen
+die Eigenwerte von $\bm A$ vollständig, wie die Trajektorien um den Ursprung verlaufen.
+
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Eigenwerte $\lambda_{1,2}$ & Typ\\\midrule
+reell, beide $<0$ / beide $>0$ & stabiler / instabiler Knoten\\
+reell, verschiedene Vorzeichen & Sattelpunkt (instabil)\\
+konj.\ komplex, $\mathrm{Re}<0$ / $\mathrm{Re}>0$ & stabiler / instabiler Strudel (Fokus)\\
+rein imaginär & Wirbel (Zentrum)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Bei reellen Eigenwerten laufen die Trajektorien entlang der Eigenvektoren; beim Knoten
+schmiegen sie sich an die \glqq langsame\grqq{} Eigenrichtung an, beim Sattel kommen sie
+entlang der stabilen Richtung herein und entlang der instabilen wieder heraus. Komplexe
+Eigenwerte erzeugen Drehungen: Der Realteil bestimmt, ob sie sich nach innen oder außen
+winden. Abbildung~\ref{fig:phasenportraits} zeigt die vier Grundtypen.
+
+\begin{figure}[htbp]
+\centering
+\pgfplotsset{pp/.style={phase,scale only axis,width=7.2cm,height=7.2cm,xmin=-3,xmax=3,ymin=-3,ymax=3,
+  xtick=\empty,ytick=\empty,xlabel={},ylabel={},title style={font=\small}}}
+\begin{tikzpicture}
+\begin{axis}[pp,title={Stabiler Knoten, $\lambda=-1,-2$}]
+  \addplot[quiver={u=\thisrow{u},v=\thisrow{v}},gray!45,-{Stealth[length=1.3mm]},line width=0.4pt]
+    table[x=x,y=y]{daten/pq_knoten.dat};
+  \addplot[haupt] table[x=x,y=y]{daten/pp_knoten.dat};
+\end{axis}
+\end{tikzpicture}\hspace{8mm}
+\begin{tikzpicture}
+\begin{axis}[pp,title={Sattelpunkt, $\lambda=\pm1.12$}]
+  \addplot[quiver={u=\thisrow{u},v=\thisrow{v}},gray!45,-{Stealth[length=1.3mm]},line width=0.4pt]
+    table[x=x,y=y]{daten/pq_sattel.dat};
+  \addplot[haupt] table[x=x,y=y]{daten/pp_sattel.dat};
+\end{axis}
+\end{tikzpicture}\\[8pt]
+\begin{tikzpicture}
+\begin{axis}[pp,title={Stabiler Strudel, $\lambda=-0.3\pm j$}]
+  \addplot[quiver={u=\thisrow{u},v=\thisrow{v}},gray!45,-{Stealth[length=1.3mm]},line width=0.4pt]
+    table[x=x,y=y]{daten/pq_strudel.dat};
+  \addplot[haupt] table[x=x,y=y]{daten/pp_strudel.dat};
+\end{axis}
+\end{tikzpicture}\hspace{8mm}
+\begin{tikzpicture}
+\begin{axis}[pp,title={Wirbel (Zentrum), $\lambda=\pm j$}]
+  \addplot[quiver={u=\thisrow{u},v=\thisrow{v}},gray!45,-{Stealth[length=1.3mm]},line width=0.4pt]
+    table[x=x,y=y]{daten/pq_zentrum.dat};
+  \addplot[haupt] table[x=x,y=y]{daten/pp_zentrum.dat};
+\end{axis}
+\end{tikzpicture}
+\caption{Phasenportraits der vier Grundtypen linearer Systeme zweiter Ordnung. Die grauen
+Pfeile zeigen das (normierte) Richtungsfeld, die blauen Kurven simulierte Trajektorien.}
+\label{fig:phasenportraits}
+\end{figure}
+
+\paragraph{Spur und Determinante.} Die Eigenwerte einer $2\times2$-Matrix sind
+\[ \lambda_{1,2}=\tfrac12\Big(\spur\bm A\pm\sqrt{\spur^2\bm A-4\det\bm A}\Big), \]
+mit $\lambda_1\lambda_2=\det\bm A$ und $\lambda_1+\lambda_2=\spur\bm A$. Daraus liest man den
+Typ ab, ohne die Eigenwerte auszurechnen (Abbildung~\ref{fig:spurdet}):
+\begin{itemize}
+\item $\det\bm A<0$: Eigenwerte reell mit verschiedenem Vorzeichen, also Sattel.
+\item $\det\bm A>0$ und $\spur\bm A<0$: stabil (Knoten oder Strudel).
+\item $\spur^2\bm A-4\det\bm A<0$: komplexe Eigenwerte, also Strudel bzw.\ Wirbel.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.95]
+  \fill[rot!14] (-4,0) rectangle (4,-1.4);
+  \fill[gruen!20] (-4,0) -- plot[domain=-4:0,samples=40] (\x,{\x*\x/4}) -- cycle;
+  \fill[gruen!8] plot[domain=-4:0,samples=40] (\x,{\x*\x/4}) -- (0,4) -- cycle;
+  \fill[rot!5] plot[domain=0:4,samples=40] (\x,{\x*\x/4}) -- (0,4) -- cycle;
+  \fill[rot!10] plot[domain=0:4,samples=40] (\x,{\x*\x/4}) -- (4,0) -- cycle;
+  \draw[-{Stealth},line width=0.8pt] (-4.2,0) -- (4.4,0) node[right] {$\spur\bm A$};
+  \draw[-{Stealth},line width=0.8pt] (0,-1.5) -- (0,4.4) node[above] {$\det\bm A$};
+  \draw[akzent,line width=1.2pt,domain=-4:4,samples=60] plot (\x,{\x*\x/4});
+  \node[akzent!80!black,font=\scriptsize,anchor=west] at (4.05,3.9) {$\spur^2=4\det$};
+  \node[font=\small] at (0,-0.75) {Sattel};
+  \node[font=\small,align=center] at (-3.2,0.85) {stabiler\\Knoten};
+  \node[font=\small,align=center] at (-1.15,2.6) {stabiler\\Strudel};
+  \node[font=\small,align=center] at (1.15,2.6) {instabiler\\Strudel};
+  \node[font=\small,align=center] at (3.2,0.85) {instabiler\\Knoten};
+  \node[font=\scriptsize,fill=white,inner sep=1pt] at (0.55,3.9) {Wirbel};
+\end{tikzpicture}
+\caption{Typ des singulären Punkts in der Spur-Determinanten-Ebene. Unterhalb der Parabel
+liegen reelle, oberhalb komplexe Eigenwerte. Wirbel gibt es nur auf der positiven
+$\det$-Achse.}
+\label{fig:spurdet}
+\end{figure}
+
+\paragraph{Nichtlineare Systeme.} Nahe einer Ruhelage sieht das Phasenportrait eines
+nichtlinearen Systems qualitativ so aus wie das seiner Linearisierung (Satz von
+Hartman-Grobman). Die einzige Ausnahme sind Zentren: Hier entscheiden die
+nichtlinearen Terme, ob die Kreise sich tatsächlich schließen oder langsam nach innen
+oder außen laufen. Beim Pendel aus Beispiel~\ref{bsp:pendel} sieht man unten einen
+Strudel, oben einen Sattel (Abbildung~\ref{fig:pendel} in Kapitel~\ref{kap:lyapunov}).
+
+\begin{beispiel}[In kürzester Zeit ans Ziel]\label{bsp:zeitoptimal}
+Die Suchdrohne soll so schnell wie möglich zu einem Punkt fliegen und dort stehen bleiben. Wegen der
+begrenzten Neigung ist ihre Beschleunigung beschränkt. Normiert ist das der Doppelintegrator
+\[ \dot x_1=x_2,\qquad\dot x_2=u,\qquad|u|\le1. \]
+Am schnellsten ist man mit voller Beschleunigung und anschließend voller Bremsung, also nur mit
+$u=\pm1$ (die Begründung liefert Teil~VII). Bei konstantem $u$ folgt aus $dx_1/dx_2=x_2/u$
+\[ x_1=\frac{x_2^2}{2u}+\text{const}, \]
+zwei Scharen von Parabeln: nach rechts geöffnet für $u=+1$, nach links für $u=-1$. Nur zwei
+Parabeläste führen in den Ursprung. Zusammen bilden sie die \textbf{Umschaltkurve}\index{umschaltkurve@Umschaltkurve}
+\[ x_1=-\tfrac12x_2|x_2|. \]
+Rechts von ihr wählt man $u=-1$, links von ihr $u=+1$. Erreicht man die Kurve, schaltet man einmal um und
+läuft auf ihr ins Ziel.
+
+Vom Start $(2,0)$ gilt zuerst $x_1=2-x_2^2/2$. Der Schnittpunkt mit dem Ast $x_1=x_2^2/2$ liegt bei
+$x_1=1$, $x_2=-\sqrt2$: Auf halbem Weg wird gebremst. Jede Phase dauert $\sqrt2$, zusammen
+$2\sqrt2\approx2.83$.
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[phase,scale only axis,width=8.6cm,height=5.4cm,xmin=-3,xmax=3,ymin=-2.2,ymax=2.2,
+    axis equal image=false,xtick={-2,-1},ytick={-1,1},clip=true]
+  \foreach \c in {-4,-3,-2,-1,1,2} {
+    \addplot[haupt!60,line width=0.6pt,domain=-2.2:2.2,samples=50,variable=\t] ({\c+\t*\t/2},{\t});
+    \addplot[akzent!70,line width=0.6pt,domain=-2.2:2.2,samples=50,variable=\t] ({-\c-\t*\t/2},{\t});
+  }
+  \addplot[gray!70!black,dashed,line width=1.1pt,domain=-2.2:2.2,samples=80,variable=\t] ({-0.5*\t*abs(\t)},{\t});
+  \addplot[rot,line width=1.6pt,domain=-1.4142:0,samples=40,variable=\t] ({2-\t*\t/2},{\t});
+  \addplot[rot,line width=1.6pt,domain=-1.4142:0,samples=40,variable=\t] ({\t*\t/2},{\t});
+  \addplot[only marks,mark=*,mark size=2pt,rot] coordinates {(2,0)(1,-1.4142)};
+  \node[rot,font=\scriptsize,fill=white,inner sep=1pt,anchor=south west] at (axis cs:2.05,0.08) {$(2,0)$};
+  \node[haupt,font=\scriptsize,fill=white,inner sep=1pt] at (axis cs:-2.2,-1.2) {$u=+1$};
+  \node[akzent!80!black,font=\scriptsize,fill=white,inner sep=1pt] at (axis cs:2.2,1.2) {$u=-1$};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+Blau und grün: Parabelscharen für $u=+1$ und $u=-1$. Gestrichelt: Umschaltkurve. Rot: Weg von $(2,0)$
+ins Ziel.
+\end{beispiel}
+
+\begin{beispiel}[Pneumatischer Schlitten mit Schaltventilen]
+Ein Schlitten wird von einem Pneumatikzylinder bewegt. Zwei Schaltventile belüften
+entweder die linke oder die rechte Kammer; Zwischenstellungen gibt es nicht. Die Kraft
+ist also $\pm F$, und die Dichtungen bremsen viskos. Normiert lautet das Modell
+\[ \dot x_1=x_2,\qquad \dot x_2=-\delta x_2+a\,u,\qquad u\in\{-1,+1\}, \]
+hier mit $\delta=0.5$ und $a=1$. Bei konstantem $u$ strebt die Geschwindigkeit gegen den
+Endwert $au/\delta=\pm2$. Die Trajektorien erhält man aus
+$dx_1/dx_2=x_2/(au-\delta x_2)$ durch Trennung der Variablen:
+\[ x_1=-\frac{x_2}{\delta}-\frac{au}{\delta^2}\ln|au-\delta x_2|+\text{const}. \]
+Wegen der Reibung sind das keine Parabeln mehr, sondern Kurven, die sich asymptotisch an die Geraden
+$x_2=\pm2$ anschmiegen (Abbildung unten links).
+
+Zur Positionierung auf $x_1=0$ schaltet ein einfacher Regler nach der Position,
+$u=-\sign(x_1)$. Die Trajektorie setzt sich dann aus Stücken beider Kurvenscharen
+zusammen und schlägt um den Sollwert hin und her: Die Reibung lässt die Schwingung nur
+langsam abklingen, und nahe dem Ziel schaltet das Ventil immer schneller. Schaltet man
+stattdessen an der geneigten Geraden $x_1+0.8x_2=0$, also $u=-\sign(x_1+0.8x_2)$, wird
+früher gebremst. Die Trajektorie trifft die Schaltgerade und läuft dann \emph{auf} ihr in
+den Ursprung, während das Ventil schnell hin- und herschaltet. Diese Idee wird in
+Kapitel~\ref{kap:smc} zur Sliding-Mode-Regelung ausgebaut.
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[phase,scale only axis,width=6.2cm,height=5cm,xmin=-3,xmax=3,ymin=-2.4,ymax=2.4,
+    axis equal image=false,xtick=\empty,ytick=\empty,every axis plot/.append style={line width=0.7pt}]
+  \foreach \c in {-4,-2.5,-1,0.5,2} {
+    \addplot[haupt,domain=-2.3:1.95,samples=60,variable=\t] ({\c+1-2*\t-4*ln(1-0.5*\t)},{\t});
+    \addplot[akzent,domain=-1.95:2.3,samples=60,variable=\t] ({-\c-1-2*\t+4*ln(1+0.5*\t)},{\t});
+  }
+  \addplot[gray,dashed,line width=0.5pt] coordinates {(-3,2)(3,2)};
+  \addplot[gray,dashed,line width=0.5pt] coordinates {(-3,-2)(3,-2)};
+  \node[haupt,font=\scriptsize,fill=white,inner sep=1pt] at (axis cs:-1.9,-1.55) {$u=+1$};
+  \node[akzent!80!black,font=\scriptsize,fill=white,inner sep=1pt] at (axis cs:1.9,1.55) {$u=-1$};
+\end{axis}
+\end{tikzpicture}\hspace{4mm}
+\begin{tikzpicture}
+\begin{axis}[phase,scale only axis,width=6.2cm,height=5cm,xmin=-1,xmax=2.2,ymin=-1.5,ymax=1,
+    axis equal image=false,xtick={1,2},ytick={-1,1},legend style={at={(1.12,1.16)},anchor=north east},
+    legend style={font=\scriptsize}]
+  \addplot[haupt,line width=0.8pt] table[x=x1a,y=x2a]{daten/schlitten.dat};
+  \addlegendentry{$u=-\sign(x_1)$}
+  \addplot[akzent,line width=1.3pt] table[x=x1b,y=x2b]{daten/schlitten.dat};
+  \addlegendentry{$u=-\sign(x_1+0.8x_2)$}
+  \addplot[gray,dashed,line width=0.6pt,domain=-1:2.2] {-x/0.8};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+Links: Trajektorienscharen für beide Ventilstellungen. Rechts: Start bei $x_1=2$ in Ruhe.
+Mit Schaltung nach der Position (blau) pendelt der Schlitten lange um das Ziel; mit
+geneigter Schaltgerade (gestrichelt) gleitet er nach einem Umschalten direkt hinein.
+\end{beispiel}
+
+% =====================================================================
+\chapter{Grenzzyklen}\label{kap:grenzzyklen}\index{grenzzyklen@Grenzzyklen}
+% =====================================================================
+
+\begin{definition}[Grenzzyklus]
+Ein Grenzzyklus ist eine \emph{isolierte} geschlossene Trajektorie: In einer Umgebung gibt
+es keine weitere geschlossene Trajektorie. Er heißt
+\begin{itemize}
+\item \textbf{stabil}\index{stabil}, wenn benachbarte Trajektorien von innen und außen auf ihn zulaufen,
+\item \textbf{semistabil}\index{semistabil}, wenn das nur von einer Seite gilt,
+\item \textbf{instabil}\index{instabil}, wenn sie sich auf beiden Seiten von ihm entfernen.
+\end{itemize}
+\end{definition}
+
+Das Wort \glqq isoliert\grqq{} grenzt Grenzzyklen von den geschlossenen Bahnen eines
+linearen Zentrums ab, die dicht nebeneinander liegen. Ein stabiler Grenzzyklus ist eine
+Dauerschwingung mit fester Amplitude und Frequenz, unabhängig vom Anfangswert. Erwünscht
+ist das in Oszillatoren und Taktgebern; unerwünscht als Regelschwingung durch Reibung oder
+Stellgrößenbegrenzung.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[phase,scale only axis,width=5.6cm,height=6cm,xmin=-4.2,xmax=4.2,ymin=-4.5,ymax=4.5]
+  \addplot[haupt] table[x=x,y=y]{daten/vdp_phase.dat};
+  \addplot[akzent,line width=1.6pt] table[x=x,y=y]{daten/ea_zyklus.dat};
+\end{axis}
+\end{tikzpicture}\hspace{4mm}
+\begin{tikzpicture}
+\begin{axis}[halb,scale only axis,width=7.2cm,height=6cm,xlabel={$t$},ylabel={$x_1(t)$},xmin=0,xmax=30,ymin=-2.6,ymax=2.6]
+  \addplot[haupt,line width=0.9pt] table[x=t,y=x1]{daten/vdp_zeit.dat};
+  \addplot[gray,dashed,line width=0.5pt] coordinates {(0,2)(30,2)};
+  \addplot[gray,dashed,line width=0.5pt] coordinates {(0,-2)(30,-2)};
+\end{axis}
+\end{tikzpicture}
+\caption{Van-der-Pol-Oszillator mit $\varepsilon=1$. Links: Trajektorien von innen und
+außen laufen auf den Grenzzyklus (grün). Rechts: Von $x_0=(0.1,0)$ aus wächst die
+Schwingung bis zur Amplitude von etwa 2.}
+\label{fig:vdp}
+\end{figure}
+
+\section{Nachweis über Polarkoordinaten}
+
+Kreisförmige Grenzzyklen findet man am leichtesten in Polarkoordinaten. Mit
+$r^2=x_1^2+x_2^2$ und $\tan\varphi=x_2/x_1$ gilt durch Ableiten
+\[ r\dot r=x_1\dot x_1+x_2\dot x_2,\qquad \dot\varphi=\frac{x_1\dot x_2-x_2\dot x_1}{r^2}. \]
+Wechselt $\dot r$ bei einem Radius $r^*$ das Vorzeichen, liegt dort ein Grenzzyklus.
+Ist $\dot r>0$ innen und $\dot r<0$ außen, wird $r^*$ von beiden Seiten angezogen: Der
+Grenzzyklus ist stabil.
+
+\begin{beispiel}[Kreisförmiger Grenzzyklus]
+$\dot x_1=x_2+x_1(1-x_1^2-x_2^2)$, $\dot x_2=-x_1+x_2(1-x_1^2-x_2^2)$. Einsetzen:
+\[ r\dot r=x_1x_2+x_1^2(1-r^2)-x_1x_2+x_2^2(1-r^2)=r^2(1-r^2)\ \Rightarrow\ \dot r=r(1-r^2), \]
+\[ \dot\varphi=\frac{-x_1^2-x_2^2}{r^2}=-1. \]
+Die Trajektorien drehen mit konstanter Winkelgeschwindigkeit im Uhrzeigersinn, während
+$r$ der skalaren Gleichung $\dot r=r(1-r^2)$ folgt. Diese hat Ruhelagen bei $r=0$ und
+$r=1$; für $0<r<1$ ist $\dot r>0$, für $r>1$ ist $\dot r<0$. Der Einheitskreis ist ein
+stabiler Grenzzyklus.
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,width=7.5cm,height=4.4cm,xlabel={$r$},ylabel={$\dot r$},xmin=0,xmax=1.5,
+    ymin=-1.9,ymax=0.6,axis lines=middle,xlabel style={anchor=west},ylabel style={anchor=south}]
+  \addplot[haupt,domain=0:1.5,samples=80] {x*(1-x^2)};
+  \draw[-{Stealth},akzent,line width=1.2pt] (axis cs:0.25,0.08) -- (axis cs:0.75,0.08);
+  \draw[-{Stealth},akzent,line width=1.2pt] (axis cs:1.45,0.08) -- (axis cs:1.12,0.08);
+  \fill[akzent] (axis cs:1,0) circle (2.5pt);
+\end{axis}
+\end{tikzpicture}
+\end{center}
+\end{beispiel}
+
+\section{Existenz und Nichtexistenz}
+
+Meist lassen sich Grenzzyklen nicht explizit ausrechnen. Die folgenden Sätze erlauben
+trotzdem Aussagen, ob es welche gibt.
+
+\begin{satz}[Poincaré-Bendixson]
+Sei $G$ ein abgeschlossenes, beschränktes Gebiet der Phasenebene, das keine Ruhelage oder
+nur instabile Ruhelagen (Eigenwerte mit positivem Realteil) enthält. Bleibt jede in $G$
+startende Trajektorie für alle Zeit in $G$, so enthält $G$ eine periodische
+Grenzschwingung.
+\end{satz}
+
+Die Idee: Eine Trajektorie, die $G$ nie verlässt, aber auch zu keiner Ruhelage laufen
+kann, muss sich irgendwann einer geschlossenen Bahn annähern. Praktisch sucht man ein
+Ringgebiet, an dessen äußerem Rand das Vektorfeld nach innen und an dessen innerem Rand es
+nach außen zeigt. Im Beispiel oben ist das jeder Ring $r_1\le r\le r_2$ mit $r_1<1<r_2$.
+Der Satz gilt nur in der Ebene (Ordnung zwei); in höheren Dimensionen sind auch chaotische
+Bahnen möglich.
+
+\begin{satz}[Bendixson-Kriterium, Nichtexistenz]
+Ist die Divergenz
+\[ \frac{\partial f_1}{\partial x_1}+\frac{\partial f_2}{\partial x_2} \]
+in einem einfach zusammenhängenden Gebiet nicht identisch null und wechselt dort nicht das
+Vorzeichen, so liegt in diesem Gebiet kein Grenzzyklus.
+\end{satz}
+
+Die Divergenz misst, ob das Vektorfeld Flächen aufbläht oder schrumpfen lässt. Eine
+geschlossene Bahn umschließt eine Fläche, die nach einem Umlauf wieder dieselbe sein muss;
+das ist unmöglich, wenn das Vektorfeld Flächen überall schrumpfen lässt.
+
+\begin{beispiel}[Gedämpfter Schwinger mit nichtlinearer Feder]
+$\dot x_1=x_2$, $\dot x_2=-c(x_1)-dx_2$ mit $d>0$. Divergenz: $0+(-d)=-d<0$ überall.
+Also gibt es keinen Grenzzyklus, egal wie die Federkennlinie $c$ aussieht. Beim
+Van-der-Pol-Oszillator ist die Divergenz dagegen $\varepsilon(1-x_1^2)$; sie wechselt bei
+$|x_1|=1$ das Vorzeichen, und das Kriterium schließt nichts aus.
+\end{beispiel}
+
+\begin{satz}[Indexsatz nach Poincaré]
+Umschließt ein Grenzzyklus $r$ Ruhelagen, davon $s$ Sattelpunkte, so gilt $r-s=s+1$, also
+$r=2s+1$. Insbesondere umschließt jeder Grenzzyklus mindestens eine Ruhelage.
+\end{satz}
+
+Damit kann man Kandidaten schnell aussortieren: Eine geschlossene Kurve, die nur einen
+Sattel oder gar keine Ruhelage umschließt, kann kein Grenzzyklus sein.
+
+\section{Amplitude bei schwach nichtlinearen Systemen}
+
+Viele Oszillatoren sind \glqq fast linear\grqq:
+\[ \dot x_1=x_2,\qquad \dot x_2=-\omega^2x_1+\varepsilon f(x_1,x_2),\qquad \varepsilon\ \text{klein}. \]
+Für $\varepsilon=0$ ist die Lösung eine harmonische Schwingung $x_1=A\sin\varphi$,
+$x_2=A\omega\cos\varphi$ mit $\varphi=\omega t$. Für kleines $\varepsilon$ setzt man
+$x_1=r\sin\varphi$, $x_2=r\omega\cos\varphi$ mit langsam veränderlichem $r$ an. Einsetzen
+und Auflösen liefert
+\[ \dot r=\frac{\varepsilon}{\omega}f(r\sin\varphi,r\omega\cos\varphi)\cos\varphi. \]
+Eine periodische Lösung muss nach einem Umlauf zum selben Radius zurückkehren,
+$r(2\pi)-r(0)=0$. Weil $r$ sich während eines Umlaufs kaum ändert, setzt man $r\approx A$
+konstant und erhält die Bestimmungsgleichung für die Amplitude
+\begin{equation}\label{eq:amplitude}
+\int_0^{2\pi}f(A\sin\varphi,A\omega\cos\varphi)\cos\varphi\,d\varphi=0.
+\end{equation}
+Der Grenzzyklus ist für kleines $\varepsilon>0$ \textbf{stabil}\index{stabil}, wenn entlang der
+Grenzzyklus-Lösung $(x_1^l,x_2^l)$ gilt
+\[ \int_0^{2\pi/\omega}\frac{\partial f}{\partial x_2}\big(x_1^l(t),x_2^l(t)\big)\,dt<0. \]
+Anschaulich wirkt $\partial f/\partial x_2$ wie eine Dämpfung; im Mittel über eine
+Periode muss sie positiv (also $\partial f/\partial x_2$ negativ) sein.
+
+\begin{beispiel}[Amplitude des Van-der-Pol-Oszillators]
+Hier ist $\omega=1$ und $f=(1-x_1^2)x_2$. Einsetzen in \eqref{eq:amplitude}:
+\[ \int_0^{2\pi}(1-A^2\sin^2\varphi)\,A\cos^2\varphi\,d\varphi
+   =A\Big(\pi-A^2\frac{\pi}{4}\Big)=0. \]
+Dabei wurde $\int\cos^2=\pi$ und $\int\sin^2\cos^2=\pi/4$ benutzt. Neben $A=0$ ergibt sich
+$A=2$, unabhängig von $\varepsilon$ (in erster Näherung). Stabilität: Mit
+$\partial f/\partial x_2=1-x_1^2$ und $x_1^l=2\sin t$ ist
+\[ \int_0^{2\pi}(1-4\sin^2t)\,dt=2\pi-4\pi=-2\pi<0. \]
+Der Grenzzyklus ist stabil. Abbildung~\ref{fig:vdp} bestätigt die Amplitude 2 sogar für
+$\varepsilon=1$.
+\end{beispiel}
+
+% =====================================================================
+\chapter{Stabilität nach Lyapunov}\label{kap:lyapunov}\index{stabilitaet nach lyapunov@Stabilität nach Lyapunov}
+% =====================================================================
+
+Was heißt eigentlich \glqq stabil\grqq? Bei linearen Systemen genügt der Blick auf die
+Eigenwerte. Bei nichtlinearen Systemen braucht man eine sorgfältigere Definition und
+Werkzeuge, die ohne Lösung der Differentialgleichung auskommen. Beides geht auf den
+russischen Mathematiker A.\,M.\ Lyapunov (1892) zurück.
+
+\section{Stabilitätsbegriffe}
+
+Wir betrachten die Ruhelage $\x_R=\bm0$ von $\dot\x=\bm f(\x)$.
+
+\begin{definition}[Stabilität]
+Die Ruhelage heißt
+\begin{itemize}
+\item \textbf{stabil}\index{stabil} (im Sinne von Lyapunov), wenn
+  $\forall\varepsilon>0\ \exists\delta>0:\ \|\x_0\|<\delta\Rightarrow\|\x(t)\|<\varepsilon\ \forall t\ge0$;
+\item \textbf{attraktiv}\index{attraktiv}, wenn $\x(t)\to\bm0$ für alle $\x_0$ aus einer Umgebung;
+\item \textbf{asymptotisch stabil}\index{asymptotisch stabil}, wenn sie stabil und attraktiv ist;
+\item \textbf{exponentiell stabil}\index{exponentiell stabil}, wenn $\|\x(t)\|\le\alpha\|\x_0\|e^{-\lambda t}$ mit $\alpha,\lambda>0$;
+\item \textbf{global} (im Großen) asymptotisch stabil, wenn die Eigenschaft für alle
+  $\x_0\in\R^n$ gilt.
+\end{itemize}
+\end{definition}
+
+Stabilität heißt: Kleine Auslenkungen bleiben klein. Zu jeder noch so engen
+Toleranz $\varepsilon$ gibt es einen Startbereich $\delta$, aus dem die Lösung
+diese Toleranz nie verlässt (Abbildung~\ref{fig:epsdelta}). Ein ungedämpftes Pendel ist
+stabil, aber nicht asymptotisch stabil: Es schwingt ewig, aber nur so weit, wie es
+angestoßen wurde. Attraktivität allein genügt nicht, denn eine Lösung könnte erst einen
+weiten Umweg machen und dann zurückkehren.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.9]
+  \draw[haupt,line width=0.8pt,dashed] (0,0) circle (2.4);
+  \draw[akzent,line width=0.8pt,dashed] (0,0) circle (0.8);
+  \fill (0,0) circle (1.5pt);
+  \node[haupt,font=\small] at (1.9,2.0) {$\varepsilon$};
+  \node[akzent!80!black,font=\small] at (0.75,0.75) {$\delta$};
+  \draw[line width=0.9pt,-{Stealth},tuerkis,smooth] plot coordinates {(0.55,-0.35)(1.2,-0.9)(1.7,-0.2)(1.3,0.9)(0.2,1.3)(-0.8,0.6)(-0.9,-0.4)(-0.3,-0.7)(0.15,-0.2)};
+  \fill[tuerkis] (0.55,-0.35) circle (1.6pt) node[below left,font=\scriptsize] {$\x_0$};
+  \draw[-{Stealth},line width=0.4pt] (-3,0) -- (3,0) node[right,font=\small] {$x_1$};
+  \draw[-{Stealth},line width=0.4pt] (0,-2.8) -- (0,2.9) node[above,font=\small] {$x_2$};
+\end{tikzpicture}
+\caption{Stabilität im Sinne von Lyapunov: Jede Trajektorie, die im $\delta$-Kreis startet,
+bleibt im $\varepsilon$-Kreis. Läuft sie zusätzlich in den Ursprung, ist die Ruhelage
+asymptotisch stabil.}
+\label{fig:epsdelta}
+\end{figure}
+
+\begin{merke}
+Globale asymptotische Stabilität ist nur möglich, wenn es keine weitere Ruhelage gibt:
+Eine in einer anderen Ruhelage startende Lösung bleibt dort und konvergiert nie gegen
+$\bm0$.
+\end{merke}
+
+\section{Indirekte Methode: Stabilität in erster Näherung}
+
+Die erste Methode Lyapunovs überträgt die Eigenwertbedingung linearer Systeme auf die
+Linearisierung.
+
+\begin{satz}[Indirekte Methode]
+Sei $\bm A$ die Jacobi-Matrix in der Ruhelage.
+\begin{itemize}
+\item Haben alle Eigenwerte von $\bm A$ negativen Realteil, ist die Ruhelage lokal
+  (exponentiell) asymptotisch stabil.
+\item Hat mindestens ein Eigenwert positiven Realteil, ist sie instabil.
+\item Liegt ein Eigenwert auf der imaginären Achse und keiner rechts davon, ist keine
+  Aussage möglich.
+\end{itemize}
+\end{satz}
+
+Im Grenzfall entscheiden die nichtlinearen Terme. $\dot x=-x^3$ und $\dot x=x^3$ haben
+beide die Linearisierung $\dot x=0$ mit Eigenwert 0; das erste System ist asymptotisch
+stabil, das zweite instabil. Außerdem sagt die indirekte Methode nichts darüber, \emph{wie
+groß} die Umgebung ist, in der die Stabilität gilt.
+
+\section{Direkte Methode}
+
+Die zweite (direkte) Methode kommt ohne Linearisierung aus. Ihre Idee stammt aus der
+Physik: Ein System, dessen Energie ständig abnimmt, muss irgendwann in einem
+Energieminimum zur Ruhe kommen. Lyapunov hat die Energie durch eine abstrakte Funktion
+$V(\x)$ ersetzt.
+
+\begin{definition}[Lyapunov-Funktion]
+$V(\x)$ heißt positiv definit, wenn $V(\bm0)=0$ und $V(\x)>0$ für $\x\neq\bm0$.
+Ihre Ableitung entlang der Lösungen (Richtungsableitung, orbitale Ableitung) ist
+\[ \dot V(\x)=\frac{\partial V}{\partial\x}\,\bm f(\x)=\nabla V^\top\bm f(\x). \]
+\end{definition}
+
+Bemerkenswert ist, dass man für $\dot V$ die Lösung $\x(t)$ nicht kennen muss; es genügt
+das Vektorfeld $\bm f$. Geometrisch ist $\dot V<0$, wenn $\bm f$ überall in die Höhenlinien
+von $V$ hineinzeigt.
+
+\begin{satz}[Direkte Methode nach Lyapunov]
+Sei $V$ positiv definit in einer Umgebung von $\bm0$.
+\begin{itemize}
+\item $\dot V\le0$ (negativ semidefinit) $\Rightarrow$ die Ruhelage ist stabil.
+\item $\dot V<0$ für $\x\ne\bm0$ (negativ definit) $\Rightarrow$ asymptotisch stabil.
+\item Ist zusätzlich $V$ radial unbeschränkt ($V\to\infty$ für $\|\x\|\to\infty$) und
+  $\dot V<0$ auf ganz $\R^n\setminus\{\bm0\}$, dann ist die Ruhelage global asymptotisch stabil.
+\end{itemize}
+\end{satz}
+
+Die radiale Unbeschränktheit verhindert, dass Lösungen entlang von Höhenlinien, die sich
+nicht schließen, ins Unendliche entkommen.
+
+\paragraph{Invariant Set Theorem (LaSalle).} Oft findet man nur ein $V$ mit
+$\dot V\le0$. Das Pendel mit Reibung ist typisch: Seine Energie nimmt nur ab, solange es
+sich bewegt; in den Umkehrpunkten ist $\dot V=0$.
+
+\begin{satz}[LaSalle]
+Ist $\dot V\le0$ und enthält die Menge $\{\x:\dot V(\x)=0\}$ außer $\x=\bm0$ keine ganze
+Trajektorie, so ist die Ruhelage asymptotisch stabil.
+\end{satz}
+
+Die Lösung kann sich nicht dauerhaft in der Menge $\dot V=0$ aufhalten, also nimmt $V$
+immer wieder ab, bis $\bm0$ erreicht ist.
+
+\begin{beispiel}[Pendel mit Reibung]
+$\dot x_1=x_2$, $\dot x_2=-\frac gl\sin x_1-dx_2$. Energie (normiert):
+\[ V=\tfrac12x_2^2+\tfrac gl(1-\cos x_1),\qquad
+   \dot V=x_2\dot x_2+\tfrac gl\sin x_1\,\dot x_1=-dx_2^2\le0. \]
+$\dot V$ ist nur negativ semidefinit: Auf der ganzen $x_1$-Achse ($x_2=0$) ist $\dot V=0$.
+Dort ist aber $\dot x_2=-\frac gl\sin x_1\neq0$ für $0<|x_1|<\pi$; die Lösung verlässt
+die Achse sofort. Die einzige Trajektorie, die ganz in $\{\dot V=0\}$ bleibt, ist die
+Ruhelage. Nach LaSalle ist das Pendel unten asymptotisch stabil
+(Abbildung~\ref{fig:pendel}).
+\end{beispiel}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[phase,width=11cm,height=6.8cm,axis equal image=false,xmin=-3.3,xmax=3.3,ymin=-3.2,ymax=3.2,
+    xtick={-3.1416,0,3.1416},xticklabels={$-\pi$,$0$,$\pi$},ytick=\empty]
+  \addplot[gray!60,line width=0.6pt,dashed] table[x=x,y=y]{daten/pendel_hoehen.dat};
+  \addplot[haupt,line width=0.9pt] table[x=x,y=y]{daten/pendel_traj.dat};
+  \fill[akzent] (axis cs:0,0) circle (2.5pt);
+  \fill[rot] (axis cs:3.1416,0) circle (2.5pt);
+  \fill[rot] (axis cs:-3.1416,0) circle (2.5pt);
+\end{axis}
+\end{tikzpicture}
+\caption{Gedämpftes Pendel ($g/l=1$, $d=0.4$). Gestrichelt: Höhenlinien der Energie $V$.
+Die Trajektorien kreuzen sie nach innen, weil $V$ abnimmt. Rot: die instabilen Sattelpunkte
+$\pm\pi$ (Pendel oben).}
+\label{fig:pendel}
+\end{figure}
+
+\paragraph{Einzugsbereich.} Ist eine Ruhelage nur lokal asymptotisch stabil, will man
+wissen, aus welchem Gebiet heraus die Lösungen sicher konvergieren. Lyapunov-Funktionen
+liefern eine Abschätzung:
+
+\begin{satz}[Abschätzung des Einzugsbereichs]
+Ist $\dot V<0$ in $\Omega_c=\{\x:V(\x)<c\}$ (außer im Ursprung) und ist $\Omega_c$
+beschränkt, dann liegt $\Omega_c$ im Einzugsbereich der Ruhelage.
+\end{satz}
+
+Eine Lösung, die in $\Omega_c$ startet, kann die Höhenlinie $V=c$ nicht von innen
+überschreiten, weil $V$ abnimmt. Gesucht ist das größte $c$, für das die ganze Höhenlinie
+$V=c$ noch im Gebiet $\dot V<0$ liegt. Das Ergebnis ist immer konservativ: Der wahre
+Einzugsbereich ist größer, und eine andere Wahl von $V$ liefert eine andere Abschätzung.
+Ein ausführliches Beispiel folgt in Abschnitt~\ref{sec:lyapfinden}.
+
+\paragraph{Instabilität.} Auch Instabilität lässt sich mit einer Funktion $V$ nachweisen.
+
+\begin{satz}[Instabilitätstheorem]
+Gibt es eine Funktion $V$ mit $V(\bm0)=0$, die in beliebiger Nähe von $\bm0$ positive
+Werte annimmt, und ist $\dot V$ positiv definit, so ist die Ruhelage instabil.
+\end{satz}
+
+\paragraph{Positive Definitheit prüfen.} Für quadratische Formen $V=\x^\top\bm P\x$ mit
+symmetrischem $\bm P$ gilt: $V$ ist genau dann positiv definit, wenn alle Eigenwerte von
+$\bm P$ positiv sind. Gleichwertig und leichter zu rechnen ist das
+\textbf{Sylvester-Kriterium}\index{sylvester-kriterium@Sylvester-Kriterium}: Alle führenden Hauptminoren müssen positiv sein. Für
+$\bm P=\begin{pmatrix}p_1&p_2\\p_2&p_3\end{pmatrix}$ heißt das $p_1>0$ und
+$p_1p_3-p_2^2>0$.
+
+\section{Lyapunov-Funktionen finden}\label{sec:lyapfinden}
+
+Die direkte Methode hat einen Haken: Es gibt kein allgemeines Verfahren, eine
+Lyapunov-Funktion zu finden. Findet man keine, beweist das nichts. Für wichtige
+Systemklassen gibt es aber bewährte Ansätze.
+
+\paragraph{Energie-Ansatz.} Bei mechanischen und elektrischen Systemen ist die
+Gesamtenergie der natürliche Kandidat, z.\,B.\ beim Pendel
+$V=\frac12\dot\varphi^2+\frac gl(1-\cos\varphi)$, beim Schwingkreis
+$V=\frac12Li^2+\frac12Cu^2$.
+
+\paragraph{Lineare Systeme: Lyapunov-Gleichung.} Für $\dot\x=\bm A\x$ wählt man
+$V=\x^\top\bm P\x$. Dann ist
+$\dot V=\x^\top(\bm A^\top\bm P+\bm P\bm A)\x$. Man gibt eine positiv definite Matrix
+$\bm Q$ vor und löst die \textbf{Lyapunov-Gleichung}\index{lyapunov-gleichung@Lyapunov-Gleichung}
+\[ \bm A^\top\bm P+\bm P\bm A=-\bm Q \]
+nach $\bm P$. Es gilt: $\bm A$ ist genau dann Hurwitz (alle Eigenwerte links), wenn die
+Lösung $\bm P$ positiv definit ist.
+
+\begin{merke}
+Vorgegeben wird $\bm Q$, nicht $\bm P$. Wählt man $\bm P>0$ beliebig und rechnet
+$\bm Q$ aus, ist $\bm Q$ oft nicht positiv definit, auch wenn das System stabil ist.
+\end{merke}
+
+\begin{beispiel}[Lyapunov-Gleichung lösen]
+$\bm A=\begin{pmatrix}0&1\\-2&-3\end{pmatrix}$, $\bm Q=\bm I$, Ansatz
+$\bm P=\begin{pmatrix}p_1&p_2\\p_2&p_3\end{pmatrix}$. Ausmultiplizieren von
+$\bm A^\top\bm P+\bm P\bm A=-\bm I$ ergibt drei Gleichungen:
+\[ -4p_2=-1,\qquad p_1-3p_2-2p_3=0,\qquad 2p_2-6p_3=-1. \]
+Lösung: $p_2=\frac14$, $p_3=\frac14$, $p_1=\frac54$. Sylvester: $p_1=\frac54>0$,
+$\det\bm P=\frac5{16}-\frac1{16}=\frac14>0$. $\bm P$ ist positiv definit, also ist $\bm A$
+Hurwitz (Kontrolle: Eigenwerte $-1$ und $-2$).
+\end{beispiel}
+
+\paragraph{Systeme der Form $\ddot x+b(\dot x)+c(x)=0$.} Ist die Dämpfung $b$ und die
+Federkennlinie $c$ \glqq passiv\grqq, also $\dot x\,b(\dot x)>0$ für $\dot x\ne0$ und
+$x\,c(x)>0$ für $x\ne0$, so ist
+\[ V=\tfrac12\dot x^2+\int_0^xc(\xi)\,d\xi,\qquad \dot V=-\dot x\,b(\dot x)\le0. \]
+Das ist kinetische plus potentielle Energie. Mit LaSalle folgt asymptotische Stabilität.
+
+\paragraph{Nichtlineare Systeme mit linearem Anteil.} Hat das System die Form
+$\dot\x=\bm A\x+\bm g(\x)$ mit stabilem $\bm A$ und Termen höherer Ordnung $\bm g$, nimmt
+man $V=\x^\top\bm P\x$ aus der Lyapunov-Gleichung des linearen Teils:
+\[ \dot V=-\x^\top\bm Q\x+2\x^\top\bm P\bm g(\x). \]
+Nahe dem Ursprung überwiegt der negative quadratische Term. Das Gebiet, in dem $\dot V<0$
+bleibt, liefert eine Abschätzung des Einzugsbereichs; sie hängt von der Wahl von $\bm Q$ ab.
+
+\begin{beispiel}[Einzugsbereich eines rückwärts laufenden Van-der-Pol-Systems]
+\[ \dot x_1=-x_2,\qquad \dot x_2=x_1+(x_1^2-1)x_2. \]
+Die Linearisierung $\bm A=\begin{pmatrix}0&-1\\1&-1\end{pmatrix}$ hat die Eigenwerte
+$-\frac12\pm j\frac{\sqrt3}2$; der Ursprung ist lokal asymptotisch stabil. Mit $\bm Q=\bm I$
+liefert die Lyapunov-Gleichung
+$\bm P=\begin{pmatrix}\wPa&\wPb\\\wPb&\wPc\end{pmatrix}$. Numerisch sucht man nun das
+kleinste $V$ auf der Menge $\dot V\ge0$ (außer im Ursprung) und erhält $c^*\approx\wCstern$.
+Die Ellipse $V(\x)<\wCstern$ ist ein garantierter Teil des Einzugsbereichs
+(Abbildung~\ref{fig:einzug}).
+
+Der wahre Einzugsbereich wird hier von einem \emph{instabilen} Grenzzyklus begrenzt: Das
+System ist der zeitlich umgekehrte Van-der-Pol-Oszillator, dessen stabiler Grenzzyklus
+dadurch abstoßend wird. Die Ellipse berührt den Bereich $\dot V\ge0$, bleibt aber deutlich
+innerhalb des Grenzzyklus. Das ist der Preis der Lyapunov-Abschätzung.
+\end{beispiel}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[phase,axis on top,width=9.6cm,height=9.6cm,xmin=-3,xmax=3,ymin=-3,ymax=3,
+    legend style={at={(1.02,1)},anchor=north west}]
+  % Rand von Vdot=0: (2x^2-1)y^2-x^3y-x^2=0, nach y aufgeloest; punktsymmetrisch
+  \addplot[fill=rot!16,draw=none,area legend,samples=120,domain=0.6872:3] {-2*x/(x^2+sqrt(max(0,x^4+8*x^2-4)))} -- (axis cs:3,-3) -- (axis cs:0.6872,-3) -- cycle;
+  \addlegendentry{$\dot V\ge0$}
+  \addplot[fill=rot!16,draw=none,area legend,samples=120,forget plot,domain=-3:-0.6872] {-2*x/(x^2+sqrt(max(0,x^4+8*x^2-4)))} -- (axis cs:-0.6872,3) -- (axis cs:-3,3) -- cycle;
+  \addplot[fill=rot!16,draw=none,area legend,samples=120,forget plot,domain=0.72:3] {min(3,x*(x^2+sqrt(max(0,x^4+8*x^2-4)))/(2*(2*x^2-1)))} -- (axis cs:3,3) -- cycle;
+  \addplot[fill=rot!16,draw=none,area legend,samples=120,forget plot,domain=-3:-0.72] {max(-3,x*(x^2+sqrt(max(0,x^4+8*x^2-4)))/(2*(2*x^2-1)))} -- (axis cs:-3,-3) -- cycle;
+  \addplot[haupt!70,line width=0.7pt] table[x=x,y=y]{daten/ea_traj.dat};
+  \addlegendentry{Trajektorien}
+  \addplot[akzent,line width=1.6pt] table[x=x,y=y]{daten/ea_zyklus.dat};
+  \addlegendentry{instabiler Grenzzyklus}
+  \addplot[gruen,line width=1.6pt,fill=gruen,fill opacity=0.12] table[x=x,y=y]{daten/ea_ellipse.dat};
+  \addlegendentry{$V(\x)=c^*$}
+  \addplot[only marks,mark=*,mark size=1.6pt,rot,forget plot] coordinates {(0.86,-0.745)(-0.86,0.745)};
+\end{axis}
+\end{tikzpicture}
+\caption{Abschätzung des Einzugsbereichs. Rote Fläche: Gebiet $\dot V\ge0$, in dem $V=\x^\top\bm P\x$ nicht
+abnimmt. Blaugrün: die größte Höhenlinie von $V$, die dieses Gebiet nicht schneidet; sie berührt es in
+den beiden roten Punkten. Grün: der wahre Rand des Einzugsbereichs. Trajektorien innerhalb des
+Grenzzyklus laufen in den Ursprung, außerhalb ins Unendliche.}
+\label{fig:einzug}
+\end{figure}
+
+\paragraph{Norminvariante Systeme.} Gilt $\bm f(\x)^\top\bm P\x=-k(\|\x\|)$ mit einer auf
+einem Gebiet $\Gamma$ positiv definiten Funktion $k$, so liefert $V=\frac12\x^\top\bm P\x$
+direkt $\dot V=-k(\|\x\|)$. Der gesicherte Einzugsbereich ist die Vereinigung aller
+Ellipsen $V=c$, die ganz in $\Gamma$ liegen. Der kräftefreie Kreisel ist ein Grenzfall:
+Dort ist $\dot V=0$, die Ruhelage ist stabil, aber nicht asymptotisch stabil.
+
+\paragraph{Methode von Krasowskii.} Statt des Zustands betrachtet man die
+\glqq Geschwindigkeit\grqq{} $\bm f(\x)$:
+\[ V=\bm f(\x)^\top\bm f(\x),\qquad \dot V=\bm f^\top\bm F(\x)\bm f,\qquad
+   \bm F=\bm A(\x)+\bm A(\x)^\top,\quad \bm A=\frac{\partial\bm f}{\partial\x}. \]
+Ist $\bm F$ auf $\Gamma$ negativ definit, ist die Ruhelage asymptotisch stabil; global,
+wenn $\Gamma=\R^n$ und $V$ radial unbeschränkt ist.
+
+\begin{beispiel}[Krasowskii]
+$\dot x_1=-6x_1+2x_2$, $\dot x_2=2x_1-6x_2-2x_2^3$. Jacobi-Matrix und $\bm F$:
+\[ \bm A=\begin{pmatrix}-6&2\\2&-6-6x_2^2\end{pmatrix},\qquad
+   \bm F=\begin{pmatrix}-12&4\\4&-12-12x_2^2\end{pmatrix}. \]
+Hauptminoren von $-\bm F$: $12>0$ und $12(12+12x_2^2)-16>0$ für alle $x_2$. $\bm F$ ist
+überall negativ definit; $V=\bm f^\top\bm f$ ist radial unbeschränkt. Der Ursprung ist
+global asymptotisch stabil.
+\end{beispiel}
+
+\paragraph{Physikalisch motiviert: Roboter mit PD-Regler.} Ein Roboterarm mit
+Massenmatrix $\bm H(\bm q)$ werde mit $\bm\tau=-\bm K_p\bm q-\bm K_d\dot{\bm q}$ geregelt
+(ohne Gravitation). Als Lyapunov-Funktion dient kinetische Energie plus \glqq
+Federenergie\grqq{} des P-Anteils:
+\[ V=\tfrac12\dot{\bm q}^\top\bm H(\bm q)\dot{\bm q}+\tfrac12\bm q^\top\bm K_p\bm q,
+   \qquad \dot V=-\dot{\bm q}^\top\bm K_d\dot{\bm q}\le0. \]
+Der D-Anteil wirkt als Dämpfer und entzieht Energie. Mit LaSalle folgt asymptotische
+Stabilität: Steht der Roboter ($\dot{\bm q}=\bm0$) außerhalb von $\bm q=\bm0$, zieht ihn
+die Feder weiter.
+
+% =====================================================================
+\chapter{Exakte Linearisierung}\label{kap:exlin}\index{exakte linearisierung@Exakte Linearisierung}
+% =====================================================================
+
+Anders als die Linearisierung um einen Arbeitspunkt (Kapitel~\ref{kap:nlgrund}) macht die exakte Linearisierung
+ein nichtlineares System durch Rückführung und Koordinatentransformation \emph{global} linear.
+Auf das entstehende lineare System kann man dann jede lineare Entwurfsmethode anwenden. Das
+Verfahren hebt die Nichtlinearität rechnerisch auf und braucht deshalb ein genaues Modell. Wie man mit
+einem nur ungefähr bekannten Modell umgeht, zeigt die Sliding-Mode-Regelung in
+Kapitel~\ref{kap:smc}.
+
+\section{Kompensation}
+
+Bei manchen Systemen sieht man die Lösung direkt. Ist $\dot x=f(x)+g(x)u$ mit $g(x)\ne0$, so
+macht
+\[ u=\frac{1}{g(x)}\big(\nu-f(x)\big)\quad\Rightarrow\quad\dot x=\nu \]
+aus dem System einen Integrator mit dem neuen Eingang $\nu$.
+
+\begin{beispiel}[Füllstandsregelung]
+Ein Tank mit Querschnitt $A_T$ wird über den Zufluss $q$ befüllt und läuft durch eine Öffnung
+ab (Torricelli): $A_T\dot h=-k\sqrt h+q$. Mit $q=A_T\nu+k\sqrt h$ wird $\dot h=\nu$, und ein
+P-Regler $\nu=c(h_{\text{soll}}-h)$ ergibt eine lineare Fehlerdynamik mit Zeitkonstante $1/c$,
+unabhängig vom Füllstand. Ein fester PI-Regler (Abschnitt~\ref{sec:pid}) wäre dagegen bei niedrigem Füllstand anders
+gedämpft als bei hohem.
+\end{beispiel}
+
+In der Robotik heißt dieses Vorgehen \textbf{Computed Torque Control}\index{computed torque control@Computed Torque Control}: Die Bewegungsgleichung
+$\bm M(\bm q)\ddot{\bm q}+\bm C(\bm q,\dot{\bm q})\dot{\bm q}+\bm G(\bm q)=\bm\tau$ wird mit
+\[ \bm\tau=\bm M(\bm q)\bm\nu+\bm C(\bm q,\dot{\bm q})\dot{\bm q}+\bm G(\bm q) \]
+zu $\ddot{\bm q}=\bm\nu$: lauter entkoppelte Doppelintegratoren. Massenträgheit,
+Coriolis- und Gravitationskräfte sind kompensiert.
+
+\section{Lie-Ableitungen}\index{lie-ableitung@Lie-Ableitung}
+
+Für den systematischen Weg braucht man eine kompakte Schreibweise. Betrachtet wird das
+eingangsaffine System
+\[ \dot\x=\bm f(\x)+\bm g(\x)u,\qquad y=h(\x). \]
+Die \textbf{Lie-Ableitung}\index{lie-ableitung@Lie-Ableitung} von $h$ entlang $\bm f$ ist die Richtungsableitung
+\[ L_fh(\x)=\frac{\partial h}{\partial\x}\bm f(\x), \]
+also die Änderung von $h$, wenn sich der Zustand gemäß $\bm f$ bewegt. Mehrfache Ableitungen
+schreibt man $L_f^2h=L_f(L_fh)$, gemischte $L_gL_fh=\frac{\partial(L_fh)}{\partial\x}\bm g$.
+Damit ist $\dot y=L_fh+L_gh\,u$.
+
+\section{Relativer Grad und Eingangs-Ausgangs-Linearisierung}\index{eingangs-ausgangs-linearisierung@Eingangs-Ausgangs-Linearisierung}
+
+Man leitet den Ausgang so oft ab, bis der Eingang zum ersten Mal auftaucht:
+\[ y^{(r)}=L_f^rh(\x)+L_gL_f^{r-1}h(\x)\,u,\qquad L_gL_f^{i}h=0\ \text{für}\ i<r-1. \]
+Die Zahl $r$ heißt \textbf{relativer Grad}\index{relativer grad@relativer Grad}. Ist $L_gL_f^{r-1}h\ne0$, linearisiert
+\[ u=\frac{\nu-L_f^rh(\x)}{L_gL_f^{r-1}h(\x)} \]
+die Strecke zu $y^{(r)}=\nu$, einer Kette von $r$ Integratoren. Bei mehreren Ein- und Ausgängen
+fasst man die Gleichungen zu $\bm y^{(\bm r)}=\bm b(\x)+\bm A(\x)\bm u$ zusammen und verwendet
+$\bm u=\bm A(\x)^{-1}(\bm\nu-\bm b(\x))$, sofern die \glqq Entkopplungsmatrix\grqq{} $\bm A(\x)$
+invertierbar ist.
+
+\begin{beispiel}[Relativer Grad 2]
+$\dot x_1=x_2+x_1^2$, $\dot x_2=u$, $y=x_1$. Erste Ableitung $\dot y=x_2+x_1^2$: kein $u$.
+Zweite: $\ddot y=u+2x_1(x_2+x_1^2)$. Also $r=2=n$ und
+\[ u=\nu-2x_1(x_2+x_1^2)\quad\Rightarrow\quad\ddot y=\nu. \]
+Mit $\nu=-k_0y-k_1\dot y$ (und $\dot y=x_2+x_1^2$) wählt man die Pole des Fehlersystems frei.
+\end{beispiel}
+
+\section{Nulldynamik}\index{nulldynamik@Nulldynamik}
+
+Ist $r<n$, beschreibt die Linearisierung nur $r$ Zustände. Die restlichen $n-r$ bilden eine
+\textbf{interne Dynamik}\index{interne dynamik@interne Dynamik}, die vom Ausgang aus nicht sichtbar ist. Hält man den Ausgang
+identisch null ($y\equiv0$), bleibt die \textbf{Nulldynamik}\index{nulldynamik@Nulldynamik} übrig. Sie ist das nichtlineare
+Gegenstück zu den Nullstellen einer Übertragungsfunktion.
+
+Ist die Nulldynamik stabil, heißt das System \textbf{minimalphasig}\index{minimalphasig}, und die
+Eingangs-Ausgangs-Linearisierung ist brauchbar. Ist sie instabil, wächst der innere Zustand,
+während der Ausgang perfekt folgt, bis Stellgrößen oder Zustände ihre Grenzen erreichen.
+
+\begin{beispiel}[Stabile und instabile Nulldynamik]
+$\dot x_1=x_2$, $\dot x_2=u$, $\dot x_3=-a\,x_3+x_1^2$, $y=x_1$. Relativer Grad $r=2<n=3$.
+Mit $y\equiv0$ ist $x_1=x_2=0$, und es bleibt $\dot x_3=-a\,x_3$. Für $a>0$ ist die
+Nulldynamik stabil, das System minimalphasig. Für $a<0$ läuft $x_3$ weg, obwohl $y$ exakt null
+ist. Abhilfe ist oft ein anderer Ausgang: Wählt man einen Ausgang, der den kritischen Zustand
+\glqq sieht\grqq, verschwindet das Problem.
+\end{beispiel}
+
+\section{Eingangs-Zustands-Linearisierung}\index{eingangs-zustands-linearisierung@Eingangs-Zustands-Linearisierung}
+
+Bei der Eingangs-Zustands-Linearisierung sucht man eine Koordinatentransformation
+$\bm z=\bm\Phi(\x)$ und eine Eingangstransformation $u=\Psi(\x,\nu)$, die das \emph{gesamte}
+System linear machen, ohne verbleibende interne Dynamik. Das gelingt genau dann, wenn es einen
+(fiktiven) Ausgang $\lambda(\x)$ mit relativem Grad $n$ gibt. Dann wählt man
+\[ \bm z=\big(\lambda,\ L_f\lambda,\ \dots,\ L_f^{n-1}\lambda\big)^\top,\qquad
+   u=\frac{\nu-L_f^n\lambda}{L_gL_f^{n-1}\lambda}, \]
+und erhält die Regelungsnormalform $\dot z_i=z_{i+1}$, $\dot z_n=\nu$. Die Bedingungen
+$L_gL_f^i\lambda=0$ ($i<n-1$) sind partielle Differentialgleichungen für $\lambda$, die man
+lösen (oder geschickt raten) muss.
+
+\begin{beispiel}[Transformation]
+$\dot x_1=x_2+\sin x_1$, $\dot x_2=-x_1^3+u$. Versuch $\lambda=x_1$: $L_g\lambda=0$,
+$L_f\lambda=x_2+\sin x_1$, $L_gL_f\lambda=1\ne0$. Relativer Grad 2 $=n$. Neue Koordinaten
+$z_1=x_1$, $z_2=x_2+\sin x_1$ und
+\[ u=\nu-L_f^2\lambda=\nu-\cos x_1\,(x_2+\sin x_1)+x_1^3. \]
+In $\bm z$ gilt $\dot z_1=z_2$, $\dot z_2=\nu$. Die Pole dieses linearen Systems legt man
+mit einer Zustandsrückführung fest (Kapitel~\ref{kap:zustandsregler}). Für die Integratorkette ist das
+besonders einfach: Die Koeffizienten des gewünschten charakteristischen Polynoms sind direkt die
+Rückführverstärkungen.
+\end{beispiel}
+
+Man unterscheidet die \emph{statische} Linearisierung, bei der $u$ nur von $\x$ und $\nu$
+abhängt, und die \emph{dynamische}, bei der zusätzliche Integratoren vor den Eingang geschaltet
+werden und $u$ auch von Ableitungen von $\nu$ abhängt. Die dynamische Variante hilft, wenn der
+Eingang \glqq zu früh\grqq{} in den Ableitungen auftaucht.
+
+% =====================================================================
+\chapter{Flachheitsbasierte Regelung}\index{flachheitsbasierte regelung@Flachheitsbasierte Regelung}
+% =====================================================================
+
+\section{Flache Systeme}
+
+\begin{definition}[Differentielle Flachheit]
+Ein System $\dot\x=\bm f(\x,\bm u)$ heißt flach, wenn es einen (eventuell fiktiven) Ausgang
+$\bm y$ mit so vielen Komponenten wie Eingängen gibt, sodass
+\[ \bm y=\bm\Phi(\x,\bm u,\dot{\bm u},\dots),\qquad \x=\bm\Psi_1(\bm y,\dot{\bm y},\dots,\bm y^{(\beta)}),\qquad \bm u=\bm\Psi_2(\bm y,\dot{\bm y},\dots,\bm y^{(\beta+1)}). \]
+$\bm y$ heißt flacher Ausgang.
+\end{definition}
+
+Zustand und Eingang lassen sich also \emph{algebraisch}, ohne Integration, aus dem flachen
+Ausgang und endlich vielen seiner Ableitungen berechnen. Ein eingangsaffines System, das
+eingangs-zustands-linearisierbar ist, ist flach, und der fiktive Ausgang $\lambda$ aus dem
+vorigen Kapitel ist ein flacher Ausgang.
+
+\section{Trajektorienplanung und Folgeregelung}
+
+Flachheit macht die Planung von Bewegungen einfach. Man gibt eine glatte Trajektorie
+$\bm y_{\text{des}}(t)$ für den flachen Ausgang vor und berechnet daraus mit $\bm\Psi_1$ und
+$\bm\Psi_2$ Sollzustand und Sollstellgröße. Die Trajektorie ist automatisch mit der Dynamik
+verträglich; es gibt keine \glqq unmögliche\grqq{} Bewegung. Diese Vorsteuerung allein reicht bei
+Störungen und Modellfehlern nicht; man ergänzt eine Rückführung des Folgefehlers, z.\,B.\ für
+ein System, dessen Eingang in der vierten Ableitung des flachen Ausgangs auftaucht:
+\[ \nu=y_{\text{des}}^{(4)}+k_3\big(y_{\text{des}}^{(3)}-y^{(3)}\big)+k_2\big(\ddot y_{\text{des}}-\ddot y\big)+k_1\big(\dot y_{\text{des}}-\dot y\big)+k_0\big(y_{\text{des}}-y\big). \]
+Mit Hurwitz-Koeffizienten $k_i$ klingt der Folgefehler exponentiell ab.
+
+\begin{beispiel}[Übergang mit einem Polynom]
+System $\dot x_1=x_2$, $\dot x_2=-x_1^3+u$ (Masse an einer progressiven Feder). Flacher Ausgang
+$y=x_1$: $x_2=\dot y$ und $u=\ddot y+y^3$. Der Übergang von $y=0$ nach $y=1$ in $T=2$\,s soll mit
+Ruhe am Anfang und Ende erfolgen (Geschwindigkeit und Beschleunigung null). Das leistet das
+Polynom fünfter Ordnung
+\[ y_{\text{des}}(t)=10\,s^3-15\,s^4+6\,s^5,\qquad s=t/T. \]
+Daraus folgt direkt die Sollstellgröße $u_{\text{des}}=\ddot y_{\text{des}}+y_{\text{des}}^3$:
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,width=10cm,height=5cm,xlabel={$t$ in s},xmin=0,xmax=2,legende oben=3]
+  \addplot[haupt,line width=1.1pt] table[x=t,y=y]{daten/flach.dat};
+  \addlegendentry{$y_{\text{des}}$}
+  \addplot[tuerkis,line width=1.1pt] table[x=t,y=yd]{daten/flach.dat};
+  \addlegendentry{$\dot y_{\text{des}}$}
+  \addplot[akzent,line width=1.3pt] table[x=t,y=u]{daten/flach.dat};
+  \addlegendentry{$u_{\text{des}}=\ddot y+y^3$}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+Am Ende bleibt $u=1$ stehen: Die Feder muss die Masse bei $y=1$ mit der Kraft $y^3=1$ halten.
+\end{beispiel}
+
+\begin{beispiel}[Die Drohne fliegt zur Seite]\label{bsp:drohneflach}
+Für das ebene Modell aus Beispiel~\ref{bsp:drohne} ist die Position $\bm y=(x,z)^\top$ ein flacher
+Ausgang: Zwei Eingänge, zwei Komponenten, und aus $F\sin\theta=m\ddot x$, $F\cos\theta=m(\ddot z+g)$
+folgt
+\[ \theta=\arctan\frac{\ddot x}{\ddot z+g},\qquad F=m\sqrt{\ddot x^2+(\ddot z+g)^2},\qquad M=J\ddot\theta \]
+(für $\ddot z>-g$). Weil $M$ die zweite Ableitung von $\theta$ enthält, hängt es von der vierten
+Ableitung der Position ab. Die Bahn muss also glatt genug sein.
+
+Die Suchdrohne mit $m=1.5$\,kg soll auf gleicher Höhe in $T=2$\,s um 4\,m zur Seite fliegen, mit dem
+Polynom aus dem vorigen Beispiel, $x_{\text{des}}=4\,(10s^3-15s^4+6s^5)$. Dann ist
+$\ddot x_{\text{des}}=60s-180s^2+120s^3$ (in m/s$^2$) mit dem Maximum $5.77\,\text{m/s}^2$ bei
+$s\approx0.21$. Dort braucht sie
+\[ \theta=\arctan\frac{5.77}{9.81}=30.5^\circ,\qquad F=1.5\sqrt{5.77^2+9.81^2}\approx17.1\,\text{N} \]
+statt $mg=14.7$\,N im Schwebeflug:
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,width=0.47\linewidth,height=4.8cm,xlabel={$t$ in s},ylabel={$\theta$ in Grad},xmin=0,xmax=2,domain=0:2,samples=81]
+  \addplot[akzent,line width=1.2pt] {atan((30*x-45*x^2+15*x^3)/9.81)};
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[buch,width=0.47\linewidth,height=4.8cm,xlabel={$t$ in s},ylabel={$F$ in N},xmin=0,xmax=2,ymin=14,ymax=18,domain=0:2,samples=81]
+  \addplot[haupt,line width=1.2pt] {1.5*sqrt((30*x-45*x^2+15*x^3)^2+9.81^2)};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+Die Drohne neigt sich erst in Flugrichtung, um zu beschleunigen, dann dagegen, um zu bremsen. Beide Male
+braucht sie mehr Schub, um die Höhe zu halten. Ob Neigung und Schub erlaubt sind, sieht man
+schon vor dem Start; sind sie zu groß, wählt man $T$ größer. Das Polynom hat am Anfang und Ende noch
+einen Sprung in der dritten Ableitung. Soll auch $M$ dort endlich bleiben, nimmt man eines der Ordnung
+sieben, bei dem zusätzlich die dritte Ableitung an den Enden verschwindet, und für ein stetiges $M$
+eines der Ordnung neun.
+\end{beispiel}
+
+\section{Flache Ausgänge finden}
+
+Ein allgemeines Verfahren, einen flachen Ausgang zu finden, gibt es nicht. Meist ergibt er sich
+aus dem physikalischen Verständnis: bei mechanischen Systemen oft eine Position, an der der
+Eingang über eine Kette von Integratoren wirkt; bei einem Magnetventil etwa die Position des
+Ankers; bei Fahrzeugen mit Nachläufern ein Punkt in der Mitte der Hinterachse. Manchmal ist der
+naheliegende Ausgang nicht flach oder hat eine instabile Nulldynamik, und ein geschickt
+gewählter, physikalisch weniger anschaulicher Punkt löst das Problem.
+
+% =====================================================================
+\chapter{Sliding Mode Control}\label{kap:smc}\index{sliding mode control@Sliding Mode Control}
+% =====================================================================
+
+Sliding Mode Control (SMC, Gleitzustandsregelung) gehört zu den Regelungen mit
+veränderlicher Struktur. Der Regler schaltet zwischen zwei Stellgrößen $u^+$ und $u^-$ hin
+und her, und zwar so, dass der Zustand auf eine vorher gewählte Fläche $s(\x)=0$ gezwungen
+wird und auf ihr entlanggleitet. Das Entscheidende dabei: Auf der Fläche hängt die Dynamik nur noch von der
+Wahl der Fläche ab, nicht von den Parametern der Strecke oder von Störungen.
+
+\section{Schaltfläche in Regelungsnormalform}
+
+Wir betrachten eine Strecke in Regelungsnormalform mit einer unbekannten, aber
+beschränkten Störung $z(t)$:
+\[ \dot x_i=x_{i+1}\ (i=1,\dots,n-1),\qquad \dot x_n=-\sum_{i=1}^na_ix_i+z(t)+u. \]
+Als Schaltfläche wählt man eine Hyperebene
+\[ s(\x)=\sum_{i=1}^nc_ix_i,\qquad c_n=1. \]
+Ist der Zustand auf der Fläche, gilt $s=0$, also $x_n=-\sum_{i=1}^{n-1}c_ix_i$. Da
+$x_n=x_1^{(n-1)}$, ist das eine lineare Differentialgleichung der Ordnung $n-1$ für
+$x_1$:
+\[ x_1^{(n-1)}+c_{n-1}x_1^{(n-2)}+\dots+c_1x_1=0. \]
+Sie enthält weder die $a_i$ noch $z$. Die Dynamik im Gleitzustand wird allein durch die
+$c_i$ festgelegt, und diese müssen so gewählt werden, dass das Polynom
+$\lambda^{n-1}+c_{n-1}\lambda^{n-2}+\dots+c_1$ ein Hurwitz-Polynom ist.
+
+Für $n=2$ ist $s=cx_1+x_2=cx+\dot x$. Auf $s=0$ gilt $\dot x=-cx$, also
+$x(t)=x_0e^{-ct}$; man braucht $c>0$. Die Schaltgerade hat die Steigung $-c$ in der
+Phasenebene.
+
+\section{Gleitbedingung und Erreichbarkeit}
+
+Damit der Zustand auf der Fläche bleibt, müssen die Trajektorien von beiden Seiten auf
+sie zulaufen:
+\[ \lim_{s\to0^-}\dot s>0\quad\text{und}\quad\lim_{s\to0^+}\dot s<0,\qquad\text{kurz}\qquad s\,\dot s<0. \]
+Unter dieser Bedingung ist $s=0$ eine invariante Menge: Ein Zustand auf der Fläche kann sie
+nicht mehr verlassen, weil jede Abweichung sofort zurückgedrängt wird. Mit
+$V=\frac12s^2$ ist $\dot V=s\dot s<0$; $V$ ist also eine Lyapunov-Funktion für den Abstand
+zur Fläche.
+
+\paragraph{Reaching-Bedingung.} Die Gleitbedingung sorgt dafür, dass man auf der Fläche
+bleibt; man muss sie aber auch erreichen. Für $n=2$ gilt: Die stationären Punkte der beiden
+Teilsysteme (mit $u^+$ bzw.\ $u^-$) müssen auf entgegengesetzten Seiten der Schaltgeraden
+liegen. Dann streben die Trajektorien jeder Seite zu einem Ziel jenseits der Geraden und
+müssen sie schneiden. Der eigentliche \textbf{Sliding-Mode-Bereich}\index{sliding-mode-bereich@Sliding-Mode-Bereich} ist der Teil der
+Geraden, auf dem $s\dot s<0$ gilt; außerhalb davon wird die Gerade nur gekreuzt.
+
+\section{Equivalent Control}\index{equivalent control@Equivalent Control}
+
+Was macht der Regler im Gleitzustand \glqq im Mittel\grqq? Für ein eingangsaffines System
+$\dot\x=\bm f(\x)+\bm g(\x)u$ gilt auf der Fläche nicht nur $s=0$, sondern auch
+$\dot s=\bm p^\top\dot\x=0$ mit $\bm p=\nabla s$. Einsetzen und nach $u$ auflösen ergibt
+die \textbf{äquivalente Stellgröße}\index{aequivalente stellgroesse@äquivalente Stellgröße}
+\[ u_{eq}=-\big[\bm p^\top\bm g(\x)\big]^{-1}\bm p^\top\bm f(\x). \]
+$u_{eq}$ ist die stetige Stellgröße, die den Zustand exakt auf $s=0$ halten würde. Das
+schnell schaltende $u$ hat im zeitlichen Mittel genau diesen Wert; ein Tiefpassfilter auf
+$u$ liefert näherungsweise $u_{eq}$.
+
+\section{Tracking}\index{sliding mode control!tracking@Tracking}
+
+Soll $x$ einer Solltrajektorie $x_d(t)$ folgen, definiert man die Fläche über den Fehler
+$e=x-x_d$. Für ein System $x^{(n)}=f(\x)+g(\x)u$ wählt man
+\[ s(\bm e,t)=\Big(\frac{d}{dt}+c\Big)^{n-1}e,\qquad n=2:\ s=\dot e+ce,\qquad n=3:\ s=\ddot e+2c\dot e+c^2e. \]
+Diese Wahl legt alle $n-1$ Pole der Gleitdynamik auf $-c$. Auf $s=0$ klingt der Fehler
+exponentiell ab.
+
+\begin{beispiel}[Robuste Regelung von $\ddot x=f+u$]
+Die Nichtlinearität $f$ sei nur ungefähr bekannt: Ein Modell $\hat f$ weicht höchstens um
+$F$ ab, $|\hat f-f|<F$. Mit $s=\dot e+ce$ ist
+\[ \dot s=\ddot e+c\dot e=f+u-\ddot x_d+c\dot e. \]
+Man kompensiert das Bekannte und fügt einen Schaltanteil hinzu:
+\[ u=\underbrace{\ddot x_d-\hat f-c\dot e}_{u_{eq}}-k\,\sign(s). \]
+Dann ist $\dot s=f-\hat f-k\,\sign(s)$ und
+\[ s\dot s=s(f-\hat f)-k|s|\le|s|F-k|s|<0\quad\text{für}\quad k=F+\eta,\ \eta>0. \]
+Die Schaltamplitude muss also die Modellunsicherheit überdecken; $\eta$ bestimmt, wie
+schnell die Fläche erreicht wird.
+\end{beispiel}
+
+\section{Chattering}\index{chattering@Chattering}
+
+In der Theorie schaltet der Regler unendlich schnell, und der Zustand liegt exakt auf
+der Fläche. In der Praxis hat jede Implementierung eine endliche Abtastzeit oder
+Schaltverzögerung. Der Zustand schießt dann jedes Mal ein Stück über die Fläche hinaus,
+und $u$ springt hochfrequent zwischen $\pm k$ hin und her. Dieses \textbf{Chattering}\index{chattering@Chattering}
+belastet Aktoren und kann ungedämpfte Eigenmoden anregen.
+
+Abhilfe schafft eine \textbf{Grenzschicht}\index{grenzschicht@Grenzschicht}: Man ersetzt $\sign(s)$ in einer Schicht
+$|s|<\Phi$ durch eine stetige Funktion, z.\,B.\ die Sättigung $\sat(s/\Phi)$. Außerhalb
+der Schicht verhält sich der Regler wie zuvor; innerhalb wirkt er wie ein steiler
+P-Regler. Man tauscht exaktes Gleiten gegen einen kleinen Restfehler in der
+Größenordnung von $\Phi$.
+
+\begin{beispiel}[Simulation]
+Strecke $\dot x_1=x_2$, $\dot x_2=\sin x_1+0.5\sin(2t)+u$; Nichtlinearität und Störung
+zusammen sind durch $F=1.5$ beschränkt und werden vom Regler nicht kompensiert. Regler:
+$s=x_2+x_1$ ($c=1$), $u=-x_2-2\,\sign(s)$, also $k=2>F$. Simuliert mit Euler und
+Schrittweite $0.01$\,s.
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[phase,scale only axis,width=5.7cm,height=5.7cm,xmin=-3,xmax=3,ymin=-3,ymax=3,xtick={-2,0,2},ytick={-2,0,2}]
+  \addplot[gray,dashed,line width=0.8pt,domain=-3:3] {-x};
+  \addplot[haupt,line width=0.8pt] table[x=x,y=y]{daten/smc_phase.dat};
+  \node[font=\scriptsize,gray,anchor=south west,rotate=-45] at (axis cs:-2.6,2.8) {$s=0$};
+\end{axis}
+\end{tikzpicture}\hspace{4mm}
+\begin{tikzpicture}
+\begin{axis}[buch,scale only axis,width=6.3cm,height=5.7cm,xlabel={$t$ in s},ylabel={$u$},xmin=0,xmax=5,ymin=-4.5,ymax=3,
+    legend pos=south east]
+  \addplot[akzent!70,line width=0.5pt] table[x=t,y=u]{daten/smc_zeit.dat};
+  \addlegendentry{$\sign(s)$}
+  \addplot[haupt,line width=1.1pt] table[x=t,y=ug]{daten/smc_zeit.dat};
+  \addlegendentry{$\sat(s/0.1)$}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+Links: Von jedem Startpunkt erreicht die Trajektorie die Schaltgerade und gleitet auf ihr in
+den Ursprung, trotz der unbekannten Störung. Rechts: Mit $\sign(s)$ springt die
+Stellgröße im Gleitzustand ständig zwischen den Grenzen (Chattering); mit Grenzschicht ist
+sie glatt und folgt etwa $u_{eq}=-x_2-\sin x_1-0.5\sin2t$.
+\end{beispiel}
+
+\section{Eigenschaften}
+
+\begin{itemize}
+\item \textbf{Robust:} Im Gleitzustand unempfindlich gegen Parameterfehler und Störungen,
+  sofern diese im Eingangskanal wirken (\glqq matched\grqq) und beschränkt sind.
+\item \textbf{Einfach:} Das Regelgesetz ist leicht zu implementieren.
+\item \textbf{Natürlich für Schaltaktoren:} Bei Wechselrichtern oder Gleichspannungswandlern
+  (z.\,B.\ Buck-Converter) wird ohnehin geschaltet; SMC nutzt das direkt.
+\item \textbf{Zustand nötig:} Zur Berechnung von $s$ muss der ganze Zustand bekannt sein,
+  gemessen oder beobachtet.
+\item $|s|$ ist ein direktes Maß für die Regelgüte.
+\end{itemize}
+
+% =====================================================================
+\chapter{Sliding-Mode-Beobachter}\index{sliding-mode-beobachter@Sliding-Mode-Beobachter}
+% =====================================================================
+
+Ein Beobachter schätzt den nicht messbaren Zustand eines Systems aus Eingang und Ausgang.
+Der klassische Luenberger-Beobachter setzt ein exakt bekanntes Modell voraus. Der
+Sliding-Mode-Beobachter überträgt die Robustheit der Sliding-Mode-Regelung auf die
+Schätzung: Er kommt mit unbekannten, aber beschränkten Störungen zurecht und kann diese
+sogar rekonstruieren.
+
+\section{Wiederholung: Luenberger-Beobachter}
+
+Für $\dot\x=\bm A\x+\bm bu$, $y=\bm c^\top\x$ läuft ein Modell parallel zur Strecke und
+wird mit dem Ausgangsfehler korrigiert:
+\[ \dot{\hat\x}=\bm A\hat\x+\bm bu+\bm l(y-\bm c^\top\hat\x). \]
+Der Schätzfehler $\tilde\x=\x-\hat\x$ gehorcht $\dot{\tilde\x}=(\bm A-\bm l\bm c^\top)\tilde\x$;
+mit passendem $\bm l$ (Polvorgabe) klingt er beliebig schnell ab. Wirkt aber eine
+unbekannte Störung auf die Strecke, erscheint sie im Fehlersystem als Anregung, und der
+Fehler verschwindet nicht.
+
+\section{Aufbau des Sliding-Mode-Beobachters}
+
+Betrachtet wird das System
+\[ \dot\x=\bm A\x+\bm bu+\bm b_ww,\qquad y=\bm c^\top\x \]
+mit bekannten $\bm A,\bm b,\bm c$ und einer unbekannten, beschränkten Störung $w$.
+Zusätzlich zum linearen Korrekturterm erhält der Beobachter einen schaltenden Term
+$\bm b_w\,\rho\,\sign(s)$, wobei $s$ vom Ausgangsfehler abhängt
+(Abbildung~\ref{fig:smo}). Ist $\rho$ größer als der Einfluss der Störung, erzwingt der
+Schaltterm einen Gleitzustand auf $s=0$, und die Störung wird kompensiert.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.2cm and 1.4cm]
+  \node[block] (strecke) {Strecke\\$\dot\x=\bm A\x+\bm bu+\bm b_ww$};
+  \node[left=1.6cm of strecke] (u) {$u$};
+  \node[above=0.7cm of strecke] (w) {$w$};
+  \node[right=3.2cm of strecke] (y) {$y$};
+  \node[block,below=1.4cm of strecke,minimum width=40mm] (modell) {Modell\\$\bm A\hat\x+\bm bu$};
+  \node[circle,draw=haupt,inner sep=1pt,right=1.8cm of modell] (sum) {$-$};
+  \node[block,below=1.0cm of modell,fill=akzent!10,draw=akzent] (schalt) {$\bm l\,(\cdot)+\bm b_w\rho\,\sign(s)$};
+  \draw[pfeil] (u) -- (strecke);
+  \draw[pfeil] (w) -- (strecke);
+  \draw[pfeil] (strecke) -- (y);
+  \coordinate (uk) at ($(u)!0.5!(strecke.west)$);
+  \fill[haupt] (uk) circle (1.4pt);
+  \draw[pfeil] (uk) |- (modell);
+  \coordinate (yk) at (sum |- strecke);
+  \fill[haupt] (yk) circle (1.4pt);
+  \draw[pfeil] (yk) -- (sum) node[pos=0.85,right,font=\scriptsize] {$+$};
+  \draw[pfeil] (modell) -- node[above,font=\scriptsize] {$\bm c^\top\hat\x$} (sum);
+  \draw[pfeil] (sum) |- node[pos=0.25,right,font=\scriptsize] {$y-\hat y$} (schalt);
+  \draw[pfeil] (schalt.west) -- ++(-1.0,0) |- ($(modell.west)+(0,-0.2)$);
+\end{tikzpicture}
+\caption{Struktur des Sliding-Mode-Beobachters. Ein Modell der Strecke läuft parallel; der
+Ausgangsfehler speist einen linearen und einen schaltenden Korrekturterm.}
+\label{fig:smo}
+\end{figure}
+
+\section{Entwurf}
+
+Der Entwurf läuft in fünf Schritten:
+\begin{enumerate}
+\item System in eine geeignete Form bringen, in der Störung und Messung passend
+  zueinander liegen.
+\item Einen stabilen (Luenberger-)Beobachter für den bekannten Teil entwerfen.
+\item $\bm Q>0$ wählen und die Lyapunov-Gleichung für $\bm P$ des Fehlersystems lösen;
+  über $\dot V$ mit $V=\tilde\x^\top\bm P\tilde\x$ das passende $s$ bestimmen (so,
+  dass der Störterm in $\dot V$ mit dem Schaltterm zusammenfällt).
+\item Die Funktion $h(w)$, über die die Störung in $\dot V$ eingeht, und eine Schranke
+  $\|h(w)\|<h_{\max}$ bestimmen.
+\item $\rho>h_{\max}$ wählen und den Korrekturterm berechnen.
+\end{enumerate}
+Wie bei der äquivalenten Stellgröße gilt: Im Gleitzustand ist der zeitliche Mittelwert
+des Schaltterms gleich dem Störeinfluss. Den \textbf{unbekannten Eingang}\index{unbekannter eingang@unbekannter Eingang} erhält man
+deshalb durch Mittelung bzw.\ Tiefpassfilterung des Schaltterms.
+
+\begin{beispiel}[Skalarer Sliding-Mode-Beobachter]
+Strecke $\dot x=-x+u+w$, $y=x$, mit $|w|\le W$. Beobachter:
+\[ \dot{\hat x}=-\hat x+u+l(y-\hat x)+\rho\,\sign(y-\hat x). \]
+Fehler $e=x-\hat x$: $\dot e=-(1+l)e+w-\rho\,\sign(e)$. Mit $s=e$ und $V=\frac12e^2$:
+\[ \dot V=-(1+l)e^2+e\,w-\rho|e|\le-(1+l)e^2-|e|(\rho-W)<0\quad\text{für }\rho>W. \]
+Der Fehler erreicht in endlicher Zeit $e=0$ und bleibt dort. Dann ist $\dot e=0$, also
+im Mittel $\rho\,\sign(e)=w$: Der tiefpassgefilterte Schaltterm ist eine Schätzung der
+unbekannten Störung $w(t)$.
+\end{beispiel}

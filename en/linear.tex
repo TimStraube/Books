@@ -1,0 +1,586 @@
+% =====================================================================
+\part{Linear Systems}\label{teil:linear}
+% =====================================================================
+
+\chapter{State Space and Transfer Function}\label{kap:zustandsraum}\index{state space}
+
+Linear systems are the foundation of almost everything in the following parts. The LQR and the Kalman filter assume a
+linear state-space model; the EKF and the equilibrium analysis in Part~III linearize nonlinear systems
+precisely in order to arrive at such a model again; and the self-tuning regulator in Part~VIII works
+with the polynomials of a transfer function. This part introduces the concepts that are
+used constantly later on: state space and transfer function, discrete-time systems, controllability and
+observability, state feedback and observers, and the frequency domain.
+
+\begin{einordnung}{2,5}
+Drawing conclusions from signals requires a model of how they arise; acting requires knowing how the
+system responds to an intervention. Linear state-space models provide both. To a first approximation
+the search drone near hover is a double integrator in each direction: the tilt determines the
+horizontal acceleration and the thrust the vertical one, and velocity and position follow. With the observer in
+Chapter~\ref{kap:zustandsregler} this part also contains the first estimate from measured signals,
+and with state feedback the first action.
+\end{einordnung}
+
+\section{The state-space model}\index{state-space model}
+
+A linear time-invariant system with $n$ states, $m$ inputs and $p$ outputs is described by
+\[ \dot\x(t)=\bm A\x(t)+\bm B\bm u(t),\qquad \bm y(t)=\bm C\x(t)+\bm D\bm u(t), \]
+with $\bm A\in\R^{n\times n}$, $\bm B\in\R^{n\times m}$, $\bm C\in\R^{p\times n}$ and
+$\bm D\in\R^{p\times m}$. The \textbf{state}\index{state} $\x$ summarizes everything about the past that is needed
+to predict the future for a known input. In mechanical systems these are typically
+positions and velocities, in electrical systems capacitor voltages and inductor currents, i.e.\ the
+quantities of the energy stores. $\bm D$ describes a direct feedthrough from input to output and is
+usually zero for physical plants.
+
+\begin{beispiel}[Mass-spring-damper]
+A mass $m$ hangs on a spring (stiffness $c$) and a damper (damping constant $d$) and is driven by a
+force $F$: $m\ddot y+d\dot y+cy=F$. With the state $\x=(y,\ \dot y)^\top$ and $u=F$,
+\[ \bm A=\begin{pmatrix}0&1\\-c/m&-d/m\end{pmatrix},\qquad \bm B=\begin{pmatrix}0\\1/m\end{pmatrix},\qquad
+   \bm C=\begin{pmatrix}1&0\end{pmatrix},\qquad \bm D=0. \]
+An electrical series resonant circuit of inductor, resistor and capacitor leads, with charge and
+current as state, to exactly the same structure.
+\end{beispiel}
+
+Nonlinear systems $\dot\x=\bm f(\x,\bm u)$ lead to this model by linearization around an equilibrium,
+with the Jacobians $\bm A=\partial\bm f/\partial\x$ and $\bm B=\partial\bm f/\partial\bm u$ at the
+equilibrium (Part~III).
+
+\section{Solution and stability}
+
+The solution of the state equation is
+\[ \x(t)=e^{\bm At}\x_0+\int_0^te^{\bm A(t-\tau)}\bm B\bm u(\tau)\,d\tau. \]
+The first term is the \textbf{free response}\index{free response} from the initial state, the second the forced response,
+a convolution of the input with the impulse response. The \textbf{matrix exponential}\index{matrix exponential} is defined,
+as in the scalar case, by the series
+\[ e^{\bm At}=\bm I+\bm At+\tfrac1{2!}\bm A^2t^2+\tfrac1{3!}\bm A^3t^3+\dots \]
+If $\bm A$ is diagonalizable, $\bm A=\bm V\bm\Lambda\bm V^{-1}$, then
+$e^{\bm At}=\bm V\,\operatorname{diag}(e^{\lambda_1t},\dots,e^{\lambda_nt})\,\bm V^{-1}$. The free
+response is thus composed of the \textbf{modes}\index{modes} $e^{\lambda_it}$, and the eigenvectors indicate in
+which direction of the state space each mode acts.
+
+\begin{satz}[Stability of linear systems]
+The system $\dot\x=\bm A\x$ is asymptotically stable if and only if all eigenvalues of $\bm A$ have a
+negative real part. An eigenvalue with positive real part makes it unstable.
+\end{satz}
+
+A real eigenvalue $\lambda<0$ gives an exponential decay with time constant $1/|\lambda|$; a complex
+conjugate pair $\sigma\pm j\omega$ gives an oscillation with angular frequency $\omega$ whose envelope
+behaves like $e^{\sigma t}$. The further left an eigenvalue lies, the faster its mode decays. The
+classification of equilibria in Part~III (node, focus, saddle) is exactly this eigenvalue analysis for
+$n=2$.
+
+\section{Laplace transform and transfer function}\index{transfer function}
+
+The \textbf{Laplace transform}\index{laplace transform@Laplace transform} $X(s)=\int_0^\infty x(t)e^{-st}\,dt$ turns differentiation into
+multiplication: $\dot x\ \circ\!\!-\!\!\bullet\ sX(s)-x(0)$. With $\x(0)=\bm0$ the state equation becomes
+$s\bm X=\bm A\bm X+\bm B\bm U$, i.e.
+\[ \bm Y(s)=\bm G(s)\bm U(s),\qquad \bm G(s)=\bm C(s\bm I-\bm A)^{-1}\bm B+\bm D. \]
+For one input and one output, the \textbf{transfer function}\index{transfer function} $\bm G(s)$ is a ratio of two polynomials,
+$G(s)=Z(s)/N(s)$. The roots of the denominator are called \textbf{poles}\index{poles}, those of the numerator
+\textbf{zeros}\index{zeros}. Since $(s\bm I-\bm A)^{-1}=\operatorname{adj}(s\bm I-\bm A)/\det(s\bm I-\bm A)$, the poles are
+the eigenvalues of $\bm A$, provided none of them cancels against a zero. Chapter~\ref{kap:steuerbar} explains what such a cancellation
+means.
+
+The transfer function is the Laplace transform of the impulse response. It only describes the
+input-output behaviour for a zero initial state; the state-space model contains more information,
+including what cannot be seen at the output.
+
+\paragraph{The second-order system.} For the mass-spring-damper, $G(s)=1/(ms^2+ds+c)$. With the natural
+frequency $\omega_0=\sqrt{c/m}$, the \textbf{damping ratio}\index{damping ratio} $D=d/(2\sqrt{cm})$ and the gain $K=1/c$, this
+is written in the standard form
+\[ G(s)=\frac{K\omega_0^2}{s^2+2D\omega_0s+\omega_0^2},\qquad s_{1,2}=-D\omega_0\pm j\omega_0\sqrt{1-D^2}\quad(D<1). \]
+Almost every oscillatory plant is described this way to a first approximation. The damping ratio
+determines the relative overshoot of the step response, $\Delta y_{\max}=e^{-\pi D/\sqrt{1-D^2}}$
+(Figure~\ref{fig:sprung}); the natural frequency only scales the time axis.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,width=10cm,height=5.4cm,xlabel={normalized time $\omega_0t$},ylabel={$y(t)/K$},xmin=0,xmax=15,ymin=0,ymax=1.6,
+    legende oben=2]
+  \addplot[rot,line width=1.1pt,domain=0:15,samples=200] {1-exp(-0.2*x)/0.9798*sin(deg(0.9798*x)+78.46)};
+  \addlegendentry{$D=0.2$ ($\Delta y_{\max}=53\,\%$)}
+  \addplot[haupt,line width=1.1pt,domain=0:15,samples=200] {1-exp(-0.5*x)/0.8660*sin(deg(0.8660*x)+60)};
+  \addlegendentry{$D=0.5$ ($\Delta y_{\max}=16\,\%$)}
+  \addplot[akzent,line width=1.1pt,domain=0:15,samples=200] {1-exp(-0.7*x)/0.71414*sin(deg(0.71414*x)+45.57)};
+  \addlegendentry{$D=0.7$ ($\Delta y_{\max}=4.6\,\%$)}
+  \addplot[tuerkis,line width=1.1pt,domain=0:15,samples=200] {1-(1+x)*exp(-x)};
+  \addlegendentry{$D=1$ (critically damped)}
+  \addplot[gray,dashed] coordinates {(0,1)(15,1)};
+\end{axis}
+\end{tikzpicture}
+\caption{Step responses of the second-order system for different damping ratios.}
+\label{fig:sprung}
+\end{figure}
+
+\begin{merke}
+The location of the poles in the complex plane says almost everything about the transient behaviour:
+the distance to the imaginary axis ($D\omega_0$) determines how fast oscillations decay, the angle to
+the negative real axis ($\cos\varphi=D$) determines the relative damping. A damping ratio around
+$D\approx0.7$ is considered a good compromise between speed and overshoot.
+\end{merke}
+
+% =====================================================================
+\chapter{Discrete-Time Systems}\label{kap:zeitdiskret}\index{discrete-time system}
+% =====================================================================
+
+Controllers, filters and estimators run on computers. They measure at fixed intervals $T$ (the
+\textbf{sampling time}\index{sampling time}) and output a control that is held constant until the next tick (zero-order
+hold). From the computer's point of view, the plant is then a discrete-time system.
+
+\section{Exact discretization}\index{discretization}
+
+If $\bm u$ is constant between two sampling instants, the solution formula from the previous chapter
+gives, without any approximation,
+\[ \x_{k+1}=\bm A_d\x_k+\bm B_d\bm u_k,\qquad \bm A_d=e^{\bm AT},\qquad \bm B_d=\int_0^Te^{\bm A\tau}\,d\tau\,\bm B. \]
+The eigenvalues become $z_i=e^{\lambda_iT}$. The left half of the $s$-plane is mapped into the interior
+of the unit circle (Figure~\ref{fig:sz}):
+
+\begin{satz}[Stability of discrete-time systems]
+$\x_{k+1}=\bm A_d\x_k$ is asymptotically stable if and only if all eigenvalues of $\bm A_d$ lie inside
+the unit circle, $|z_i|<1$.
+\end{satz}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.9]
+  \begin{scope}
+    \fill[gruen!15] (-2.4,-2) rectangle (0,2);
+    \draw[-{Stealth}] (-2.6,0) -- (1.6,0) node[right,font=\small] {$\mathrm{Re}\,s$};
+    \draw[-{Stealth}] (0,-2.1) -- (0,2.2) node[above,font=\small] {$\mathrm{Im}\,s$};
+    \node[font=\scriptsize,gruen!60!black] at (-1.3,1.5) {stable};
+    \foreach \p in {(-0.6,1.2),(-0.6,-1.2)} \node[haupt,font=\small] at \p {$\times$};
+    \node[akzent,font=\small] at (-1.6,0) {$\times$};
+    \node[font=\small] at (-0.4,-2.5) {$s$-plane};
+  \end{scope}
+  \draw[-{Stealth},line width=1pt] (3.1,0) -- node[above,font=\scriptsize] {$z=e^{sT}$} (4.5,0);
+  \begin{scope}[xshift=7cm]
+    \fill[gruen!15] (0,0) circle (1.6);
+    \draw[line width=0.8pt] (0,0) circle (1.6);
+    \draw[-{Stealth}] (-2.1,0) -- (2.2,0) node[right,font=\small] {$\mathrm{Re}\,z$};
+    \draw[-{Stealth}] (0,-2.1) -- (0,2.2) node[above,font=\small] {$\mathrm{Im}\,z$};
+    \node[font=\scriptsize] at (1.75,-0.25) {$1$};
+    \foreach \p in {(0.85,0.75),(0.85,-0.75)} \node[haupt,font=\small] at \p {$\times$};
+    \node[akzent,font=\small] at (0.4,0) {$\times$};
+    \node[font=\small] at (0,-2.5) {$z$-plane};
+  \end{scope}
+\end{tikzpicture}
+\caption{Sampling maps the left $s$-half-plane into the interior of the unit circle. Poles far to the
+left (fast ones) end up close to the origin.}
+\label{fig:sz}
+\end{figure}
+
+\begin{beispiel}[Double integrator]
+For $\ddot y=u$, $\bm A=\begin{pmatrix}0&1\\0&0\end{pmatrix}$, $\bm A^2=\bm0$, the series terminates, and
+\[ \bm A_d=\begin{pmatrix}1&T\\0&1\end{pmatrix},\qquad \bm B_d=\begin{pmatrix}T^2/2\\T\end{pmatrix}. \]
+The explicit Euler method (Part~VII) gives the same $\bm A_d$, but $\bm B_d=(0,\ T)^\top$: it overlooks
+that the acceleration already changes the position during the sampling interval. This model is also
+the constant-velocity motion model used in the tracking examples in Part~V.
+\end{beispiel}
+
+\section{z-transform and difference equation}\index{z-transform}
+
+The \textbf{z-transform}\index{z-transform} $X(z)=\sum_{k=0}^\infty x(k)z^{-k}$ plays the role of the Laplace transform
+for sequences. Its most important rule is the shift theorem: a delay by one tick corresponds to
+multiplication by $z^{-1}$. A difference equation
+\[ y(k)+a_1y(k-1)+\dots+a_ny(k-n)=b_1u(k-1)+\dots+b_nu(k-n) \]
+thus becomes the transfer function
+\[ G(z)=\frac{b_1z^{-1}+\dots+b_nz^{-n}}{1+a_1z^{-1}+\dots+a_nz^{-n}}=\frac{B(z)}{A(z)}, \]
+and the state-space model gives $G(z)=\bm C(z\bm I-\bm A_d)^{-1}\bm B_d+\bm D$. This polynomial
+representation is exactly what the self-tuning regulator in Part~VIII estimates by RLS. An FIR filter
+(Part~VI) is the special case $A(z)=1$: it has only zeros, is always stable and has an impulse
+response of finite length.
+
+\begin{beispiel}[First-order system]
+$\dot x=-x+u$ with $T=0.1$\,s. Then $A_d=e^{-0.1}=0.905$, $B_d=1-e^{-0.1}=0.095$ and
+\[ G(z)=\frac{0.095}{z-0.905}\quad\Longleftrightarrow\quad y(k)=0.905\,y(k-1)+0.095\,u(k-1). \]
+The pole at $z=0.905$ lies inside the unit circle, the system is stable, and the static gain
+$G(1)=0.095/0.095=1$ agrees with that of the continuous-time system.
+\end{beispiel}
+
+\section{The sampling theorem}\index{sampling theorem}
+
+A signal that contains no frequencies above $f_{\max}$ is uniquely determined by its samples if
+\[ f_s=\frac1T>2f_{\max}. \]
+Higher frequencies are not simply dropped after sampling but appear as false, lower frequencies
+(\textbf{aliasing}\index{aliasing}). An analogue low-pass filter is therefore placed before the sampler (anti-aliasing
+filter). For control loops, the sampling frequency is chosen considerably higher in practice,
+typically 10 to 20 times the bandwidth of the closed loop. The spatial counterpart, the sensor spacing
+$d\le\lambda/2$ of an array, follows in Part~VI.
+
+% =====================================================================
+\chapter{Controllability and Observability}\label{kap:steuerbar}
+% =====================================================================
+
+Two questions precede every controller and observer design: can the input influence every state? And
+does the output reveal every state?
+
+\section{Controllability}\index{controllability}
+
+\begin{definition}[Controllability]
+A system is called controllable if for every initial state $\x_0$ and every target state $\x_f$ there
+is an input trajectory that transfers $\x_0$ to $\x_f$ in finite time.
+\end{definition}
+
+\begin{satz}[Kalman criterion]
+$(\bm A,\bm B)$ is controllable if and only if the \textbf{controllability matrix}\index{controllability matrix} has full rank:
+\[ \operatorname{rank}\bm Q_c=n,\qquad \bm Q_c=\big(\bm B\ \ \bm A\bm B\ \ \bm A^2\bm B\ \ \cdots\ \ \bm A^{n-1}\bm B\big). \]
+The same holds for discrete-time systems with $\bm A_d,\bm B_d$.
+\end{satz}
+
+The columns of $\bm Q_c$ are the directions in which the input can push the state directly ($\bm B$),
+after one integration step ($\bm A\bm B$), and so on. In discrete time this can be seen immediately:
+$\x_n=\bm A_d^n\x_0+\bm A_d^{n-1}\bm B_d\bm u_0+\dots+\bm B_d\bm u_{n-1}$, and every target state is
+reachable in $n$ steps if these directions span the whole space.
+
+\begin{beispiel}[Two identical stores, one input]
+Two identical tanks are filled through the same valve: $\dot x_1=-x_1+u$, $\dot x_2=-x_2+u$.
+\[ \bm Q_c=\begin{pmatrix}1&-1\\1&-1\end{pmatrix},\qquad\operatorname{rank}\bm Q_c=1. \]
+The system is not controllable: the difference $x_1-x_2$ obeys $\frac{d}{dt}(x_1-x_2)=-(x_1-x_2)$,
+whatever $u$ does. It decays by itself, however, and that is sufficient for many purposes (see below).
+\end{beispiel}
+
+\section{Observability}\index{observability}
+
+\begin{definition}[Observability]
+A system is called observable if the initial state $\x_0$ can be uniquely determined from the
+trajectories of $\bm u$ and $\bm y$ over a finite time interval.
+\end{definition}
+
+\begin{satz}[Kalman criterion]
+$(\bm A,\bm C)$ is observable if and only if the \textbf{observability matrix}\index{observability matrix} has full rank:
+\[ \operatorname{rank}\bm Q_o=n,\qquad \bm Q_o=\begin{pmatrix}\bm C\\\bm C\bm A\\\vdots\\\bm C\bm A^{n-1}\end{pmatrix}. \]
+\end{satz}
+
+Intuitively: $\bm y=\bm C\x$, $\dot{\bm y}=\bm C\bm A\x+\dots$, $\ddot{\bm y}=\bm C\bm A^2\x+\dots$; the
+output and its derivatives provide $n$ independent equations for $\x$ if $\bm Q_o$ has full rank.
+Observability is the prerequisite of every observer and every Kalman filter.
+
+\begin{beispiel}[What a sensor reveals]
+Double integrator $\dot x_1=x_2$, $\dot x_2=u$. Measuring the position, $\bm C=(1\ \ 0)$, gives
+$\bm Q_o=\begin{pmatrix}1&0\\0&1\end{pmatrix}$, full rank: the velocity follows from the position trajectory.
+Measuring the velocity instead, $\bm C=(0\ \ 1)$, gives $\bm Q_o=\begin{pmatrix}0&1\\0&0\end{pmatrix}$ with
+rank 1. The position is not observable, because shifting the entire system does not change the
+measurement. A sensor that measures only the velocity, such as a Doppler radar, therefore cannot give the drone
+an absolute position; satellite navigation can.
+\end{beispiel}
+
+\paragraph{Duality.} $(\bm A,\bm C)$ is observable if and only if $(\bm A^\top,\bm C^\top)$ is
+controllable, since $\bm Q_o^\top$ is the controllability matrix of the transposed system. This duality
+recurs for controller and observer, LQR and Kalman filter (Part~X).
+
+\section{Stabilizability, detectability and the Kalman decomposition}\index{kalman decomposition@Kalman decomposition}
+
+An uncontrollable system can be split by a change of state coordinates into a controllable and an
+uncontrollable part; likewise into an observable and an unobservable part. Together this gives the
+\textbf{Kalman decomposition}\index{kalman decomposition@Kalman decomposition} into four subsystems. Only the controllable \emph{and} observable part
+appears in the transfer function; the remaining eigenvalues cancel as pole-zero pairs. A transfer
+function without such cancellations belongs to a \textbf{minimal realization}\index{minimal realization}.
+
+Individual eigenvalues are checked with the \textbf{Hautus test}\index{hautus test@Hautus test}: the mode of eigenvalue $\lambda$ is
+controllable if and only if $\operatorname{rank}(\lambda\bm I-\bm A,\ \bm B)=n$, and observable if
+$\operatorname{rank}\begin{pmatrix}\lambda\bm I-\bm A\\\bm C\end{pmatrix}=n$.
+
+\begin{definition}[Stabilizability and detectability]
+$(\bm A,\bm B)$ is called stabilizable if all uncontrollable modes are asymptotically stable.
+$(\bm A,\bm C)$ is called detectable if all unobservable modes are asymptotically stable.
+\end{definition}
+
+These are the weakest conditions under which a controller or an observer, respectively, can stabilize
+the system, and exactly the conditions under which the Riccati equations of the LQR (Part~VII) and the
+Kalman filter (Part~V) have a stabilizing solution.
+
+\begin{merke}
+A pole-zero cancellation in the transfer function hides a mode; it does not remove it. If the
+cancelled mode is unstable, an internal state grows unnoticed while the output looks inconspicuous.
+The same phenomenon in the nonlinear case is unstable zero dynamics (Part~III).
+\end{merke}
+
+% =====================================================================
+\chapter{State Feedback and Observers}\label{kap:zustandsregler}\index{state feedback}
+% =====================================================================
+
+\section{State feedback and pole placement}\index{pole placement}
+
+If the whole state is measurable, the control is chosen as a linear function of it,
+\[ \bm u=-\bm K\x+\bm V\bm r. \]
+The closed loop is $\dot\x=(\bm A-\bm B\bm K)\x+\bm B\bm V\bm r$. Its dynamics are determined by the
+eigenvalues of $\bm A-\bm B\bm K$.
+
+\begin{satz}[Pole placement]
+If $(\bm A,\bm B)$ is controllable, the eigenvalues of $\bm A-\bm B\bm K$ can be assigned arbitrarily by
+choosing $\bm K$ (complex eigenvalues in conjugate pairs).
+\end{satz}
+
+For a single input, $\bm K$ is thereby unique. With the controllability matrix $\bm Q_c$ and the desired
+characteristic polynomial $\alpha_c(s)$ it is computed by
+\textbf{Ackermann's formula}\index{ackermann's formula@Ackermann's formula}
+\[ \bm K=(0\ \cdots\ 0\ \ 1)\,\bm Q_c^{-1}\,\alpha_c(\bm A). \]
+The \textbf{prefilter}\index{prefilter} $\bm V$ ensures that the output follows the reference in steady
+state: from $\bm0=(\bm A-\bm B\bm K)\x_\infty+\bm B\bm V\bm r$ and $\bm y_\infty=\bm r$ it follows that
+\[ \bm V=\big[\bm C(\bm B\bm K-\bm A)^{-1}\bm B\big]^{-1}. \]
+
+\begin{beispiel}[Pole placement for the double integrator]
+$\dot x_1=x_2$, $\dot x_2=u$, $y=x_1$; a double pole at $-2$ is desired. With $\bm K=(k_1\ \ k_2)$,
+\[ \bm A-\bm B\bm K=\begin{pmatrix}0&1\\-k_1&-k_2\end{pmatrix},\qquad \det(s\bm I-\bm A+\bm B\bm K)=s^2+k_2s+k_1. \]
+Comparing coefficients with $(s+2)^2=s^2+4s+4$ gives $\bm K=(4\ \ 4)$. Ackermann's formula yields the same:
+\[ \bm Q_c^{-1}=\begin{pmatrix}0&1\\1&0\end{pmatrix},\qquad\alpha_c(\bm A)=\bm A^2+4\bm A+4\bm I=\begin{pmatrix}4&4\\0&4\end{pmatrix},\qquad
+   \bm K=(0\ \ 1)\,\bm Q_c^{-1}\alpha_c(\bm A)=(4\ \ 4). \]
+The prefilter is $V=4$. The
+closed loop has $\omega_0=2$ and $D=1$: a non-oscillatory transient without overshoot.
+\end{beispiel}
+
+Where to place the poles is an engineering decision. Fast poles mean large gains, i.e.\ large controls,
+saturation and high sensitivity to measurement noise. The LQR (Part~VII) replaces the choice of poles
+by a choice of weights and finds the optimal compromise systematically.
+
+\section{Disturbances and integral action}\label{sec:ianteil}\index{integral action}
+
+The prefilter calculates the required control from the model. It therefore reaches the reference only if the
+model is exactly right and no disturbance acts. If a constant disturbance $\bm d$ acts on the plant,
+$\dot\x=\bm A\x+\bm B\bm u+\bm E\bm d$, the loop settles next to the reference: for the controller to push back
+at all, there must be an error. Larger gains reduce this \textbf{steady-state error}\index{steady-state error} but do not
+remove it.
+
+The remedy is to remember the error. The state is extended by the integral of the control error,
+$\dot\x_I=\bm r-\bm y$, which is fed back as well:
+\[ \begin{pmatrix}\dot\x\\\dot\x_I\end{pmatrix}=\begin{pmatrix}\bm A&\bm0\\-\bm C&\bm0\end{pmatrix}\begin{pmatrix}\x\\\x_I\end{pmatrix}
+   +\begin{pmatrix}\bm B\\\bm0\end{pmatrix}\bm u+\begin{pmatrix}\bm E\\\bm0\end{pmatrix}\bm d+\begin{pmatrix}\bm0\\\bm I\end{pmatrix}\bm r,\qquad
+   \bm u=-\bm K\x+\bm K_I\x_I. \]
+This is \textbf{state feedback with integral action}\index{state feedback!with integral action}. Its gains $\bm K$ and $\bm K_I$ are determined by
+pole placement as before, only for the extended system.
+
+\begin{satz}[Steady-state accuracy]
+If the loop with integral action is stable, then $\bm y_\infty=\bm r$ holds in steady state for every constant
+reference and every constant disturbance. The size of the disturbance need not be known, and small errors in
+$\bm A$, $\bm B$, $\bm E$ change nothing as long as the loop remains stable.
+\end{satz}
+
+The proof takes one line: in steady state $\x_I$ no longer changes either, so
+$\bm0=\dot\x_I=\bm r-\bm y_\infty$. The poles of the extended system can be assigned freely exactly when
+$(\bm A,\bm B)$ is controllable and the plant has no zero at $s=0$, more precisely when
+$\begin{pmatrix}\bm A&\bm B\\\bm C&\bm0\end{pmatrix}$ has full row rank. Otherwise $\bm u$ would have no influence
+on the output in steady state.
+
+\begin{beispiel}[The drone holds its position in the wind]\label{bsp:wind}
+In one horizontal direction the search drone near hover is a double integrator. A crosswind accelerates it
+additionally by $d$:
+\[ \dot x_1=x_2,\qquad\dot x_2=u+d,\qquad y=x_1. \]
+\emph{Without integral action.} The controller $u=-4x_1-4x_2+4r$ from the previous example settles when
+$0=-4(x_1-r)+d$, i.e.\ at $x_1-r=d/4$. For $d=1\,\text{m/s}^2$ the drone hovers permanently 25\,cm away from
+its target.
+
+\emph{With integral action.} $\dot x_I=r-x_1$ and $u=-k_1x_1-k_2x_2+k_Ix_I$ give the characteristic polynomial
+$s^3+k_2s^2+k_1s+k_I$. Placing all three poles at $-2$ requires $(s+2)^3=s^3+6s^2+12s+8$, hence
+\[ k_1=12,\qquad k_2=6,\qquad k_I=8. \]
+If the wind sets in at $t=0$, the drone is displaced by $x_1-r=\frac12t^2e^{-2t}\,d$, at most 7\,cm after one
+second, and returns exactly to the target:
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,width=11cm,height=4.8cm,xlabel={$t$ in s},ylabel={$x_1-r$ in m},xmin=-1,xmax=6,ymin=-0.02,ymax=0.3,
+    legend style={at={(0.97,0.5)},anchor=east}]
+  \addplot[haupt,line width=1.2pt,domain=0:6,samples=120] {0.25*(1-exp(-2*x)*(1+2*x))};
+  \addlegendentry{without integral action}
+  \addplot[akzent,line width=1.2pt,domain=0:6,samples=120] {0.5*x^2*exp(-2*x)};
+  \addlegendentry{with integral action}
+  \addplot[haupt,line width=1.2pt,forget plot] coordinates {(-1,0)(0,0)};
+  \addplot[akzent,line width=1.2pt,forget plot] coordinates {(-1,0)(0,0)};
+  \addplot[gray,dashed,line width=0.7pt,forget plot] coordinates {(0,-0.02)(0,0.3)};
+  \node[font=\scriptsize,gray!60!black,anchor=north west] at (axis cs:0.02,0.3) {wind sets in};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+At the end $u=-d$: the drone tilts by $\arctan(1/9.81)=5.8^\circ$ against the wind. Nobody told it this value;
+the integrator found it.
+\end{beispiel}
+
+The price is an additional pole, which makes the loop slower or requires more gain. An alternative to integrating the
+error is to estimate the disturbance as a further state and counteract it directly; the tool for this
+is the observer from the next section.
+
+\section{The Luenberger observer}\index{luenberger observer@Luenberger observer}
+
+Usually only the output is measurable. An \textbf{observer}\index{observer} reconstructs the state by running a model
+in parallel with the plant and correcting it with the output error:
+\[ \dot{\hat\x}=\bm A\hat\x+\bm B\bm u+\bm L(\bm y-\bm C\hat\x). \]
+For the estimation error $\bm e=\x-\hat\x$ it follows that
+\[ \dot{\bm e}=(\bm A-\bm L\bm C)\bm e. \]
+The error depends neither on the input nor on the state and decays if $\bm A-\bm L\bm C$ is stable. If
+$(\bm A,\bm C)$ is observable, the eigenvalues of $\bm A-\bm L\bm C$ can be assigned arbitrarily;
+computationally this is pole placement for the dual system $(\bm A^\top,\bm C^\top)$ with
+$\bm K=\bm L^\top$.
+
+\begin{beispiel}[Observer for the double integrator]
+The measurement is $y=x_1$. With $\bm L=(l_1,\ l_2)^\top$,
+\[ \bm A-\bm L\bm C=\begin{pmatrix}-l_1&1\\-l_2&0\end{pmatrix},\qquad\det(s\bm I-\bm A+\bm L\bm C)=s^2+l_1s+l_2. \]
+For a double pole at $-4$, twice as fast as the controller, $\bm L=(8,\ 16)^\top$. The observer
+estimates the velocity without numerically differentiating the position, and smooths the measurement
+noise in the process.
+\end{beispiel}
+
+Rule of thumb: place the observer poles two to five times faster than the controller poles, so that
+the estimate follows the state before the controller needs it. Even faster amplifies measurement
+noise. The optimal compromise between model and measurement is found by the Kalman filter (Part~V),
+which is an observer with a gain computed from the noise covariances.
+
+\section{The separation principle}\index{separation principle}
+
+Substituting the estimated state into the feedback, $\bm u=-\bm K\hat\x+\bm V\bm r$
+(Figure~\ref{fig:beobregler}), gives in the coordinates $(\x,\bm e)$
+\[ \begin{pmatrix}\dot\x\\\dot{\bm e}\end{pmatrix}=\begin{pmatrix}\bm A-\bm B\bm K&\bm B\bm K\\\bm0&\bm A-\bm L\bm C\end{pmatrix}\begin{pmatrix}\x\\\bm e\end{pmatrix}+\begin{pmatrix}\bm B\bm V\\\bm0\end{pmatrix}\bm r. \]
+The system matrix is block triangular. Its eigenvalues are those of $\bm A-\bm B\bm K$ together with
+those of $\bm A-\bm L\bm C$: controller and observer can be designed separately (\textbf{separation
+principle}). Moreover, the estimation error cannot be excited by the reference; the reference response
+is the same as with a measured state.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.0cm and 1.4cm]
+  \node (r) {$\bm r$};
+  \node[block,right=of r,minimum width=10mm] (V) {$\bm V$};
+  \node[circle,draw=haupt,inner sep=1pt,right=0.9cm of V] (sum) {$\Sigma$};
+  \node[block,right=1.2cm of sum] (G) {Plant\\$\bm A,\bm B,\bm C$};
+  \node[right=1.2cm of G] (y) {$\bm y$};
+  \node[block,below=1.2cm of G,fill=akzent!10,draw=akzent] (B) {Observer\\$\bm L$};
+  \node[block,minimum width=10mm] (K) at ($(sum |- B.west)+(0,-0.25)$) {$\bm K$};
+  \draw[pfeil] (r) -- (V);
+  \draw[pfeil] (V) -- (sum);
+  \draw[pfeil] (sum) -- node[above,font=\scriptsize] {$\bm u$} (G);
+  \draw[pfeil] (G) -- (y);
+  \coordinate (yk) at ($(G.east)!0.5!(y)$);
+  \draw[pfeil] (yk) |- (B.east);
+  \coordinate (uk) at ($(sum.east)!0.5!(G.west)$);
+  \draw[pfeil] (uk) |- ($(B.west)+(0,0.25)$);
+  \draw[pfeil] ($(B.west)+(0,-0.25)$) -- node[below,font=\scriptsize] {$\hat\x$} (K.east);
+  \draw[pfeil] (K) -- node[left,pos=0.7,font=\scriptsize] {$-$} (sum);
+\end{tikzpicture}
+\caption{State feedback with an observer. The controller uses the estimated state $\hat\x$.}
+\label{fig:beobregler}
+\end{figure}
+
+% =====================================================================
+\chapter{Frequency Domain and Stability Margins}\label{kap:frequenz}\index{frequency domain}
+% =====================================================================
+
+\section{Frequency response and Bode plot}\index{bode plot@Bode plot}
+
+If a stable linear system is excited with $u(t)=\sin\omega t$, after the transient it responds with a
+sinusoid of the same frequency,
+\[ y(t)=|G(j\omega)|\sin\big(\omega t+\arg G(j\omega)\big). \]
+The \textbf{frequency response}\index{frequency response} $G(j\omega)$, the transfer function on the imaginary axis, gives gain
+and phase shift for every frequency. The \textbf{Bode plot}\index{bode plot@Bode plot} shows the magnitude in decibels
+($20\lg|G|$) and the phase over a logarithmic frequency axis. In this representation, subsystems do
+not multiply but add, and each pole bends the magnitude down by $-20$\,dB per decade above its corner
+frequency.
+
+In discrete time, $G(z)$ is evaluated on the unit circle, $z=e^{j\omega T}$. The frequency response of
+an FIR filter and the beam pattern of an array (Part~VI) are exactly such evaluations, once over
+frequency, once over the angle of incidence.
+
+\section{The control loop}
+
+In the standard control loop with controller $K(s)$ and plant $G(s)$, $L(s)=K(s)G(s)$ is called the
+\textbf{open loop}\index{open loop}. The closed loop has the reference transfer function $T=L/(1+L)$ and the
+\textbf{sensitivity function}\index{sensitivity function}
+\[ S(s)=\frac1{1+L(s)},\qquad S+T=1. \]
+$S$ states how strongly disturbances at the output get through; $T$ how strongly measurement noise
+reaches the output. Where $|L|$ is large, $S$ is small: disturbances are suppressed and the reference is
+tracked accurately. Because $S+T=1$, disturbances and measurement noise cannot both be suppressed at
+the same frequency; the bandwidth is therefore placed between the frequency ranges of the disturbances
+and the noise.
+
+\section{The Nyquist criterion and stability margins}\index{nyquist criterion@Nyquist criterion}
+
+The poles of the closed loop are the roots of $1+L(s)$. The \textbf{Nyquist criterion}\index{nyquist criterion@Nyquist criterion} determines whether they are stable
+from the frequency response of the open loop alone: in the simplified form for a stable open loop,
+the closed loop is stable if and only if the locus $L(j\omega)$ does not encircle the critical point
+$-1$. Two figures measure how far away it passes:
+\begin{itemize}
+\item The \textbf{gain margin}\index{gain margin} is the factor $1/|L(j\omega_\pi)|$ at the frequency $\omega_\pi$ at which
+  the phase is $-180^\circ$. The gain may grow by this factor before the loop becomes unstable.
+\item The \textbf{phase margin}\index{phase margin} is $\varphi_m=180^\circ+\arg L(j\omega_c)$ at the crossover frequency
+  $\omega_c$ at which $|L|=1$. The loop tolerates this much additional phase shift, e.g.\ from a dead
+  time. Values around $45^\circ$ to $60^\circ$ are common.
+\end{itemize}
+
+\begin{beispiel}[Margins of a control loop]
+\[ L(s)=\frac{2}{s(s+1)(s+2)},\qquad\arg L(j\omega)=-90^\circ-\arctan\omega-\arctan\frac\omega2. \]
+The phase reaches $-180^\circ$ when $\arctan\omega+\arctan(\omega/2)=90^\circ$, i.e.\ at
+$\omega\cdot\omega/2=1$, $\omega_\pi=\sqrt2$. There $|L|=2/(\sqrt2\cdot\sqrt3\cdot\sqrt6)=1/3$: the gain
+margin is 3 or 9.5\,dB. Indeed the Hurwitz criterion for $s^3+3s^2+2s+K$ shows that the loop is stable
+up to $K<6=3\cdot2$. The crossover frequency is $\omega_c=0.75$, the phase margin $32.6^\circ$, rather
+tight: the step response overshoots noticeably.
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,width=0.93\linewidth,height=4.4cm,xmode=log,xmin=0.05,xmax=20,ymin=-60,ymax=35,
+    ylabel={$|L|$ in dB},xticklabels={},grid=major]
+  \addplot[haupt,line width=1.2pt,domain=0.05:20,samples=200] {20*log10(2/(x*sqrt(x^2+1)*sqrt(x^2+4)))};
+  \addplot[gray,dashed] coordinates {(0.05,0)(20,0)};
+  \addplot[akzent,line width=1pt] coordinates {(1.4142,0)(1.4142,-9.54)};
+  \node[akzent!80!black,font=\scriptsize,anchor=west] at (axis cs:1.5,-5) {gain margin 9.5\,dB};
+  \addplot[only marks,mark=*,mark size=1.8pt,haupt] coordinates {(0.749,0)};
+\end{axis}
+\end{tikzpicture}\\
+\begin{tikzpicture}
+\begin{axis}[buch,width=0.93\linewidth,height=4.4cm,xmode=log,xmin=0.05,xmax=20,ymin=-260,ymax=-80,
+    xlabel={$\omega$ in rad/s},ylabel={$\arg L$ in degrees},ytick={-270,-225,-180,-135,-90},grid=major]
+  \addplot[haupt,line width=1.2pt,domain=0.05:20,samples=200] {-90-atan(x)-atan(x/2)};
+  \addplot[gray,dashed] coordinates {(0.05,-180)(20,-180)};
+  \addplot[gruen,line width=1pt] coordinates {(0.749,-180)(0.749,-147.4)};
+  \node[gruen!60!black,font=\scriptsize,anchor=east] at (axis cs:0.7,-165) {phase margin $32.6^\circ$};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+\end{beispiel}
+
+The smallest distance of the locus from the point $-1$ is $1/\max_\omega|S(j\omega)|$. It is a better
+robustness measure than the two margins individually, because it captures gain and phase changes
+simultaneously. \textbf{Robust control}\index{robust control@Robust control} ($H_\infty$ design) builds on exactly this: it shapes $|S|$ and
+$|T|$ over frequency so that the loop remains stable for a whole family of plant models. Adaptive
+control in Part~VIII takes the other route and adapts the controller to the plant instead of seeking
+one controller for all plants.
+
+\section{The PID controller}\label{sec:pid}\index{pid controller@PID controller}
+
+By far the most common controller in practice manages without a state-space model. The \textbf{PID controller}\index{pid controller@PID controller}
+forms the control from the error $e=r-y$, its integral and its derivative:
+\[ u(t)=K_P\,e(t)+K_I\int_0^te(\tau)\,d\tau+K_D\,\dot e(t),\qquad K(s)=K_P+\frac{K_I}s+K_Ds. \]
+\begin{itemize}
+\item The \textbf{P term}\index{p term@P term} reacts to the present: the larger the error, the stronger the action. On its own it
+  leaves a steady-state error as soon as a constant disturbance acts at the plant input.
+\item The \textbf{I term}\index{i term@I term} reacts to the past. It makes $|L(j\omega)|$ infinitely large for $\omega\to0$, so
+  $S(0)=0$: constant disturbances are rejected completely. In return it lowers the phase by up to $90^\circ$ and
+  thus the phase margin.
+\item The \textbf{D term}\index{d term@D term} reacts to the expected future. It raises the phase and adds damping. In return it
+  amplifies high-frequency measurement noise.
+\end{itemize}
+
+\paragraph{Practical form.} The D term is supplemented by a low-pass filter, $K_Ds/(1+T_fs)$, and is usually applied to $-y$ instead of
+$e$, so that a step of the reference causes no kick. In the computer, with sampling time $T$, the integral becomes a
+sum and the derivative a difference:
+\[ u(k)=K_P\,e(k)+K_IT\sum_{i=0}^ke(i)+K_D\,\frac{e(k)-e(k-1)}T. \]
+
+\paragraph{Windup.} Every control is limited. In saturation a further increase has no effect, but the integrator keeps
+growing. It first has to be unwound later, and the output overshoots far. This \textbf{windup}\index{windup} is prevented
+by stopping the integrator in saturation or by feeding back the difference between the limited and the
+calculated control (\textbf{anti-windup}\index{anti-windup}). The same applies to state feedback with integral action.
+
+\begin{beispiel}[PID and state feedback are related]
+For the double integrator $\ddot y=u$ the state is just $(y,\dot y)$. For a constant reference, the PD controller with
+$K_P=4$, $K_D=4$,
+\[ u=4(r-y)+4(\dot r-\dot y)=-4x_1-4x_2+4r, \]
+is therefore exactly the state feedback from Chapter~\ref{kap:zustandsregler}, including the prefilter. With integral
+action, $K_P=12$, $K_I=8$, $K_D=6$ corresponds to the controller from Example~\ref{bsp:wind}: the same poles, the same
+response to wind. Only to a reference step do the two respond differently, because the PID controller also feeds $r$
+in directly through the P term.
+
+The open loop of the PID loop is $L(s)=(6s^2+12s+8)/s^3$, its crossover frequency $\omega_c=6.1\,\text{rad/s}$ and its
+phase margin $71^\circ$. This corresponds to a dead time of $1.24/6.1\approx0.20$\,s that the loop can still tolerate.
+The gain is also limited from below: if all three terms are reduced by the same factor, the loop becomes unstable from
+$1/9$ on (Hurwitz: $72K^2>8K$).
+\end{beispiel}
+
+\begin{merke}
+For first- and second-order plants, a PI or PID controller can do everything state feedback can, and it needs only one
+measurement. For plants of higher order, with several controls or with strong coupling, it lacks information about the rest of
+the state; there, state feedback with an observer is superior.
+\end{merke}

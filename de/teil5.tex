@@ -1,0 +1,606 @@
+% =====================================================================
+\part{Optimale Regelung}
+% =====================================================================
+
+\chapter{Numerische Grundlagen}
+
+Optimale Regelung stellt eine einfache Frage: Was ist das Beste, das ich jetzt tun kann,
+wenn ich weiß, wie mein System auf meine Eingriffe reagiert? Für fast alle praktisch wichtigen
+Systeme lässt sie sich nur numerisch beantworten. Zwei Werkzeuge braucht man dafür
+immer wieder: die numerische Lösung von Differentialgleichungen (um vorherzusagen, was
+passiert) und die Lösung nichtlinearer Gleichungen (um Optimalitätsbedingungen zu
+erfüllen). Beide behandelt dieses Kapitel. Die Optimierung selbst, von den KKT-Bedingungen bis zu SQP und
+Innere-Punkte-Verfahren, liefert Teil~\ref{teil:so}.
+
+\begin{einordnung}{4,5}
+Jetzt wird aus der Schätzung eine Handlung. Optimale Regelung fragt, welche Folge von Eingriffen ein
+Ziel am besten erreicht, und berücksichtigt dabei Grenzen wie den maximalen Schub. Die
+Suchdrohne soll über einem Punkt zum Stehen kommen, ohne überzuschwingen und ohne sich zu stark
+zu neigen; die modellprädiktive Regelung plant dazu in jedem Takt neu, ausgehend vom
+aktuell geschätzten Zustand. Die Entscheidung wird so zu einer Rechenaufgabe, die in Echtzeit
+gelöst wird.
+\end{einordnung}
+
+\section{Numerische Integration}\index{numerische integration@Numerische Integration}
+
+Ein dynamisches System sei durch $\dot\x=\bm f(\x,\bm u)$ gegeben. Ein
+Integrationsverfahren berechnet aus $\x_k\approx\x(t_k)$ eine Näherung
+$\x_{k+1}\approx\x(t_k+h)$ mit Schrittweite $h$. Damit wird aus dem zeitkontinuierlichen
+Modell ein zeitdiskretes $\x_{k+1}=\bm F(\x_k,\bm u_k)$, mit dem man später optimiert.
+
+\paragraph{Explizites Euler-Verfahren.} Man nimmt die Steigung am Anfang des Intervalls als
+konstant an:
+\[ \x_{k+1}=\x_k+h\,\bm f(\x_k,\bm u_k). \]
+Der Fehler pro Schritt ist $O(h^2)$, über ein festes Zeitintervall summiert $O(h)$: Das
+Verfahren hat die \textbf{Ordnung} 1. Halbiert man $h$, halbiert sich der Fehler.
+
+\paragraph{Implizites Euler-Verfahren.} Hier wird die Steigung am \emph{Ende} des
+Intervalls genommen,
+\[ \x_{k+1}=\x_k+h\,\bm f(\x_{k+1},\bm u_k). \]
+$\x_{k+1}$ steht auf beiden Seiten; in jedem Schritt muss eine (meist nichtlineare)
+Gleichung gelöst werden, typischerweise mit dem Newton-Verfahren aus dem nächsten
+Abschnitt. Dafür ist das Verfahren sehr stabil.
+
+\paragraph{Runge-Kutta-Verfahren vierter Ordnung (RK4).} Man wertet die Steigung an vier
+Stellen aus und mittelt gewichtet:
+\begin{gather*}
+\bm k_1=\bm f(\x_k),\quad \bm k_2=\bm f(\x_k+\tfrac h2\bm k_1),\quad \bm k_3=\bm f(\x_k+\tfrac h2\bm k_2),\quad \bm k_4=\bm f(\x_k+h\bm k_3),\\
+\x_{k+1}=\x_k+\tfrac h6(\bm k_1+2\bm k_2+2\bm k_3+\bm k_4).
+\end{gather*}
+Der globale Fehler ist $O(h^4)$: Halbiert man $h$, sinkt er auf ein Sechzehntel.
+
+\begin{beispiel}[Stabilität am Testproblem]
+Die Testgleichung $\dot x=\lambda x$ mit $\lambda=-3$ und $x(0)=1$ hat die Lösung $e^{-3t}$.
+Explizit Euler liefert $x_{k+1}=(1+h\lambda)x_k$. Die Näherung klingt nur ab, wenn
+$|1+h\lambda|<1$, also $h<2/|\lambda|=0.67$. Bei $h=0.6$ ist $1+h\lambda=-0.8$: Die Lösung
+oszilliert mit wechselndem Vorzeichen; bei $h=0.7$ ($-1.1$) explodiert sie, obwohl das wahre
+System stabil ist. Implizit Euler liefert $x_{k+1}=x_k/(1-h\lambda)$ und ist für jedes $h>0$
+stabil. Rechts sieht man die Ordnungen: In doppelt logarithmischer Darstellung hat der Fehler
+die Steigung 1 bzw.\ 4.
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[halb,xlabel={$t$},ylabel={$x$},xmin=0,xmax=4,ymin=-1.6,ymax=1.6,legende oben=2]
+  \addplot[black,dashed,domain=0:4,samples=100,line width=0.8pt] {exp(-3*x)};
+  \addlegendentry{exakt}
+  \addplot[haupt,mark=*,mark size=1.2pt] table[x=t,y=x]{daten/int_euler02.dat};
+  \addlegendentry{Euler $h=0.2$}
+  \addplot[tuerkis,mark=*,mark size=1.2pt] table[x=t,y=x]{daten/int_euler06.dat};
+  \addlegendentry{Euler $h=0.6$}
+  \addplot[rot,mark=*,mark size=1.2pt] table[x=t,y=x]{daten/int_euler07.dat};
+  \addlegendentry{Euler $h=0.7$}
+  \addplot[gruen,mark=square*,mark size=1.2pt] table[x=t,y=x]{daten/int_impl06.dat};
+  \addlegendentry{implizit $h=0.6$}
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[halb,xmode=log,ymode=log,xlabel={$h$},ylabel={Fehler bei $t=1$},legend pos=south east,
+    legend style={font=\scriptsize}]
+  \addplot[haupt,mark=*,mark size=1.4pt] table[x=h,y=euler]{daten/int_ordnung.dat};
+  \addlegendentry{Euler (Ordnung 1)}
+  \addplot[akzent,mark=*,mark size=1.4pt] table[x=h,y=rk4]{daten/int_ordnung.dat};
+  \addlegendentry{RK4 (Ordnung 4)}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+\end{beispiel}
+
+\begin{merke}
+Steife Systeme (sehr unterschiedlich schnelle Eigenbewegungen) zwingen explizite Verfahren
+zu winzigen Schrittweiten, weil die schnellste Eigenbewegung die Stabilitätsgrenze setzt.
+Implizite Verfahren sind dort trotz der Gleichungslösung pro Schritt meist schneller.
+\end{merke}
+
+\section{Nullstellensuche mit dem Newton-Verfahren}\index{newton-verfahren@Newton-Verfahren}
+
+Gesucht ist $\x^*$ mit $\bm f(\x^*)=\bm0$. Die Idee des Newton-Verfahrens: Man ersetzt
+$\bm f$ am aktuellen Punkt durch seine Tangente (Linearisierung) und springt zu deren
+Nullstelle:
+\[ \bm f(\x_k)+\frac{\partial\bm f}{\partial\x}(\x_k)\,(\x_{k+1}-\x_k)=\bm0
+   \quad\Rightarrow\quad
+   \x_{k+1}=\x_k-\Big(\frac{\partial\bm f}{\partial\x}(\x_k)\Big)^{-1}\bm f(\x_k). \]
+Skalar ist das $x_{k+1}=x_k-f(x_k)/f'(x_k)$.
+
+\paragraph{Konvergenz.} Ist $\x_0$ nahe genug an einer Nullstelle mit invertierbarer
+Jacobi-Matrix, konvergiert das Verfahren \textbf{quadratisch}: $\|\x_{k+1}-\x^*\|\le
+c\,\|\x_k-\x^*\|^2$. Die Zahl der korrekten Stellen verdoppelt sich ungefähr mit jedem
+Schritt. Weit weg von der Lösung kann es dagegen divergieren oder springen.
+
+\paragraph{Newton-Typ-Verfahren.} Die Jacobi-Matrix in jedem Schritt neu zu berechnen und zu
+faktorisieren, ist teuer. Newton-Typ-Verfahren ersetzen sie durch eine Näherung $\bm M$, etwa
+die Jacobi-Matrix vom Startpunkt:
+\[ \x_{k+1}=\x_k-\bm M^{-1}\bm f(\x_k). \]
+Die Iteration ist eine Fixpunktiteration $\x_{k+1}=\bm g(\x_k)$ mit
+$\bm g'(\x^*)=\bm I-\bm M^{-1}\frac{\partial\bm f}{\partial\x}(\x^*)$. Sie konvergiert lokal,
+wenn der Spektralradius dieser Matrix kleiner als 1 ist, und zwar \emph{linear} mit genau
+dieser Rate. Skalar: $|1-f'(x^*)/M|<1$. Je besser $\bm M$ die echte Ableitung trifft, desto
+schneller.
+
+\begin{beispiel}[Exaktes und vereinfachtes Newton-Verfahren]
+$f(x)=x^3-2x-5$ hat die Nullstelle $x^*\approx2.0946$. Start bei $x_0=3$. Das exakte
+Verfahren verwendet $f'(x_k)=3x_k^2-2$; das vereinfachte hält $M=f'(3)=\wNewtonM$ fest.
+Kontraktionsrate des vereinfachten Verfahrens: $|1-f'(x^*)/M|=\wNewtonKontr$.
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,width=9cm,height=5cm,ymode=log,xlabel={Iteration $k$},ylabel={$|x_k-x^*|$},xmin=0,xmax=8,
+    ymin=1e-16,ymax=3,legend pos=south west]
+  \addplot[haupt,mark=*,mark size=1.6pt] table[x=k,y=exakt]{daten/newton.dat};
+  \addlegendentry{exakt: quadratisch}
+  \addplot[akzent,mark=*,mark size=1.6pt] table[x=k,y=typ]{daten/newton.dat};
+  \addlegendentry{$M$ fest: linear}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+Die quadratische Konvergenz zeigt sich als immer steiler abfallende Kurve, die lineare als
+Gerade in der logarithmischen Darstellung.
+\end{beispiel}
+
+% =====================================================================
+\chapter{Optimalsteuerung zeitdiskreter Systeme}\index{optimalsteuerung zeitdiskreter systeme@Optimalsteuerung zeitdiskreter Systeme}
+% =====================================================================
+
+\section{Das Optimalsteuerungsproblem}
+
+Ein zeitdiskretes System $\x_{k+1}=\bm F(\x_k,\bm u_k)$ soll über einen Horizont von $N$
+Schritten so gesteuert werden, dass eine Summe von Kosten minimal wird:
+\begin{gather*}
+\min_{\x_0,\dots,\x_N,\ \bm u_0,\dots,\bm u_{N-1}}\ \sum_{k=0}^{N-1}L(\x_k,\bm u_k)+E(\x_N)\\
+\text{u.\,d.\,N.}\quad \x_{k+1}=\bm F(\x_k,\bm u_k),\quad \x_0=\bar\x,\quad \bm h(\x_k,\bm u_k)\le\bm0.
+\end{gather*}
+$L$ heißt \textbf{Stufenkosten}\index{stufenkosten@Stufenkosten} (z.\,B.\ quadratischer Abstand zum Sollwert plus Stellaufwand),
+$E$ \textbf{Endkosten}\index{endkosten@Endkosten}, $\bar\x$ ist der gemessene Anfangszustand, $\bm h$ fasst
+Beschränkungen von Zuständen und Stellgrößen zusammen. Das ist ein nichtlineares
+Programm (NLP) wie in Kapitel~\ref{kap:sobeschr}, mit einer besonderen Struktur: Die Gleichungsnebenbedingungen verketten die
+Zeitschritte.
+
+Konvex ist das Problem, wenn $L$, $E$ konvex sind, die Beschränkungen eine konvexe Menge
+beschreiben und die Dynamik $\bm F$ \emph{linear} (affin) ist, denn nur affine
+Gleichungsnebenbedingungen erhalten die Konvexität.
+
+\section{Sequentieller und simultaner Ansatz}
+
+Für einen Löser lässt sich das Problem auf zwei Arten formulieren.
+
+\paragraph{Simultaner Ansatz.} Alle Zustände und Stellgrößen sind Optimierungsvariablen; die
+Dynamik steht als Gleichungsnebenbedingung im Problem. Mit $\x_k\in\R^{n_x}$, $\bm u_k\in\R^{n_u}$
+hat man $(N+1)n_x+Nn_u$ Variablen (mit freiem $\x_0$), das Problem ist groß, aber dünn
+besetzt, und die Zwischenzustände dürfen während der Iteration \glqq unzulässig\grqq{} sein.
+Das hilft bei instabilen oder stark nichtlinearen Systemen.
+
+\paragraph{Sequentieller Ansatz.} Nur die Stellgrößen (und ggf.\ $\x_0$) sind Variablen;
+die Zustände werden durch Vorwärtssimulation eliminiert,
+$\x_k=\bm\phi_k(\x_0,\bm u_0,\dots,\bm u_{k-1})$. Das ergibt $n_x+Nn_u$ Variablen, ein
+kleineres, aber dichteres und oft stärker nichtlineares Problem. Bei instabilen Systemen
+können kleine Änderungen früher Stellgrößen riesige Änderungen später Zustände bewirken.
+
+\begin{beispiel}[Dimensionen]
+Ein ebenes Drohnenmodell mit $n_x=4$ Zuständen (Position und Geschwindigkeit) und $n_u=2$ Stellgrößen, Horizont $N=50$:
+simultan $51\cdot4+50\cdot2=304$ Variablen und $200$ Gleichungen (plus Anfangsbedingung),
+sequentiell $4+100=104$ Variablen ohne Dynamik-Gleichungen.
+\end{beispiel}
+
+\section{Linear-quadratische Regelung (LQR)}\index{lqr@LQR}
+
+Der wichtigste Spezialfall: lineare Dynamik $\x_{k+1}=\bm A\x_k+\bm B\bm u_k$, quadratische
+Kosten $L=\x^\top\bm Q\x+\bm u^\top\bm R\bm u$ mit $\bm Q\succeq0$, $\bm R\succ0$, keine
+Beschränkungen. Die Lösung ist eine lineare Zustandsrückführung
+\[ \bm u_k=-\bm K_k\x_k,\qquad \bm K_k=(\bm R+\bm B^\top\bm P_{k+1}\bm B)^{-1}\bm B^\top\bm P_{k+1}\bm A, \]
+mit der rückwärts laufenden \textbf{Riccati-Rekursion}\index{riccati-rekursion@Riccati-Rekursion}
+\[ \bm P_k=\bm Q+\bm A^\top\bm P_{k+1}\bm A-\bm A^\top\bm P_{k+1}\bm B(\bm R+\bm B^\top\bm P_{k+1}\bm B)^{-1}\bm B^\top\bm P_{k+1}\bm A,\qquad \bm P_N=\bm P_E. \]
+Für $N\to\infty$ konvergiert $\bm P_k$ gegen die Lösung der diskreten algebraischen
+Riccati-Gleichung, und $\bm K$ wird konstant. Die Herleitung folgt im Abschnitt über
+dynamische Programmierung. Bemerkenswert ist die Verwandtschaft mit dem Kalman-Filter in
+Teil~V: Dieselbe Riccati-Struktur läuft dort vorwärts für die Kovarianz und hier rückwärts
+für die Kosten (Dualität von Schätzung und Regelung).
+
+\section{Dynamische Programmierung}\index{dynamische programmierung@Dynamische Programmierung}
+
+\paragraph{Bellmans Optimalitätsprinzip.} \glqq Jedes Endstück einer optimalen Trajektorie ist
+selbst optimal.\grqq{} Wer optimal von A nach C fährt und dabei durch B kommt, fährt auch von
+B nach C optimal; sonst könnte er den zweiten Teil verbessern.
+
+Daraus folgt eine Rückwärtsrekursion für die \textbf{Cost-to-go}\index{cost-to-go@Cost-to-go} $J_k(\x)$, die minimalen
+Kosten von Zustand $\x$ zum Zeitpunkt $k$ bis zum Ende:
+\[ J_N(\x)=E(\x),\qquad J_k(\x)=\min_{\bm u}\Big(L(\x,\bm u)+J_{k+1}\big(\bm F(\x,\bm u)\big)\Big). \]
+Die optimale Stellgröße ist das $\arg\min$ in jedem Schritt, und zwar als Funktion des
+Zustands: DP liefert direkt ein Regelgesetz $\bm u_k^*(\x)$, keine bloße Steuerfolge. Dieselbe
+Gleichung kehrt in Teil~IX als Bellman-Optimalitätsgleichung wieder, dort stochastisch und mit
+Belohnungen statt Kosten.
+
+\begin{beispiel}[Schnellste Route ins Suchgebiet]
+Die Suchdrohne fliegt in drei Etappen vom Startplatz S ins Suchgebiet Z; die Kanten tragen
+Flugzeiten in Minuten, die von Wind und Gelände abhängen.
+\begin{center}
+\begin{tikzpicture}[x=2.6cm,y=1.1cm,kn/.style={circle,draw=haupt,line width=0.8pt,minimum size=8mm,font=\small,fill=haupt!6}]
+  \node[kn] (s) at (0,0) {S};
+  \node[kn] (a) at (1,1) {A}; \node[kn] (b) at (1,-1) {B};
+  \node[kn] (c) at (2,1) {C}; \node[kn] (d) at (2,-1) {D};
+  \node[kn,fill=gruen!15,draw=gruen] (z) at (3,0) {Z};
+  \foreach \u/\v/\w/\p in {s/a/2/above,s/b/4/below,a/c/7/above,a/d/3/near start,b/c/1/near start,b/d/5/below,c/z/2/above,d/z/4/below}
+    \draw[pfeil] (\u) -- node[\p,font=\scriptsize,fill=white,inner sep=1pt] {\w} (\v);
+  \node[akzent!80!black,font=\scriptsize] at (2,1.55) {$J=2$};
+  \node[akzent!80!black,font=\scriptsize] at (2,-1.55) {$J=4$};
+  \node[akzent!80!black,font=\scriptsize] at (1,1.55) {$J=7$};
+  \node[akzent!80!black,font=\scriptsize] at (1,-1.55) {$J=3$};
+  \node[akzent!80!black,font=\scriptsize] at (0,-0.6) {$J=7$};
+\end{tikzpicture}
+\end{center}
+Rückwärts: $J(C)=2$, $J(D)=4$. $J(A)=\min(7+2,\ 3+4)=7$ (über D), $J(B)=\min(1+2,\ 5+4)=3$
+(über C). $J(S)=\min(2+7,\ 4+3)=7$ über B. Optimal ist S--B--C--Z mit Flugzeit 7, obwohl die
+erste Etappe nach A kürzer wäre. Nebenbei kennt man die optimale Fortsetzung von jedem Knoten
+aus.
+\end{beispiel}
+
+\paragraph{LQR als DP.} Setzt man $J_{k+1}(\x)=\x^\top\bm P_{k+1}\x$ an, ist der Ausdruck
+in der Klammer quadratisch in $\bm u$; Nullsetzen der Ableitung liefert
+$\bm u=-\bm K_k\x$, und Einsetzen zeigt, dass $J_k$ wieder quadratisch ist, mit $\bm P_k$ aus
+der Riccati-Rekursion. Die quadratische Form \glqq vererbt\grqq{} sich rückwärts.
+
+\paragraph{Fluch der Dimensionalität.} Im allgemeinen Fall muss $J_k$ auf einem Gitter des
+Zustandsraums tabelliert werden. Mit 100 Gitterpunkten pro Dimension sind das bei $n_x=6$
+schon $10^{12}$ Punkte. DP ist deshalb nur für kleine Zustandsräume direkt anwendbar; für
+größere braucht man Näherungen, wie sie Teil~IX mit der Funktionsapproximation behandelt.
+
+% =====================================================================
+\chapter{Modellprädiktive Regelung}\label{kap:mpc}\index{modellpraediktive regelung@Modellprädiktive Regelung}
+% =====================================================================
+
+\section{Das Prinzip des zurückweichenden Horizonts}
+
+Modellprädiktive Regelung (MPC) macht aus der Optimalsteuerung eine Regelung. In jedem
+Abtastschritt:
+\begin{enumerate}
+\item Zustand $\bar\x$ messen oder schätzen (z.\,B.\ mit einem Kalman-Filter aus Teil~V).
+\item Das Optimalsteuerungsproblem über $N$ Schritte mit $\x_0=\bar\x$ lösen.
+\item Nur die erste Stellgröße $\bm u_0^*$ anwenden, den Rest verwerfen.
+\item Einen Schritt weiter wieder von vorn beginnen (\emph{receding horizon}).
+\end{enumerate}
+Weil in jedem Schritt der aktuelle Zustand eingeht, ist MPC eine \textbf{Regelung}, keine
+Steuerung: Störungen und Modellfehler werden laufend
+korrigiert. Die implizite Regelfunktion $\bm u=\kappa(\bar\x)$ ist die Lösungsabbildung des
+Optimierungsproblems.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=0.75cm,y=0.9cm]
+  \draw[-{Stealth},line width=0.6pt] (0,0) -- (14,0) node[right,font=\small] {$t$};
+  \draw[-{Stealth},line width=0.6pt] (0,0) -- (0,3.2);
+  \draw[gray,dashed] (0,2.4) -- (13.5,2.4) node[right,font=\scriptsize] {Sollwert};
+  \draw[haupt,line width=1.2pt] plot[smooth] coordinates {(0,0.3)(1,0.5)(2,0.8)(3,1.0)(4,1.3)(5,1.45)};
+  \fill[haupt] (5,1.45) circle (2.2pt) node[above left,font=\scriptsize] {$\bar\x$};
+  \draw[akzent,line width=1.2pt,dashed] plot[smooth] coordinates {(5,1.45)(6,1.8)(7,2.05)(8,2.2)(9,2.3)(10,2.35)(11,2.38)};
+  \draw[akzent,line width=1pt] (5,-0.6) -- (6,-0.6) -- (6,-0.9) -- (7,-0.9) -- (7,-1.1) -- (8,-1.1) -- (8,-1.2) -- (11,-1.2);
+  \fill[akzent!40] (5,-0.6) rectangle (6,-1.4);
+  \draw[akzent,line width=1pt] (5,-0.6) -- (6,-0.6);
+  \draw[gray,dotted] (5,3) -- (5,-1.5);
+  \draw[decorate,decoration={brace,amplitude=4pt},line width=0.6pt] (5,3.0) -- node[above=3pt,font=\scriptsize] {Prädiktionshorizont $N$} (11,3.0);
+  \node[font=\scriptsize,anchor=east] at (4.8,-1.0) {geplante $\bm u_k$};
+  \node[font=\scriptsize,anchor=north,akzent!80!black] at (5.5,-1.45) {angewendet};
+  \node[font=\scriptsize,haupt] at (2,1.2) {Vergangenheit};
+  \node[font=\scriptsize,akzent!80!black] at (9,1.7) {Prädiktion};
+\end{tikzpicture}
+\caption{Zurückweichender Horizont: Geplant wird über $N$ Schritte, angewendet nur der erste.}
+\label{fig:mpc}
+\end{figure}
+
+\section{Lineares MPC}
+
+Bei linearer Dynamik, quadratischen Kosten und linearen Beschränkungen (z.\,B.\
+$\bm u_{\min}\le\bm u_k\le\bm u_{\max}$) ist das Problem ein konvexes \textbf{QP}\index{quadratisches programm@quadratisches Programm}, für das es
+sehr schnelle und zuverlässige Löser gibt. Ohne Beschränkungen ist MPC mit Endkosten
+$\bm P_\infty$ identisch mit dem LQR. Die Stärke von MPC liegt in den Beschränkungen: Es
+plant von vornherein mit der Stellgrößenbegrenzung, statt die Stellgröße nachträglich
+abzuschneiden.
+
+\paragraph{Stabilität.} Ein endlicher Horizont garantiert nicht automatisch Stabilität, weil der
+Regler \glqq hinter dem Horizont\grqq{} blind ist. Übliche Gegenmittel sind Endkosten
+$E(\x)=\x^\top\bm P\x$ mit der Riccati-Lösung, eine Endbeschränkung $\x_N\in\mathcal X_f$ oder
+ein ausreichend langer Horizont.
+
+\begin{beispiel}[MPC gegen gesättigten LQR]
+Doppelintegrator ($T=0.1$\,s), Stellgröße $|u|\le1$, Start bei $x=-4$ in Ruhe. Ein LQR mit
+$\bm K=(\wLqrKa,\ \wLqrKb)$ wird nachträglich auf $\pm1$ begrenzt; ein MPC mit Horizont
+$N=30$ und denselben Gewichten kennt die Grenze. Der gesättigte LQR beschleunigt zu lange und
+schießt über, weil er die Begrenzung beim Bremsen nicht einplant. Das MPC bremst rechtzeitig.
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[halb,xlabel={$t$ in s},ylabel={Position $x$},xmin=0,xmax=8,legend pos=south east,legend style={font=\scriptsize}]
+  \addplot[haupt,line width=1.1pt] table[x=t,y=x1m]{daten/mpc.dat};
+  \addlegendentry{MPC}
+  \addplot[rot,line width=1.1pt,dashed] table[x=t,y=x1l]{daten/mpc.dat};
+  \addlegendentry{LQR, gesättigt}
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[halb,xlabel={$t$ in s},ylabel={Stellgröße $u$},xmin=0,xmax=8,ymin=-1.2,ymax=1.2,legende oben=2]
+  \addplot[haupt,line width=1.1pt,const plot] table[x=t,y=um]{daten/mpc.dat};
+  \addlegendentry{MPC}
+  \addplot[rot,line width=1.1pt,dashed,const plot] table[x=t,y=ul]{daten/mpc.dat};
+  \addlegendentry{LQR, gesättigt}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+\end{beispiel}
+
+\section{Nichtlineare MPC}
+
+Bei nichtlinearer Dynamik muss in jedem Abtastschritt ein NLP gelöst werden (NMPC). Die
+Rechenzeit ist das zentrale Problem. Gängige Abhilfen:
+\begin{itemize}
+\item \textbf{Warmstart:}\index{warmstart@Warmstart} Die Lösung des letzten Schritts, um einen Schritt verschoben, ist
+  ein sehr guter Startwert.
+\item \textbf{Real-Time Iteration:}\index{real-time iteration@Real-Time Iteration} Pro Abtastschritt nur eine einzige SQP-Iteration;
+  die Lösung verbessert sich über die Zeit, während das System läuft.
+\item Effiziente Ableitungen durch algorithmisches Differenzieren (Kapitel~\ref{kap:ad})
+  und strukturausnutzende QP-Löser.
+\end{itemize}
+
+\section{Stichprobenbasierte NMPC}
+
+Statt Ableitungen zu berechnen, kann man das Optimierungsproblem auch durch Ausprobieren lösen.
+\textbf{Model Predictive Path Integral Control}\index{model predictive path integral control@Model Predictive Path Integral Control} (MPPI) arbeitet so:
+\begin{enumerate}
+\item Um eine nominale Stellfolge $\bm U$ herum $K$ zufällig gestörte Folgen
+  $\bm U+\bm\varepsilon^{(i)}$ erzeugen.
+\item Jede Folge mit dem Modell simulieren und ihre Kosten $J^{(i)}$ berechnen (das ist trivial
+  parallelisierbar, etwa auf einer GPU).
+\item Gewichte $w^{(i)}\propto\exp(-J^{(i)}/\lambda)$ bilden und normieren; $\lambda$ heißt
+  Temperatur.
+\item Neue nominale Folge als gewichtetes Mittel: $\bm U\leftarrow\bm U+\sum_iw^{(i)}\bm\varepsilon^{(i)}$.
+\item Erste Stellgröße anwenden, Folge verschieben, wiederholen.
+\end{enumerate}
+Die Gewichtung ist dieselbe Idee wie beim Importance Sampling im Partikelfilter (Teil~V) und
+bei der Softmax-Policy (Teil~IX): Gute Stichproben zählen exponentiell mehr.
+
+\paragraph{Vor- und Nachteile.} Es werden keine Ableitungen gebraucht; Kosten und Modelle dürfen
+unstetig sein (Kollisionen, Schaltvorgänge), und die Simulationen lassen sich parallel
+ausführen. Dafür braucht man viele Stichproben, die Lösung rauscht, Beschränkungen lassen sich
+nur weich über Strafkosten einbauen, und in hohen Dimensionen wird die Stichprobensuche
+ineffizient.
+
+\begin{beispiel}[Eine MPPI-Iteration]
+Doppelintegrator, Ziel $x=1$, Horizont 1.5\,s, 64 Stichproben mit Rauschen um die Nullfolge.
+Grau die simulierten Positionsverläufe der Stichproben, grün das Ergebnis der gewichteten
+Mittelung bereits nach einer Iteration.
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,width=9cm,height=5cm,xlabel={$t$ in s},ylabel={$x$},xmin=0,xmax=1.5,legend pos=north west]
+  \addplot[gray!45,line width=0.4pt] table[x=t,y=x]{daten/mppi_proben.dat};
+  \addlegendentry{Stichproben}
+  \addplot[akzent,line width=1.6pt] table[x=t,y=x]{daten/mppi_mittel.dat};
+  \addlegendentry{gewichtetes Mittel}
+  \addplot[gruen,dashed,line width=0.8pt] coordinates {(0,1)(1.5,1)};
+  \addlegendentry{Ziel}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+\end{beispiel}
+
+% =====================================================================
+\chapter{Optimalsteuerung zeitkontinuierlicher Systeme}\label{kap:kont}\index{optimalsteuerung zeitkontinuierlicher systeme@Optimalsteuerung zeitkontinuierlicher Systeme}
+% =====================================================================
+
+\section{Problemstellung}
+
+Im zeitkontinuierlichen Fall sind Zustand und Stellgröße Funktionen der Zeit:
+\[ \min_{\x(\cdot),\bm u(\cdot)}\ \int_0^TL\big(\x(t),\bm u(t)\big)\,dt+E\big(\x(T)\big)\qquad
+   \text{u.\,d.\,N.}\quad\dot\x(t)=\bm f\big(\x(t),\bm u(t)\big),\quad\x(0)=\bar\x. \]
+Das Integral heißt \emph{Lagrange-Term}, $E$ \emph{Mayer-Term}; beide zusammen bilden ein
+Bolza-Problem. Weil die Unbekannten Funktionen sind, ist das Problem unendlichdimensional.
+Drei Lösungsansätze haben sich etabliert; jeder führt auf eine andere mathematische Aufgabe:
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Ansatz & führt auf & typisch für\\\midrule
+Hamilton-Jacobi-Bellman & partielle DGL für die Cost-to-go & kleine Systeme, LQR\\
+Pontryagin (indirekt) & Zwei-Punkt-Randwertproblem & analytische Einsicht, Bang-Bang\\
+direkt (Transkription) & endlichdimensionales NLP & praktische Anwendungen, MPC\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Die Hamilton-Jacobi-Bellman-Gleichung}\index{hamilton-jacobi-bellman-gleichung@Hamilton-Jacobi-Bellman-Gleichung}
+
+Überträgt man die DP-Rekursion auf infinitesimal kleine Zeitschritte, wird aus ihr eine
+partielle Differentialgleichung für die Cost-to-go $J(\x,t)$:
+\[ -\frac{\partial J}{\partial t}(\x,t)=\min_{\bm u}\Big(L(\x,\bm u)+\nabla_{\x}J(\x,t)^\top\bm f(\x,\bm u)\Big),\qquad J(\x,T)=E(\x). \]
+Die Herleitung: $J(\x,t)=\min_{\bm u}\big(L\,\Delta t+J(\x+\bm f\Delta t,t+\Delta t)\big)$,
+Taylor-Entwicklung von $J$ um $(\x,t)$, durch $\Delta t$ teilen, $\Delta t\to0$. Wie bei
+DP liefert die Lösung ein Regelgesetz; wie bei DP ist sie im Allgemeinen nur in kleinen
+Dimensionen berechenbar. Bei unendlichem Horizont und zeitinvariantem System entfällt die
+Zeitableitung.
+
+\paragraph{LQR als Lösung der HJB-Gleichung.} Für $\dot\x=\bm A\x+\bm B\bm u$ und
+$L=\x^\top\bm Q\x+\bm u^\top\bm R\bm u$ mit $T\to\infty$ macht man den Ansatz
+$J(\x)=\x^\top\bm P\x$. Minimierung über $\bm u$ ergibt $\bm u^*=-\bm R^{-1}\bm B^\top\bm P\x$,
+und Einsetzen liefert die \textbf{algebraische Riccati-Gleichung}\index{riccati-gleichung@Riccati-Gleichung!algebraische}
+\[ \bm A^\top\bm P+\bm P\bm A-\bm P\bm B\bm R^{-1}\bm B^\top\bm P+\bm Q=\bm0. \]
+
+\begin{beispiel}[Skalarer LQR]
+$\dot x=2x+u$, Kosten $\int_0^\infty(3x^2+u^2)\,dt$. Riccati: $4P-P^2+3=0$, also
+$P=2+\sqrt7\approx4.65$ (die positive Lösung). Cost-to-go $J(x)=4.65\,x^2$, Regelgesetz
+$u=-Px=-4.65\,x$. Der geschlossene Kreis $\dot x=(2-4.65)x=-\sqrt7\,x$ ist stabil, obwohl die
+Strecke instabil ist. Ein größeres Gewicht $Q$ auf dem Zustand macht die Regelung schneller
+und teurer an Stellenergie.
+\end{beispiel}
+
+\section{Pontryagins Prinzip des Minimums}\index{pontryagins minimumprinzip@Pontryagins Minimumprinzip}
+
+Pontryagins Prinzip gibt notwendige Bedingungen für eine optimale Trajektorie, ähnlich wie die
+KKT-Bedingungen für ein NLP. Man definiert die \textbf{Hamilton-Funktion}\index{hamilton-funktion@Hamilton-Funktion} mit dem
+\textbf{Kozustand}\index{kozustand@Kozustand} (Adjungierten) $\bm\lambda(t)$:
+\[ H(\x,\bm u,\bm\lambda)=L(\x,\bm u)+\bm\lambda^\top\bm f(\x,\bm u). \]
+
+\begin{satz}[Minimumprinzip]
+Entlang einer optimalen Lösung gilt
+\begin{align*}
+\dot\x&=\nabla_{\bm\lambda}H=\bm f(\x,\bm u), & \x(0)&=\bar\x,\\
+\dot{\bm\lambda}&=-\nabla_{\x}H, & \bm\lambda(T)&=\nabla E\big(\x(T)\big),\\
+\bm u^*(t)&=\arg\min_{\bm u\in\mathcal U}H\big(\x(t),\bm u,\bm\lambda(t)\big).
+\end{align*}
+\end{satz}
+
+Der Zustand ist am Anfang festgelegt, der Kozustand am Ende: Das ist ein
+\textbf{Zwei-Punkt-Randwertproblem}\index{zwei-punkt-randwertproblem@Zwei-Punkt-Randwertproblem}. Man löst es z.\,B.\ durch \glqq Schießen\grqq: einen
+Anfangswert $\bm\lambda(0)$ raten, vorwärts integrieren, die Endbedingung prüfen und mit
+Newton korrigieren. Der Kozustand ist der Gradient der Cost-to-go,
+$\bm\lambda(t)=\nabla_{\x}J(\x(t),t)$; Pontryagin und HJB beschreiben dasselbe, einmal entlang
+einer Trajektorie, einmal im ganzen Zustandsraum.
+
+\begin{beispiel}[Weiche Endbedingung]
+$\dot x=u$, $x(0)=1$, $T=1$, Kosten $\int_0^1\frac12u^2\,dt+5\,x(1)^2$: Man will $x$ mit
+wenig Aufwand nahe an 0 bringen. Hamilton-Funktion $H=\frac12u^2+\lambda u$.
+\begin{itemize}
+\item $\partial H/\partial u=u+\lambda=0\Rightarrow u=-\lambda$.
+\item $\dot\lambda=-\partial H/\partial x=0\Rightarrow\lambda$ konstant.
+\item Endbedingung $\lambda=\partial E/\partial x=10\,x(1)$.
+\end{itemize}
+Mit konstantem $u=-\lambda$ ist $x(1)=1-\lambda$, also $\lambda=10(1-\lambda)$ und
+$\lambda=\frac{10}{11}$. Die optimale Stellgröße ist konstant $u=-\frac{10}{11}$, der
+Endzustand $x(1)=\frac1{11}$. Mit einem größeren Endgewicht $c$ statt 5 geht
+$x(1)=1/(1+2c)$ gegen 0: Die weiche wird zur harten Endbedingung.
+\end{beispiel}
+
+\paragraph{Beschränkte Stellgrößen.} Ist $\bm u$ beschränkt und $H$ linear in $\bm u$
+(etwa bei zeitoptimalen Problemen), liegt das Minimum von $H$ immer am Rand: Die optimale
+Stellgröße springt zwischen den Grenzen (\textbf{Bang-Bang}\index{bang-bang@Bang-Bang}). Das Vorzeichen der
+\emph{Schaltfunktion} $\partial H/\partial\bm u$ bestimmt, welche Grenze aktiv ist. Für den
+zeitoptimalen Doppelintegrator ergibt das genau die Zweipunktregelung mit der
+Umschaltkurve aus Beispiel~\ref{bsp:zeitoptimal}.
+
+\section{Direkte Verfahren}
+
+Die direkten Verfahren folgen dem Motto \glqq erst diskretisieren, dann optimieren\grqq:
+Man macht aus dem unendlichdimensionalen Problem ein NLP und übergibt es einem Löser.
+
+\paragraph{Single Shooting.} Die Stellgröße wird stückweise konstant parametrisiert; die
+Zustände werden durch Integration über den ganzen Horizont eliminiert (sequentieller Ansatz).
+Wenige Variablen, aber bei instabilen Systemen schlecht konditioniert.
+
+\paragraph{Multiple Shooting.} Der Horizont wird in Intervalle geteilt, die jeweils von einem
+eigenen Anfangszustand $\bm s_k$ aus integriert werden. \textbf{Stetigkeitsbedingungen}\index{stetigkeitsbedingung@Stetigkeitsbedingung}
+$\bm s_{k+1}=\bm\phi(\bm s_k,\bm u_k)$ verbinden die Stücke (simultaner Ansatz). Mehr
+Variablen, aber dünn besetzt, gut konditioniert, und die Integration ist parallelisierbar.
+
+\paragraph{Kollokation.} Auch die Zustandstrajektorie wird parametrisiert, etwa durch
+Polynome auf jedem Intervall, und die Differentialgleichung muss nur an einigen
+\emph{Kollokationspunkten} exakt erfüllt sein. Es wird gar nicht mehr simuliert; die
+Integration steckt als Gleichungen im NLP.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1.1cm,y=1cm]
+  \begin{scope}
+  \node[font=\small] at (2,2.3) {Single Shooting};
+  \draw[-{Stealth}] (0,0) -- (4.3,0); \draw[-{Stealth}] (0,0) -- (0,2);
+  \draw[haupt,line width=1pt] plot[smooth] coordinates {(0,0.4)(1,0.9)(2,1.1)(3,1.5)(4,1.3)};
+  \fill[haupt] (0,0.4) circle (2pt);
+  \end{scope}
+  \begin{scope}[xshift=5.3cm]
+  \node[font=\small] at (2,2.3) {Multiple Shooting};
+  \draw[-{Stealth}] (0,0) -- (4.3,0); \draw[-{Stealth}] (0,0) -- (0,2);
+  \foreach \a/\b/\c in {0/0.4/0.9,1/1.0/1.2,2/1.1/1.6,3/1.45/1.3} {
+    \draw[haupt,line width=1pt] (\a,\b) .. controls (\a+0.4,\b+0.2) and (\a+0.7,\c-0.1) .. (\a+1,\c);
+    \fill[haupt] (\a,\b) circle (2pt);
+  }
+  \foreach \x/\y/\z in {1/0.9/1.0,2/1.2/1.1,3/1.6/1.45} \draw[akzent,line width=1pt] (\x,\y) -- (\x,\z);
+  \node[akzent!80!black,font=\scriptsize] at (2,-0.4) {Lücken $\to$ Stetigkeitsbed.};
+  \end{scope}
+\end{tikzpicture}
+\caption{Single Shooting integriert einmal über den ganzen Horizont. Multiple Shooting startet
+auf jedem Intervall neu; die Lücken (grün) werden durch Gleichungsnebenbedingungen geschlossen.}
+\label{fig:shooting}
+\end{figure}
+
+Direkte Verfahren kommen mit Beschränkungen von Zuständen und Stellgrößen problemlos zurecht und
+brauchen keine Herleitung der Optimalitätsbedingungen. Sie sind deshalb die Grundlage fast aller
+praktischen NMPC-Implementierungen.
+
+% =====================================================================
+\chapter{Algorithmisches Differenzieren}\label{kap:ad}\index{algorithmisches differenzieren@Algorithmisches Differenzieren}
+% =====================================================================
+
+Alle gradientenbasierten Verfahren brauchen Ableitungen, oft sehr viele davon in sehr kurzer
+Zeit. Berechnen lassen sie sich auf drei Wegen.
+
+\paragraph{Symbolisch.} Formeln von Hand oder mit einem Computeralgebrasystem ableiten. Exakt,
+aber die Ausdrücke wachsen schnell (\glqq expression swell\grqq), und bei Programmen mit
+Schleifen und Verzweigungen ist es kaum praktikabel.
+
+\paragraph{Finite Differenzen.}
+\[ \frac{\partial f}{\partial x_i}\approx\frac{f(\x+t\bm e_i)-f(\x)}{t}. \]
+Einfach, aber ungenau: Der Abbruchfehler ist $O(t)$, der Rundungsfehler $O(\epsilon/t)$ mit der
+Maschinengenauigkeit $\epsilon$. Das beste $t\approx\sqrt\epsilon\approx10^{-8}$ ergibt nur etwa
+acht korrekte Stellen. Für einen Gradienten in $n$ Dimensionen braucht man $n+1$
+Funktionsauswertungen.
+
+\paragraph{Algorithmisches Differenzieren (AD).} Jedes Programm ist eine Verkettung einfacher
+Operationen ($+$, $\times$, $\sin$, $\exp$, \dots), deren Ableitungen bekannt sind. AD wendet die
+Kettenregel auf diese Elementaroperationen an und liefert Ableitungen auf Maschinengenauigkeit,
+ohne Formeln aufzubauen.
+
+\section{Vorwärtsmodus}\index{vorwaertsmodus@Vorwärtsmodus}
+
+Zu jeder Zwischengröße $v_i$ führt man ihre Richtungsableitung $\dot v_i$ mit und rechnet beide
+gleichzeitig vorwärts aus. Eine Auswertung liefert eine Richtungsableitung $\nabla f^\top\dot\x$;
+für den vollen Gradienten braucht man $n$ Durchläufe. Der Vorwärtsmodus ist günstig, wenn es
+wenige Eingänge und viele Ausgänge gibt.
+
+\begin{beispiel}[Vorwärtsmodus von Hand]
+$f(x_1,x_2)=\sin(x_1x_2)+x_1^2$ an der Stelle $(1,\ 2)$, Richtung $\dot\x=(1,0)$, also
+$\partial f/\partial x_1$:
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Operation & Wert & Ableitung\\\midrule
+$v_1=x_1$ & $1$ & $\dot v_1=1$\\
+$v_2=x_2$ & $2$ & $\dot v_2=0$\\
+$v_3=v_1v_2$ & $2$ & $\dot v_3=\dot v_1v_2+v_1\dot v_2=2$\\
+$v_4=\sin v_3$ & $0.909$ & $\dot v_4=\cos(v_3)\,\dot v_3=-0.832$\\
+$v_5=v_1^2$ & $1$ & $\dot v_5=2v_1\dot v_1=2$\\
+$f=v_4+v_5$ & $1.909$ & $\dot f=\dot v_4+\dot v_5=1.168$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Kontrolle: $\partial f/\partial x_1=x_2\cos(x_1x_2)+2x_1=2\cos2+2=1.168$.
+\end{beispiel}
+
+\section{Rückwärtsmodus}\index{rueckwaertsmodus@Rückwärtsmodus}
+
+Im Rückwärtsmodus wertet man die Funktion zuerst vorwärts aus und speichert alle
+Zwischenwerte. Dann läuft man rückwärts durch den Rechengraphen und berechnet die
+\emph{adjungierten} Größen $\bar v_i=\partial f/\partial v_i$, beginnend mit $\bar f=1$:
+Jeder Knoten gibt seinen Adjungierten, multipliziert mit der lokalen Ableitung, an seine
+Eingänge weiter. Ein einziger Rückwärtsdurchlauf liefert den \emph{vollständigen} Gradienten,
+egal wie viele Eingänge es gibt, mit höchstens einem kleinen Vielfachen (etwa 3 bis 5) des
+Aufwands einer Funktionsauswertung. Der Preis ist der Speicher für die Zwischenwerte.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.3cm and 1.8cm,kn/.style={circle,draw=haupt,line width=0.8pt,minimum size=9mm,font=\small,fill=haupt!6}]
+  \node[kn] (x1) {$x_1$};
+  \node[kn,below=of x1] (x2) {$x_2$};
+  \node[kn,right=of x1,yshift=-0.9cm] (v3) {$\times$};
+  \node[kn,right=of v3] (v4) {$\sin$};
+  \node[kn,above=0.6cm of v4] (v5) {$(\cdot)^2$};
+  \node[kn,right=of v4,yshift=0.9cm,fill=gruen!15,draw=gruen] (f) {$+$};
+  \draw[pfeil] (x1) -- (v3); \draw[pfeil] (x2) -- (v3); \draw[pfeil] (v3) -- (v4);
+  \draw[pfeil] (x1) -- (v5); \draw[pfeil] (v4) -- (f); \draw[pfeil] (v5) -- (f);
+  \draw[akzent,-{Stealth},line width=0.9pt,dashed] ($(f.south)+(0.2,-0.2)$) to[out=-90,in=-10] ($(x2.east)+(0.1,-0.25)$);
+  \node[akzent!80!black,font=\scriptsize,anchor=north] at ($(v4.south)+(0,-1.55)$) {Rückwärts: $\bar v_i=\partial f/\partial v_i$};
+\end{tikzpicture}
+\caption{Rechengraph von $f=\sin(x_1x_2)+x_1^2$. Vorwärts werden Werte berechnet, rückwärts
+Adjungierte.}
+\label{fig:ad}
+\end{figure}
+
+Für Optimierung ist das ideal: Der Gradient einer skalaren Kostenfunktion mit Tausenden von Variablen kostet nur
+so viel wie wenige Funktionsauswertungen. Backpropagation bei neuronalen Netzen
+(Teil~IX) ist genau der Rückwärtsmodus. Werkzeuge wie CasADi bauen den Rechengraphen aus dem
+Modell auf und liefern Gradienten, Jacobi- und Hesse-Matrizen automatisch an die NLP-Löser.
+
+\begin{merke}
+Faustregel: Vorwärtsmodus für $f:\R^n\to\R^m$ mit $n\ll m$, Rückwärtsmodus für $n\gg m$,
+insbesondere für Gradienten skalarer Kostenfunktionen.
+\end{merke}

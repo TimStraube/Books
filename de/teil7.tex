@@ -1,0 +1,653 @@
+% =====================================================================
+\part{Adaptive Signalverarbeitung}
+% =====================================================================
+
+\chapter{Adaptive Systeme und Zufallsprozesse}
+
+Der Beschleunigungssensor einer Drohne misst nicht nur ihre Bewegung,
+sondern auch die Vibration der Rotoren. Wie stark und bei welchen Frequenzen sie durchkommt,
+hängt von Drehzahl, Nutzlast und Zustand der Rotorblätter ab; ein fest eingestelltes Filter kann diese Störung
+nicht zuverlässig entfernen. Adaptive Filter lösen solche Aufgaben, indem sie ihre Koeffizienten laufend an
+die gemessenen Signale anpassen.
+
+\begin{einordnung}{1,3}
+Bevor Signale fusioniert werden, kann man sie oft schon verbessern: eine Störung herausfiltern, ein
+Echo entfernen, aus den Signalen mehrerer Antennen eine Richtung bestimmen. Adaptive Filter tun das,
+ohne die Signalstatistik vorher zu kennen; sie schätzen sie laufend mit. Für die Suchdrohne
+heißt das etwa: Ein Radar mit mehreren Empfangsantennen bestimmt, aus welcher Richtung sich ein
+Hindernis nähert, und unterdrückt dabei Störungen aus anderen Richtungen.
+\end{einordnung}
+
+\section{Grundstruktur}
+
+Fast alle adaptiven Systeme haben dieselbe Struktur (Abbildung~\ref{fig:adaptiv}). Ein
+Transversalfilter (FIR) mit Koeffizientenvektor $\bm b$ bildet aus dem Eingangssignal $x(k)$ eine
+Schätzung
+\[ \hat y(k)=\sum_{j=0}^Nb_j\,x(k-j)=\bm b^\top\x(k),\qquad \x(k)=\big(x(k),x(k-1),\dots,x(k-N)\big)^\top. \]
+Sie wird mit einem Referenzsignal $y(k)$ verglichen; der Fehler $e(k)=y(k)-\hat y(k)$ wird
+zurückgeführt, und ein Adaptionsalgorithmus verstellt $\bm b$ so, dass der \textbf{mittlere
+quadratische Fehler} (MSE) $\E\{e^2(k)\}$ minimal wird.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.0cm and 1.6cm]
+  \node (x) {$x(k)$};
+  \node[block,right=of x,minimum width=28mm] (filt) {adaptives Filter\\$\bm b(k)$};
+  \node[circle,draw=haupt,inner sep=1pt,right=1.6cm of filt] (sum) {$\Sigma$};
+  \node[above=0.9cm of sum] (y) {$y(k)$};
+  \node[right=1.1cm of sum] (e) {$e(k)$};
+  \node[block,below=1.0cm of filt,fill=akzent!10,draw=akzent] (alg) {Adaptions-\\algorithmus};
+  \draw[pfeil] (x) -- (filt);
+  \draw[pfeil] (filt) -- node[above,font=\scriptsize] {$\hat y(k)$} node[below,pos=0.85,font=\scriptsize] {$-$} (sum);
+  \draw[pfeil] (y) -- node[right,pos=0.8,font=\scriptsize] {$+$} (sum);
+  \draw[pfeil] (sum) -- (e);
+  \coordinate (ek) at ($(sum)!0.5!(e)$);
+  \draw[pfeil] (ek) |- (alg);
+  \coordinate (xk) at ($(x)!0.5!(filt.west)$);
+  \draw[pfeil] (xk) |- ($(alg.west)+(0,0.15)$);
+  \draw[pfeil,akzent] (alg) -- (filt);
+\end{tikzpicture}
+\caption{Grundstruktur eines adaptiven Filters. Der Fehler wird zurückgeführt und steuert die
+Anpassung der Koeffizienten.}
+\label{fig:adaptiv}
+\end{figure}
+
+Je nachdem, was $x$ und $y$ sind, entstehen unterschiedliche Anwendungen:
+\begin{itemize}
+\item \textbf{Prädiktion:}\index{praediktion@Prädiktion} $x$ ist die Vergangenheit von $y$ (Kompression, Überwachung von Sensoren).
+\item \textbf{Rauschunterdrückung:}\index{rauschunterdrueckung@Rauschunterdrückung} $y$ ist ein gestörtes Signal, das Filter schätzt das Nutzsignal.
+\item \textbf{Systemidentifikation:}\index{systemidentifikation@Systemidentifikation} $x$ geht durch ein unbekanntes System, $y$ ist dessen
+  Ausgang; das Filter bildet das System nach (Störkompensation, Kapitel~\ref{kap:stoer}).
+\item \textbf{Inverse Modellierung:}\index{inverse modellierung@Inverse Modellierung} Das Filter lernt die Umkehrung eines Kanals (Entzerrung
+  eines Übertragungskanals).
+\item \textbf{Interferenzunterdrückung und Beamforming:} mehrere Sensoren, räumliche Filterung.
+\end{itemize}
+Bei Beamformern wird statt des Fehlers oft die Ausgangsleistung $\E\{y^2\}$ unter einer
+Nebenbedingung minimiert (Kapitel~\ref{kap:array}).
+
+\section{Zufallsprozesse}\index{zufallsprozess@Zufallsprozess}
+
+Die Signale sind zufällig; ihre Wahrscheinlichkeitstheorie liefert Teil~I. Neu ist die Zeit: Ein
+\textbf{Zufallsprozess}\index{zufallsprozess@Zufallsprozess} $x(k,\omega)$ ordnet jedem Zeitpunkt eine Zufallsvariable zu.
+
+\begin{definition}[Stationarität]
+Ein Prozess heißt \emph{streng stationär}, wenn alle seine statistischen Eigenschaften
+zeitinvariant sind. Er heißt \emph{schwach stationär} (WSS, wide-sense stationary), wenn
+Mittelwert und Autokorrelationsfunktion nicht vom betrachteten Zeitpunkt abhängen.
+\end{definition}
+
+Für WSS-Prozesse sind die zentralen Größen
+\begin{align*}
+r_{xx}(j)&=\E\{x(k)\,x(k-j)\} &&\text{(Autokorrelation, AKF)},\\
+r_{xy}(j)&=\E\{x(k-j)\,y(k)\} &&\text{(Kreuzkorrelation, KKF)}.
+\end{align*}
+Die AKF ist gerade, $r_{xx}(j)=r_{xx}(-j)$, und maximal bei $j=0$, wo sie die Leistung
+$\E\{x^2\}$ angibt. Sie beschreibt, wie ähnlich ein Signal seiner verschobenen Kopie ist:
+Weißes Rauschen hat $r_{xx}(j)=0$ für $j\ne0$, ein langsames Signal eine breite AKF.
+
+In der Praxis schätzt man die Momente aus einer einzigen langen Messung durch zeitliche
+Mittelwerte, etwa $\hat r_{xy}(j)=\frac1n\sum_kx(k-j)y(k)$. Dass das funktioniert, setzt
+Ergodizität voraus (Zeitmittel gleich Scharmittel) und folgt sonst aus dem Gesetz der großen
+Zahlen (Kapitel~\ref{kap:grenz}).
+
+% =====================================================================
+\chapter{Das Wiener-Filter}\index{wiener-filter@Wiener-Filter}
+% =====================================================================
+
+\section{Mittlerer quadratischer Fehler}
+
+Setzt man $e(k)=y(k)-\bm b^\top\x(k)$ ein und multipliziert aus, wird der MSE zu
+\[ \E\{e^2(k)\}=\E\{y^2\}-2\bm b^\top\E\{\x(k)y(k)\}+\bm b^\top\E\{\x(k)\x^\top(k)\}\bm b
+   =\sigma_y^2-2\bm b^\top\bm r_{xy}+\bm b^\top\bm R_{xx}\bm b \]
+(für mittelwertfreies $y$). Darin stehen die \textbf{Autokorrelationsmatrix}\index{autokorrelationsmatrix@Autokorrelationsmatrix} und der
+\textbf{Kreuzkorrelationsvektor}\index{kreuzkorrelationsvektor@Kreuzkorrelationsvektor}
+\[ \bm R_{xx}=\E\{\x\x^\top\}=\begin{pmatrix}r_{xx}(0)&r_{xx}(1)&\cdots&r_{xx}(N)\\r_{xx}(1)&r_{xx}(0)&\cdots&r_{xx}(N-1)\\\vdots&&\ddots&\vdots\\r_{xx}(N)&\cdots&&r_{xx}(0)\end{pmatrix},\qquad
+   \bm r_{xy}=\begin{pmatrix}r_{xy}(0)\\\vdots\\r_{xy}(N)\end{pmatrix}. \]
+$\bm R_{xx}$ ist symmetrisch, positiv semidefinit und für stationäre Prozesse eine
+\textbf{Toeplitz-Matrix}\index{toeplitz-matrix@Toeplitz-Matrix}: Auf jeder Diagonalen steht derselbe Wert.
+
+Der MSE ist eine quadratische Funktion der Koeffizienten, eine nach oben offene
+\glqq Schüssel\grqq{} mit genau einem Minimum (Abbildung~\ref{fig:schuessel}).
+
+\section{Die Wiener-Hopf-Gleichung}\index{wiener-hopf-gleichung@Wiener-Hopf-Gleichung}
+
+Der Gradient des MSE ist
+\[ \nabla_{\bm b}\E\{e^2\}=-2\bm r_{xy}+2\bm R_{xx}\bm b. \]
+Nullsetzen ergibt die \textbf{Wiener-Hopf-Gleichung}\index{wiener-hopf-gleichung@Wiener-Hopf-Gleichung} und das optimale Filter:
+\[ \bm R_{xx}\bm b_{\text{opt}}=\bm r_{xy}\qquad\Rightarrow\qquad \bm b_{\text{opt}}=\bm R_{xx}^{-1}\bm r_{xy},\qquad
+   \E\{e^2\}_{\min}=\sigma_y^2-\bm b_{\text{opt}}^\top\bm r_{xy}. \]
+Für einen einzelnen Koeffizienten ist das besonders anschaulich:
+$\E\{e^2\}=\sigma_y^2-2b\,r_{xy}+b^2r_{xx}$, eine Parabel in $b$ mit Minimum bei
+$b_{\text{opt}}=r_{xy}/r_{xx}$.
+
+Für das Wiener-Filter genügt es also, die AKF des Eingangs und die KKF zwischen Eingang und
+Referenz zu kennen (oder zu schätzen). Eine Folgerung ist das
+\textbf{Orthogonalitätsprinzip}\index{orthogonalitaetsprinzip@Orthogonalitätsprinzip}: Im Optimum ist der Fehler mit jedem Eingangswert unkorreliert,
+$\E\{e(k)\x(k)\}=\bm0$. Was im Fehler noch mit dem Eingang korreliert wäre, hätte das Filter
+noch nutzen können.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,width=8.5cm,height=5cm,xlabel={Koeffizient $b$},ylabel={$\E\{e^2\}$},xmin=-0.5,xmax=2.5,ymin=0,ymax=3.2,
+    xtick={1},xticklabels={$b_{\text{opt}}$},ytick={0.4},yticklabels={$\E\{e^2\}_{\min}$}]
+  \addplot[haupt,domain=-0.5:2.5,samples=80,line width=1.2pt] {0.4+1.2*(x-1)^2};
+  \addplot[only marks,mark=*,mark size=2pt,akzent] coordinates {(-0.2,2.128)(0.376,0.867)(0.72,0.494)(0.88,0.417)};
+  \draw[-{Stealth},akzent,line width=0.8pt] (axis cs:-0.2,2.128) -- (axis cs:0.36,0.89);
+  \draw[-{Stealth},akzent,line width=0.8pt] (axis cs:0.376,0.867) -- (axis cs:0.71,0.51);
+  \draw[-{Stealth},akzent,line width=0.8pt] (axis cs:0.72,0.494) -- (axis cs:0.87,0.43);
+  \draw[gray,dashed] (axis cs:1,0) -- (axis cs:1,0.4);
+  \node[akzent!80!black,font=\scriptsize,anchor=south west] at (axis cs:-0.15,2.15) {Gradientenschritte};
+\end{axis}
+\end{tikzpicture}
+\caption{MSE als Funktion eines Koeffizienten: eine Parabel. Das Gradientenverfahren läuft in
+Richtung des negativen Gradienten zum Minimum.}
+\label{fig:schuessel}
+\end{figure}
+
+\section{Prädiktion}\index{praediktion@Prädiktion}
+
+Bei der linearen Prädiktion schätzt man den nächsten Wert eines Signals aus den vorherigen:
+\[ \hat x(k)=\sum_{j=1}^Nb_j\,x(k-j). \]
+Referenz ist das Signal selbst, Eingang seine Vergangenheit. Damit wird
+\[ \bm r_{xy}=\big(r_{xx}(1),\dots,r_{xx}(N)\big)^\top, \]
+man braucht also nur die AKF des Signals.
+Der Prädiktionsfehler $e(k)=x(k)-\hat x(k)$ ist die \textbf{Innovation}\index{innovation@Innovation}, also der Teil des
+Signals, der aus der Vergangenheit nicht vorhersagbar ist; $\hat x(k)$ ist die Redundanz. Bei der
+Sprachcodierung überträgt man nur die (viel leistungsärmere) Innovation und die
+Prädiktorkoeffizienten. Für die Überwachung von Sensoren ist die Innovation ebenso nützlich:
+Solange das Modell stimmt, ist sie klein und weiß. Ein plötzlich großer oder korrelierter
+Prädiktionsfehler zeigt an, dass sich etwas geändert hat, und ist ein einfacher Auslöser für eine
+Entscheidung wie \glqq Sensor prüfen\grqq.
+
+\begin{beispiel}[Prädiktion eines AR(1)-Prozesses]
+$x(k)=a\,x(k-1)+w(k)$ mit $|a|<1$ und weißem $w$ der Varianz $\sigma_w^2$ hat die AKF
+$r_{xx}(j)=\sigma_x^2a^{|j|}$ mit $\sigma_x^2=\sigma_w^2/(1-a^2)$. Für einen Koeffizienten ist
+$b_{\text{opt}}=r_{xx}(1)/r_{xx}(0)=a$, und der minimale Fehler
+$\sigma_x^2-a\cdot a\sigma_x^2=\sigma_x^2(1-a^2)=\sigma_w^2$. Kleiner kann der Fehler nicht werden: Mit zwei
+Koeffizienten liefert die Wiener-Hopf-Gleichung
+\[ \sigma_x^2\begin{pmatrix}1&a\\a&1\end{pmatrix}\begin{pmatrix}b_1\\b_2\end{pmatrix}=\sigma_x^2\begin{pmatrix}a\\a^2\end{pmatrix}
+   \ \Rightarrow\ b_1=a,\ b_2=0. \]
+Das Gedächtnis des Prozesses reicht nur einen Schritt zurück, und die Innovation ist genau das weiße $w(k)$.
+Bei $a=0.9$ ist die Innovation fünfmal leistungsschwächer als das Signal
+($1-a^2=0.19$).
+\end{beispiel}
+
+\paragraph{Levinson-Durbin-Rekursion.} Wegen der Toeplitz-Struktur muss man $\bm R_{xx}$ nicht
+invertieren (Aufwand $O(N^3)$). Die Levinson-Durbin-Rekursion berechnet die
+Prädiktorkoeffizienten der Ordnung $m$ aus denen der Ordnung $m-1$ in $O(N^2)$:
+\begin{align*}
+E_0&=r(0),\qquad \kappa_m=\frac{r(m)-\sum_{j=1}^{m-1}b_{m-1,j}\,r(m-j)}{E_{m-1}},\\
+b_{m,m}&=\kappa_m,\qquad b_{m,j}=b_{m-1,j}-\kappa_m\,b_{m-1,m-j}\ (j<m),\qquad E_m=(1-\kappa_m^2)E_{m-1}.
+\end{align*}
+$E_m$ ist der Prädiktionsfehler der Ordnung $m$; die Reflexionskoeffizienten $\kappa_m$ liegen
+für gültige AKFs in $(-1,1)$, und an $E_m$ sieht man direkt, ob eine höhere Ordnung noch lohnt.
+
+% =====================================================================
+\chapter{Gradientenverfahren und LMS-Algorithmus}\index{lms-algorithmus@LMS-Algorithmus}
+% =====================================================================
+
+Das Wiener-Filter setzt bekannte Statistik voraus und ist eine Offline-Lösung. Für ein Filter,
+das sich im Betrieb an veränderliche Bedingungen anpasst, braucht man ein iteratives Verfahren.
+
+\section{Newton- und Gradientenverfahren}\index{newton-verfahren@Newton-Verfahren}
+
+Auf den MSE $J(\bm b)$ angewandt, mit $\nabla J=-2\bm r_{xy}+2\bm R_{xx}\bm b$ und Hesse-Matrix
+$\bm H=2\bm R_{xx}$, liefert das \textbf{Newton-Verfahren}\index{newton-verfahren@Newton-Verfahren}
+\[ \bm b_{n+1}=\bm b_n-\bm H^{-1}\nabla J(\bm b_n)=\bm R_{xx}^{-1}\bm r_{xy}: \]
+Weil $J$ quadratisch ist, ist man nach einem Schritt am Ziel. Man braucht dafür aber wieder die
+Inverse von $\bm R_{xx}$.
+
+Das \textbf{Gradientenverfahren}\index{gradientenverfahren@Gradientenverfahren} ersetzt $\bm H^{-1}$ durch eine Schrittweite:
+\[ \bm b_{n+1}=\bm b_n-\frac\mu2\nabla J(\bm b_n)=\big[\bm I-\mu\bm R_{xx}\big]\bm b_n+\mu\bm r_{xy}. \]
+Man geht in Richtung des steilsten Abstiegs. Transformiert man in die Eigenvektorbasis von
+$\bm R_{xx}$, zerfällt die Iteration in unabhängige skalare Rekursionen mit den Faktoren
+$1-\mu\lambda_i$. Sie konvergiert, wenn $|1-\mu\lambda_i|<1$ für alle Eigenwerte, also
+\[ 0<\mu<\frac{2}{\lambda_{\max}}. \]
+Die langsamste Richtung gehört zu $\lambda_{\min}$. Je größer die \textbf{Eigenwertspreizung}\index{eigenwertspreizung@Eigenwertspreizung}
+$\lambda_{\max}/\lambda_{\min}$, desto langsamer die Konvergenz; stark korrelierte
+(\glqq gefärbte\grqq) Eingangssignale haben eine große Spreizung.
+
+\section{Der LMS-Algorithmus}\index{lms-algorithmus@LMS-Algorithmus}
+
+Auch der Gradient enthält noch Erwartungswerte. Die Schlüsselidee des
+\textbf{LMS-Algorithmus}\index{lms-algorithmus@LMS-Algorithmus} (Least Mean Squares, Widrow und Hoff 1960): Man ersetzt den
+Erwartungswert $\E\{e^2\}$ durch den Momentanwert $e^2(k)$. Dessen Gradient ist
+\[ \nabla_{\bm b}e^2(k)=\nabla_{\bm b}\big(y(k)-\bm b^\top\x(k)\big)^2=-2e(k)\x(k), \]
+und das Update wird
+\[ \boxed{\ \bm b(k+1)=\bm b(k)+\mu\,e(k)\,\x(k)\ } \]
+
+\begin{algorithmus}{LMS}
+Initialisierung $\bm b(0)=\bm0$. Für jeden Takt $k$:
+\begin{enumerate}[leftmargin=1.5em]
+\item Schätzwert $\hat y(k)=\bm b^\top(k)\x(k)$ berechnen.
+\item Fehler $e(k)=y(k)-\hat y(k)$ bilden.
+\item Koeffizienten anpassen: $\bm b(k+1)=\bm b(k)+\mu\,e(k)\,\x(k)$.
+\end{enumerate}
+\end{algorithmus}
+
+Der Aufwand ist $2(N+1)$ Multiplikationen pro Takt, die Implementierung trivial, und das
+Filter folgt Änderungen der Signalstatistik automatisch. Der Preis: Die Koeffizienten schwanken um
+das Optimum, weil der Momentangradient ein verrauschter Schätzer ist.
+
+\paragraph{Konvergenz und Stabilität.} Im Mittel verhält sich LMS wie das Gradientenverfahren;
+für einen WSS-Eingang konvergiert $\E\{\bm b(k)\}$ gegen $\bm b_{\text{opt}}$, wenn
+$0<\mu<2/\lambda_{\max}$. Da $\lambda_{\max}$ unbekannt ist, schätzt man es mit der Spur ab:
+$\lambda_{\max}\le\spur(\bm R_{xx})=(N+1)r_{xx}(0)=(N+1)\E\{x^2\}$. Das ergibt die
+praktische Bedingung
+\[ 0<\mu<\frac{2}{(N+1)\,\E\{x^2\}}. \]
+Für unkorrelierte Eingänge ($\bm R_{xx}=\E\{x^2\}\bm I$) sieht man das direkt: Jeder Koeffizient
+folgt $b_i(k)=\mu r_{xy}(i)\sum_{j=0}^{k-1}[1-\mu r_{xx}(0)]^j$, eine geometrische Reihe, die
+für $|1-\mu r_{xx}(0)|<1$ gegen $r_{xy}(i)/r_{xx}(0)$ konvergiert.
+
+\paragraph{Wahl der Schrittweite.} Ein großes $\mu$ konvergiert schnell, rauscht aber stark um
+das Optimum (Fehlanpassung). Ein kleines $\mu$ ist genau, aber langsam und folgt Änderungen
+schlecht. Dieser Zielkonflikt ist derselbe wie beim Vergessensfaktor des RLS (Teil~VIII) oder bei
+der Lernrate in Teil~IX.
+
+\section{Der NLMS-Algorithmus}\index{nlms-algorithmus@NLMS-Algorithmus}
+
+Die Stabilitätsgrenze des LMS hängt von der Eingangsleistung ab, die sich etwa mit der
+Motordrehzahl ständig ändert. Der \textbf{normierte} LMS teilt deshalb durch die momentane Leistung:
+\[ \bm b(k+1)=\bm b(k)+\alpha(k)\frac{e(k)\,\x(k)}{\|\x(k)\|^2+\delta}. \]
+Die kleine Konstante $\delta>0$ verhindert die Division durch null bei Pausen. Die normierte
+Schrittweite $\alpha$ ist stabil für $0<\alpha<2$, unabhängig vom Pegel. Mit $\alpha=1$ und ohne
+Störung macht ein NLMS-Schritt den a-posteriori-Fehler für die aktuelle Eingangsfolge zu null.
+
+\begin{beispiel}[Systemidentifikation mit LMS und NLMS]
+Ein unbekanntes FIR-System mit vier Koeffizienten wird mit einem vierstufigen adaptiven Filter
+nachgebildet. Gemessen wird der \textbf{Systemabstand}\index{systemabstand@Systemabstand} $10\lg(\|\bm h-\bm b\|^2/\|\bm h\|^2)$.
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,width=0.93\linewidth,height=5.4cm,xlabel={Takt $k$},ylabel={Systemabstand in dB},xmin=0,xmax=2000,ymin=-70,ymax=5,
+    legend pos=north east,legend columns=2]
+  \addplot[haupt,line width=1pt] table[x=k,y=w001]{daten/lms.dat};
+  \addlegendentry{LMS, weiß, $\mu=0.01$}
+  \addplot[tuerkis,line width=1pt] table[x=k,y=w005]{daten/lms.dat};
+  \addlegendentry{LMS, weiß, $\mu=0.05$}
+  \addplot[rot,line width=1pt] table[x=k,y=f005]{daten/lms.dat};
+  \addlegendentry{LMS, gefärbt, $\mu=0.05$}
+  \addplot[akzent,line width=1pt] table[x=k,y=nlms]{daten/lms.dat};
+  \addlegendentry{NLMS, gefärbt, $\alpha=0.5$}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+Mit weißem Eingang konvergiert LMS umso schneller, je größer $\mu$ ist, bleibt dafür auf einem
+höheren Restfehler stehen. Mit stark korreliertem Eingang (AR(1) mit $a=0.9$) wird derselbe
+LMS deutlich langsamer: Die Eigenwertspreizung ist groß. Der NLMS senkt den Systemabstand rasch, hat
+aber wegen der großen Schrittweite den höchsten Restfehler.
+\end{beispiel}
+
+% =====================================================================
+\chapter{Adaptive Störkompensation}\label{kap:stoer}\index{stoerkompensation@Störkompensation}
+% =====================================================================
+
+\section{Aufgabe}
+
+Der Beschleunigungssensor der Drohne soll ihre Bewegung messen; die
+Fusion in Teil~V stützt sich auf ihn. Er misst aber auch die Vibration der eigenen Rotoren, die
+über den Rahmen zu ihm gelangt. Ein fester Tiefpass hilft wenig, weil die Vibration mit der
+Drehzahl über einen weiten Frequenzbereich wandert. Zur Verfügung steht aber ein
+\textbf{Referenzsignal}\index{referenzsignal@Referenzsignal} $x(k)$, das die Ursache der Störung enthält, nicht aber die
+Flugbewegung, etwa der Wechselanteil des Motorstroms. Das Sensorsignal ist
+\[ y(k)=\x^\top(k)\bm h+s(k)+n(k), \]
+mit der Impulsantwort $\bm h$ des Kopplungspfads vom Antrieb zum Sensor, dem Nutzsignal $s(k)$
+(der Beschleunigung der Drohne) und dem Sensorrauschen $n(k)$. Ein adaptives Filter
+$\hat{\bm h}$ bildet den Kopplungspfad nach, und $\hat y=\x^\top\hat{\bm h}$ wird vom Sensorsignal
+abgezogen (Abbildung~\ref{fig:echo}). Das ist eine
+\textbf{Systemidentifikation}\index{systemidentifikation@Systemidentifikation}: Das Filter lernt das unbekannte System $\bm h$ aus dessen
+Ein- und Ausgang. Weil sich der Pfad mit Nutzlast, Drehzahl und Temperatur ändert, lernt es
+ständig nach.
+
+Entscheidend ist die Bedingung an die Referenz: Sie muss mit der Störung korreliert sein, aber
+nicht mit dem Nutzsignal. Sonst lernt das Filter, auch einen Teil der Flugbewegung abzuziehen,
+und verfälscht genau die Größe, die man messen will.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.0cm and 1.5cm]
+  \node[align=center] (x) {$x(k)$\\(Motorstrom)};
+  \node[block,right=2.2cm of x,yshift=-1.4cm,minimum width=24mm] (h) {Kopplung $\bm h$\\(Rahmen)};
+  \node[block,right=2.2cm of x,yshift=-3.4cm,minimum width=24mm,fill=akzent!10,draw=akzent] (hh) {Filter $\hat{\bm h}$\\NLMS};
+  \node[circle,draw=haupt,inner sep=1pt,right=1.6cm of h] (sum1) {$+$};
+  \node[above=0.6cm of sum1,font=\scriptsize,align=center] (s) {$s(k)+n(k)$\\Bewegung, Rauschen};
+  \node[circle,draw=haupt,inner sep=1pt,right=1.6cm of hh] (sum2) {$\Sigma$};
+  \node[right=1.0cm of sum2,align=center] (e) {$e(k)$\\(zur Fusion)};
+  \coordinate (xk) at ($(x.east)+(0.6,0)$);
+  \draw[line width=0.8pt,haupt!80!black] (x) -- (xk);
+  \draw[pfeil] (xk) |- (h);
+  \draw[pfeil] (xk) |- (hh);
+  \draw[pfeil] (h) -- (sum1);
+  \draw[pfeil] (s) -- (sum1);
+  \draw[pfeil] (sum1) -- node[right,font=\scriptsize] {$y(k)$} (sum2);
+  \draw[pfeil] (hh) -- node[above,font=\scriptsize] {$\hat y(k)$} node[below,pos=0.85,font=\scriptsize] {$-$} (sum2);
+  \draw[pfeil] (sum2) -- (e);
+  \draw[pfeil,akzent] ($(sum2.south)+(0.3,0)$) |- ++(-0.5,-0.7) -| ($(hh.south)+(0.6,0)$);
+\end{tikzpicture}
+\caption{Adaptive Störkompensation: Das Filter bildet den Kopplungspfad vom Antrieb zum Sensor nach und subtrahiert die geschätzte Störung vom Sensorsignal. Das bereinigte Signal $e(k)$ geht an die Fusion.}
+\label{fig:echo}
+\end{figure}
+
+\section{Systemabstand}\index{systemabstand@Systemabstand}
+
+Als Gütemaß dient der \textbf{Systemabstand}\index{systemabstand@Systemabstand}
+\[ D=\frac{\|\bm m\|^2}{\|\bm h\|^2},\qquad \bm m=\bm h-\hat{\bm h}\ \text{(Misalignment)}. \]
+Er misst direkt, wie gut die Störung entfernt wird, unabhängig vom gerade anliegenden Signal. Den
+Fehler $e$ kann man dafür nicht nehmen, weil er auch die Flugbewegung enthält, die ja gerade
+\emph{nicht} entfernt werden soll. Hat das Filter weniger Koeffizienten als die echte
+Impulsantwort lang ist, ist der bestmögliche Abstand durch die nicht modellierten Ausläufer
+begrenzt: $D_{\text{opt}}=\sum_{i>N}h_i^2/\|\bm h\|^2$.
+
+\section{Optimale Schrittweite}
+
+Mit der Reststörung $\epsilon(k)=\bm m^\top(k)\x(k)$ ist der Fehler $e=\epsilon+s+n$. Das
+NLMS-Update ändert das Misalignment um
+$\bm m(k+1)=\bm m(k)-\alpha\,e(k)\x(k)/\|\x(k)\|^2$. Minimiert man die erwartete Änderung
+$\E\{\|\bm m(k+1)\|^2\}-\E\{\|\bm m(k)\|^2\}$ über $\alpha$, ergibt sich (unter
+Unabhängigkeitsannahmen)
+\[ \alpha_{\text{opt}}=\frac{\E\{\epsilon^2(k)\}}{\E\{e^2(k)\}}=\frac{\E\{\epsilon^2\}}{\E\{\epsilon^2\}+\E\{s^2\}+\E\{n^2\}}. \]
+Die Deutung ist einleuchtend: Besteht der Fehler nur aus Reststörung, darf man voll adaptieren
+($\alpha=1$). Beschleunigt oder bremst die Drohne gerade kräftig oder ist der Sensor stark
+verrauscht, ist der Fehler überwiegend \glqq fremd\grqq, und man muss die Adaption bremsen, sonst
+lernt das Filter die Flugbewegung mit und divergiert. Deshalb ist $\alpha=1$ hier nicht optimal.
+
+In der Praxis ist $\epsilon$ nicht messbar, denn man kennt $\bm h$ nicht. Man schätzt
+$\E\{\epsilon^2\}$ deshalb indirekt, etwa über eine geschätzte Kopplung zwischen Referenz- und
+Fehlerleistung oder über künstliche Verzögerungskoeffizienten. Die Drohne hat zusätzlich einen
+Vorteil: Sie kennt ihre eigene Sollbeschleunigung aus dem Regler. Ist sie groß, hält ein einfacher
+Detektor die Adaption an.
+
+\begin{beispiel}[Feste und angepasste Schrittweite]
+Ein Kopplungspfad mit 64 Koeffizienten wird mit NLMS identifiziert; dem Sensorsignal ist Rauschen
+überlagert. Mit $\alpha=1$ konvergiert das Filter am schnellsten, bleibt aber wegen des Rauschens
+auf einem hohen Systemabstand stehen. Mit $\alpha=0.2$ dauert es länger, dafür ist das Ergebnis besser.
+Die angepasste Schrittweite (hier mit Kenntnis der Reststörung, also als idealisierte Referenz)
+verbindet beides: groß am Anfang, klein, sobald die Reststörung im Rauschen verschwindet.
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,width=0.93\linewidth,height=5.2cm,xlabel={Takt $k$},ylabel={Systemabstand in dB},xmin=0,xmax=6000,ymin=-42,ymax=2,
+    legend pos=north east]
+  \addplot[rot,line width=1pt] table[x=k,y=a1]{daten/echo.dat};
+  \addlegendentry{$\alpha=1$}
+  \addplot[haupt,line width=1pt] table[x=k,y=a02]{daten/echo.dat};
+  \addlegendentry{$\alpha=0.2$}
+  \addplot[akzent,line width=1.2pt] table[x=k,y=aopt]{daten/echo.dat};
+  \addlegendentry{$\alpha_{\text{opt}}(k)$}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+\end{beispiel}
+
+\paragraph{Dieselbe Struktur anderswo.} Die Anordnung aus Referenz, adaptivem Filter und
+Subtraktion heißt allgemein adaptive Störkompensation (\emph{adaptive noise cancelling}). Ihre
+bekannteste Anwendung ist die \textbf{Echokompensation}\index{echokompensation@Echokompensation} in Freisprecheinrichtungen: Dort ist die
+Referenz das Signal des fernen Gesprächspartners, der Kopplungspfad der Weg über Lautsprecher, Raum
+und Mikrofon, und das Gegensprechen (\emph{double talk}) entspricht der kräftigen
+Flugbewegung. Dieselbe Struktur entfernt das Übersprechen des eigenen Sendesignals in den
+Empfänger eines Radars und Netzbrummen aus Messsignalen.
+
+% =====================================================================
+\chapter{Array-Signalverarbeitung}\label{kap:array}\index{array-signalverarbeitung@Array-Signalverarbeitung}
+% =====================================================================
+
+Mehrere räumlich verteilte Sensoren (Mikrofone, Antennen, Ultraschallwandler) empfangen eine
+Welle zu leicht unterschiedlichen Zeiten. Diese Laufzeitunterschiede verraten die Richtung, aus
+der die Welle kommt, und erlauben es, gezielt in eine Richtung zu \glqq hören\grqq. Ein Array
+ist damit ein \textbf{räumliches Filter}\index{raeumliches filter@räumliches Filter}.
+
+Die Suchdrohne trägt vorn ein Radar mit $M=8$ Empfangsantennen. Bei 77\,GHz ist die
+Wellenlänge knapp 4\,mm; die Antennen liegen im Abstand einer halben Wellenlänge, und das ganze
+Array ist nur gut einen Zentimeter breit. Aus den acht Signalen muss die Drohne zwei Fragen
+beantworten: Aus welcher Richtung kommt ein Echo, und fliegt dort ein
+einzelnes Objekt oder sind es zwei, die getrennt verfolgt werden müssen?
+
+\section{Signalmodell}
+
+\paragraph{Gleichförmiges lineares Array (ULA).} $M$ Sensoren liegen auf einer Linie im Abstand
+$d$. Eine ebene Welle aus dem Winkel $\theta$ (gegen die Senkrechte zum Array) legt bis zum
+Nachbarsensor den zusätzlichen Weg $d\sin\theta$ zurück (Abbildung~\ref{fig:ula}); die
+Laufzeitdifferenz ist
+\[ \tau=\frac{d\sin\theta}{c}. \]
+Der $m$-te Sensor empfängt $x_m(k)=s(k-(m-1)\tau)+n_m(k)$.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.1]
+  \draw[line width=0.6pt] (-1.4,0) -- (5.4,0);
+  \foreach \i in {0,...,4} {
+    \fill[haupt] (\i*1.2,0) circle (3pt);
+    \node[below=4pt,font=\scriptsize] at (\i*1.2,0) {$\the\numexpr\i+1\relax$};
+  }
+  % Wellenfronten senkrecht zur Ausbreitungsrichtung (sin30, -cos30)
+  \foreach \o in {0,0.6,1.2} \draw[akzent!70,line width=0.9pt] ($(30:-0.6)+(\o*0.5,-\o*0.866)$) -- ($(30:3.4)+(\o*0.5,-\o*0.866)$);
+  \draw[-{Stealth},akzent,line width=1.3pt] (-0.9,2.9) -- ++(-60:1.3) node[pos=0,above left,font=\small] {Welle};
+  % Winkel
+  \draw[gray,dashed] (0,0) -- (0,2.0);
+  \draw[gray] (0,0) -- (120:2.0);
+  \draw[gray] (0,1.3) arc[start angle=90,end angle=120,radius=1.3];
+  \node[font=\scriptsize] at (105:1.55) {$\theta$};
+  % Wegunterschied
+  \draw[tuerkis,line width=1.3pt] (1.2,0) -- (0.9,0.52);
+  \node[tuerkis,font=\scriptsize,anchor=west] at (1.25,0.45) {$d\sin\theta$};
+  \draw[decorate,decoration={brace,amplitude=3pt,mirror},line width=0.5pt] (0,-0.55) -- node[below=3pt,font=\scriptsize] {$d$} (1.2,-0.55);
+  \node[font=\scriptsize,anchor=west] at (5.5,0) {Sensor $m$};
+\end{tikzpicture}
+\caption{Gleichförmiges lineares Array. Eine schräg einfallende Wellenfront erreicht benachbarte
+Sensoren mit dem Laufzeitunterschied $\tau=d\sin\theta/c$.}
+\label{fig:ula}
+\end{figure}
+
+\paragraph{Schmalbandannahme.} Ist das Signal schmalbandig um die Frequenz $\omega_0$ (die
+Einhüllende ändert sich während $\tau$ kaum), wird die Verzögerung zu einer Phasendrehung:
+$s(t-\tau)\approx s(t)\,e^{-j\omega_0\tau}$. Alle Sensorsignale zusammen schreibt man dann als
+\[ \x(t)=\bm a(\theta)\,s(t)+\bm n(t),\qquad \bm a(\theta)=\big(1,\ e^{-j\omega_0\tau},\ \dots,\ e^{-j(M-1)\omega_0\tau}\big)^\top. \]
+Der \textbf{Steering-Vektor}\index{steering-vektor@Steering-Vektor} $\bm a(\theta)$ enthält die relativen Phasen, mit denen eine Welle
+aus $\theta$ an den Sensoren ankommt; er ist der räumliche \glqq Fingerabdruck\grqq{} der
+Richtung. Mit $\omega_0\tau=2\pi\frac d\lambda\sin\theta$ hängt er nur vom Abstand in
+Wellenlängen ab.
+
+\paragraph{Räumliches Aliasing.} Die Phase $2\pi\frac d\lambda\sin\theta$ muss für alle
+Winkel eindeutig sein, so wie beim Abtasttheorem die Frequenz. Das verlangt
+\[ d\le\frac\lambda2. \]
+Bei größerem Abstand erzeugen verschiedene Richtungen denselben Steering-Vektor, und es entstehen
+\textbf{Grating Lobes}\index{grating lobes@Grating Lobes}: zusätzliche Hauptkeulen in falschen Richtungen
+(Abbildung~\ref{fig:beam}).
+
+\section{Delay-and-Sum-Beamformer}\index{delay-and-sum-beamformer@Delay-and-Sum-Beamformer}
+
+Der Beamformer bildet eine gewichtete Summe der Sensorsignale,
+\[ y(k)=\bm w^H\x(k), \]
+genau wie ein FIR-Filter eine gewichtete Summe zeitlich verzögerter Werte bildet; Sensoren
+entsprechen Filtereingängen, Gewichte Koeffizienten. Der einfachste Beamformer gleicht die
+Laufzeiten für die Zielrichtung $\theta_0$ aus und mittelt:
+\[ \bm w_{\text{DAS}}=\frac1M\bm a(\theta_0),\qquad \bm w^H\bm a(\theta_0)=1. \]
+Signale aus $\theta_0$ addieren sich phasengleich (konstruktiv), andere Richtungen teilweise
+destruktiv. Die \textbf{Richtcharakteristik}\index{richtcharakteristik@Richtcharakteristik}
+\[ B(\theta)=|\bm w^H\bm a(\theta)| \]
+beschreibt die räumliche Verstärkung. Die Hauptkeule wird mit wachsender Apertur $Md$ schmaler;
+die \textbf{Nebenkeulen}\index{nebenkeule@Nebenkeule} entstehen, weil die endliche Apertur wie ein Rechteckfenster wirkt (die
+erste liegt beim ULA etwa 13\,dB unter der Hauptkeule). Der DAS braucht keine Statistik, seine
+Störunterdrückung ist aber durch die feste Nebenkeulenhöhe begrenzt: Sitzt ein starker Störer in
+einer Nebenkeule, wird er nur um diese 13\,dB gedämpft.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,width=0.93\linewidth,height=5.6cm,xlabel={Einfallswinkel $\theta$ in Grad},ylabel={$20\lg B(\theta)$ in dB},
+    xmin=-90,xmax=90,ymin=-50,ymax=3,xtick={-90,-60,-30,0,30,60,90},legende oben=3]
+  \addplot[haupt,line width=1.1pt] table[x=th,y=das]{daten/beam.dat};
+  \addlegendentry{DAS, $d=\lambda/2$}
+  \addplot[gray,line width=0.9pt,dashed] table[x=th,y=alias]{daten/beam.dat};
+  \addlegendentry{DAS, $d=\lambda$ (Aliasing)}
+  \addplot[akzent,line width=1.1pt] table[x=th,y=mvdr]{daten/beam.dat};
+  \addlegendentry{MVDR, Störer bei $35^\circ$}
+  \addplot[rot,line width=0.6pt,dotted] coordinates {(35,-50)(35,3)};
+\end{axis}
+\end{tikzpicture}
+\caption{Richtcharakteristiken eines ULA mit $M=8$ Sensoren, Zielrichtung $0^\circ$. Bei $d=\lambda$
+entstehen Grating Lobes bei $\pm90^\circ$. Der MVDR-Beamformer legt eine tiefe Nullstelle auf den
+Störer.}
+\label{fig:beam}
+\end{figure}
+
+\section{Kovarianzmatrix}
+
+Statistische Beamformer verwenden die räumliche Kovarianzmatrix
+\[ \bm R_{xx}=\E\{\x(k)\x^H(k)\},\qquad\hat{\bm R}_{xx}=\frac1N\sum_{k=1}^N\x(k)\x^H(k), \]
+die man aus $N$ Messungen (\emph{Snapshots}) schätzt. Die mittlere Ausgangsleistung eines
+Beamformers ist $P_y=\E\{|y|^2\}=\bm w^H\bm R_{xx}\bm w$.
+
+Für eine einzelne Quelle mit Leistung $\sigma_s^2$ in weißem Rauschen ist
+\[ \bm R_{xx}=\sigma_s^2\bm a(\theta_0)\bm a^H(\theta_0)+\sigma_n^2\bm I. \]
+Der größte Eigenvektor ist $\bm u_1\propto\bm a(\theta_0)$ mit
+$\lambda_1=\sigma_s^2\|\bm a\|^2+\sigma_n^2$; alle anderen Eigenwerte sind gleich
+$\sigma_n^2$. Die Eigenstruktur trennt also Signal und Rauschen, die Grundlage von MUSIC.
+
+\section{MVDR-Beamformer}\index{mvdr-beamformer@MVDR-Beamformer}
+
+Der \textbf{Minimum-Variance-Distortionless-Response}\index{minimum-variance-distortionless-response@Minimum-Variance-Distortionless-Response}-Beamformer (Capon) minimiert die
+Ausgangsleistung, hält aber das Signal aus der Zielrichtung unverzerrt:
+\[ \min_{\bm w}\ \bm w^H\bm R_{xx}\bm w\qquad\text{u.\,d.\,N.}\qquad\bm w^H\bm a(\theta_0)=1. \]
+Weil das Nutzsignal durch die Nebenbedingung festgehalten wird, kann die Minimierung der
+Leistung nur Störungen und Rauschen treffen. Mit der Lagrange-Funktion
+$J=\bm w^H\bm R_{xx}\bm w+\lambda\big(1-\bm w^H\bm a(\theta_0)\big)$, abgeleitet nach $\bm w^*$
+(Wirtinger-Kalkül), folgt $\bm R_{xx}\bm w=\lambda\bm a(\theta_0)$, also
+$\bm w=\lambda\bm R_{xx}^{-1}\bm a(\theta_0)$. Einsetzen in die Nebenbedingung bestimmt $\lambda$:
+\[ \bm w_{\text{MVDR}}=\frac{\bm R_{xx}^{-1}\bm a(\theta_0)}{\bm a^H(\theta_0)\bm R_{xx}^{-1}\bm a(\theta_0)}. \]
+Der MVDR-Beamformer passt sich an die Störsituation an und legt Nullstellen in die Richtungen
+starker Störer (Abbildung~\ref{fig:beam}), beim Radar der Drohne etwa in die Richtung eines
+Fahrzeugs am Boden, dessen Radar im selben Frequenzband sendet. Er ist eine Wiener-Lösung mit Nebenbedingung: Statt
+$\bm R_{xx}^{-1}\bm r_{xy}$ steht $\bm R_{xx}^{-1}\bm a$, normiert.
+
+\begin{merke}
+Wird die Störunterdrückung eines MVDR plötzlich schlecht, sind typische Ursachen: ein falscher
+Steering-Vektor (Zielrichtung oder Array-Geometrie nicht genau bekannt, dann unterdrückt der
+Beamformer das eigene Nutzsignal), zu wenige Snapshots für die Schätzung von $\bm R_{xx}$, sich
+schnell bewegende Störer und mit dem Nutzsignal korrelierte Störungen (Mehrwegeausbreitung,
+etwa über Reflexionen an Boden und Felsen). Gegenmaßnahmen sind Diagonal Loading ($\bm R_{xx}+\delta\bm I$) und mehr Snapshots.
+\end{merke}
+
+Eine äquivalente Implementierung ist der \textbf{Generalized Sidelobe Canceller}\index{generalized sidelobe canceller@Generalized Sidelobe Canceller} (GSC): Ein
+fester Beamformer $\bm q$ in Zielrichtung liefert das Hauptsignal, eine Blockiermatrix $\bm B$
+erzeugt Referenzsignale ohne Nutzsignal, und ein adaptives Wiener-Filter
+$\bm g=\bm R_{uu}^{-1}\bm B^H\bm R_{xx}\bm q$ (bzw.\ ein LMS) subtrahiert daraus die Störanteile.
+
+\section{Hauptachsentransformation und KLT}\label{sec:klt}\index{hauptachsentransformation@Hauptachsentransformation}
+
+MVDR und GSC verwenden die Inverse von $\bm R_{xx}$. Die folgenden Verfahren nutzen stattdessen die
+Eigenvektoren. Weil $\bm R_{xx}$ hermitesch und positiv semidefinit ist, gilt
+\[ \bm R_{xx}\bm u_i=\lambda_i\bm u_i,\qquad \bm U=(\bm u_1,\dots,\bm u_M),\quad \bm U^H\bm U=\bm I,\qquad
+   \bm\Lambda=\bm U^H\bm R_{xx}\bm U=\operatorname{diag}(\lambda_1,\dots,\lambda_M) \]
+mit $\lambda_1\ge\dots\ge\lambda_M\ge0$.
+Die \textbf{Karhunen-Loève-Transformation}\index{karhunen-loeve-transformation@Karhunen-Loève-Transformation} (KLT) $\tilde\x(k)=\bm U^H\x(k)$ dreht den Vektor
+in die Eigenvektorbasis. Die Komponenten sind danach unkorreliert,
+$\bm R_{\tilde x\tilde x}=\bm\Lambda$, und $\lambda_i$ ist die Varianz der $i$-ten Komponente. Das ist
+die Kovarianzellipse aus Teil~V in beliebiger Dimension: Die Eigenvektoren sind die Halbachsen.
+Für reelle Signale wird aus $^H$ einfach $^\top$. Dieselbe Zerlegung steckt schon im
+LMS-Algorithmus: In der Eigenbasis der Autokorrelationsmatrix zerfällt die Adaption in unabhängige
+Richtungen, jede mit der Geschwindigkeit ihres Eigenwerts.
+
+\paragraph{Hauptkomponentenanalyse (PCA).} Behält man nur die Komponenten mit den größten
+Eigenwerten, reduziert man die Dimension mit dem kleinsten möglichen quadratischen Fehler
+(der Summe der weggelassenen Eigenwerte). Die Annahme: Die Richtungen größter Varianz tragen die
+meiste Information.
+
+\paragraph{Korrelierte Zufallszahlen erzeugen.} Umgekehrt erzeugt
+$\x=\bm U\bm\Lambda^{1/2}\bm n$ aus unkorreliertem, standardisiertem $\bm n$ einen Vektor mit
+Korrelationsmatrix $\bm U\bm\Lambda\bm U^H=\bm R_{xx}$. Die Cholesky-Zerlegung leistet
+dasselbe mit einer anderen Matrixwurzel. So entstehen die Testdaten für Simulationen.
+
+\section{Eigenvektor-Beamformer und Vektoriteration}\index{eigenvektor-beamformer@Eigenvektor-Beamformer}
+
+Kennt man die Zielrichtung nicht, kann man den größten Eigenvektor als Gewichtsvektor nehmen,
+$\bm w_{\text{EV}}=\bm u_1$. Er maximiert die Ausgangsleistung $\bm w^H\bm R_{xx}\bm w$ unter
+$\|\bm w\|=1$, die dann $\lambda_1$ ist, und richtet sich im Einzelquellenmodell automatisch auf
+die stärkste Quelle aus.
+
+Den größten Eigenvektor berechnet die \textbf{Vektoriteration}\index{vektoriteration@Vektoriteration} (Potenzmethode) ohne vollständige
+Eigenwertzerlegung:
+\begin{enumerate}
+\item Startvektor $\bm v_0$ zufällig, $\|\bm v_0\|=1$.
+\item $\tilde{\bm v}_{k+1}=\bm R_{xx}\bm v_k$, normieren: $\bm v_{k+1}=\tilde{\bm v}_{k+1}/\|\tilde{\bm v}_{k+1}\|$.
+\item Wiederholen; der Rayleigh-Quotient $\bm v_k^H\bm R_{xx}\bm v_k$ konvergiert gegen $\lambda_1$.
+\end{enumerate}
+Jede Multiplikation verstärkt die Komponente entlang $\bm u_1$ um $\lambda_1$, die anderen nur um
+$\lambda_i$; der Fehler fällt wie $|\lambda_2/\lambda_1|^k$. Weil $\bm R_{xx}$ sich langsam
+ändert, genügt im Betrieb oft ein Iterationsschritt pro Block.
+
+\section{Richtungsschätzung mit MUSIC}\index{music@MUSIC}
+
+Bei $D$ Quellen ist $\x(k)=\bm A\bm s(k)+\bm n(k)$ mit $\bm A=(\bm a(\theta_1),\dots,\bm a(\theta_D))$
+und
+\[ \bm R_{xx}=\bm A\bm R_{ss}\bm A^H+\sigma_n^2\bm I. \]
+Die $D$ größten Eigenwerte sind $\tilde\lambda_i+\sigma_n^2$, die übrigen $M-D$ gleich
+$\sigma_n^2$. Die Eigenvektoren teilen sich entsprechend in einen \textbf{Signalunterraum}\index{signalunterraum@Signalunterraum}
+$\bm U_s$ und einen \textbf{Rauschunterraum}\index{rauschunterraum@Rauschunterraum} $\bm U_n$, die orthogonal zueinander sind. Da die
+Steering-Vektoren der Quellen den Signalunterraum aufspannen, stehen sie senkrecht auf dem
+Rauschunterraum:
+\[ \bm U_n^H\bm a(\theta_i)=\bm0,\qquad i=1,\dots,D. \]
+\textbf{MUSIC}\index{music@MUSIC} (Multiple Signal Classification) sucht genau diese Richtungen mit dem
+Pseudospektrum
+\[ P_{\text{MUSIC}}(\theta)=\frac{1}{\bm a^H(\theta)\bm U_n\bm U_n^H\bm a(\theta)}, \]
+das bei den Quellrichtungen (theoretisch unendlich) hohe Spitzen hat. Ablauf: $\hat{\bm R}_{xx}$
+schätzen, Eigenwertzerlegung, Zahl der Quellen $D$ bestimmen (an der Lücke in den Eigenwerten),
+$\bm U_n$ bilden, Spitzen suchen.
+
+\begin{beispiel}[Die gesuchte Drohne neben einem Vogel]
+Das Radar der Suchdrohne sieht in 20\,m Entfernung zwei Ziele bei $-10^\circ$ und $5^\circ$, gut fünf
+Meter voneinander entfernt: die gesuchte Drohne und einen Vogel. Weil sich beide verschieden bewegen,
+ändern sich die Phasen ihrer Echos von Messung zu Messung unterschiedlich, und
+über 100 Snapshots (Radarrampen) verhalten sie sich wie unkorrelierte Quellen. Das Rauschen liegt
+10\,dB unter den Echos. Die Eigenwerte zeigen deutlich zwei große und sechs kleine Werte, also
+$D=2$. Das DAS-Leistungsspektrum $\bm a^H\hat{\bm R}\bm a$ verschmiert die beiden Ziele zu einer
+breiten Keule: Die Suchdrohne sähe ein einziges Objekt irgendwo dazwischen. MUSIC trennt sie scharf
+(\glqq Superresolution\grqq), und das hat Folgen für die Entscheidung: Beide werden im Tracking
+(Teil~V) als eigene Objekte geführt, und an ihrer Bewegung zeigt sich, welches die Drohne ist.
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,width=0.62\linewidth,height=5.2cm,xlabel={$\theta$ in Grad},ylabel={normiert in dB},xmin=-40,xmax=40,ymin=-40,ymax=2,
+    legend pos=south east]
+  \addplot[haupt,line width=1.1pt] table[x=th,y=das]{daten/music.dat};
+  \addlegendentry{DAS}
+  \addplot[akzent,line width=1.1pt] table[x=th,y=music]{daten/music.dat};
+  \addlegendentry{MUSIC}
+  \addplot[gray,dotted] coordinates {(-10,-40)(-10,2)};
+  \addplot[gray,dotted] coordinates {(5,-40)(5,2)};
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[buch,width=0.35\linewidth,height=5.2cm,ybar,bar width=5pt,xlabel={$i$},ylabel={$\lambda_i$},ymode=log,log origin=infty,enlarge x limits=0.1,
+    xtick={1,...,8},ymin=0.05,every axis plot/.append style={line width=0pt}]
+  \addplot[fill=haupt!60,draw=haupt] table[x=i,y=ev]{daten/eigenwerte.dat};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+\end{beispiel}
+
+MUSIC muss die Zahl der Quellen kennen (oder schätzen) und setzt eine genau bekannte
+Array-Geometrie voraus; bei kohärenten Quellen (Mehrwege) bricht die Unterraumstruktur
+zusammen. Kohärent sind beim Radar auch ruhende Ziele in derselben Entfernungszelle; dort hilft
+die räumliche Glättung (\emph{spatial smoothing}), die das Array in überlappende Teilarrays zerlegt
+und deren Kovarianzmatrizen mittelt.
+
+\section{Zusammenhänge}
+
+Ein roter Faden zieht sich durch diesen Teil: die Minimierung des mittleren quadratischen
+Fehlers und die Struktur der Korrelationsmatrix.
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Verfahren & Lösung & Idee\\\midrule
+Wiener-Filter & $\bm R_{xx}^{-1}\bm r_{xy}$ & MSE minimal, offline\\
+LMS & $\bm b+\mu e\x$ & stochastischer Gradient, online\\
+MVDR & $\bm R_{xx}^{-1}\bm a/(\bm a^H\bm R_{xx}^{-1}\bm a)$ & Leistung minimal, Ziel unverzerrt\\
+GSC & $\bm R_{uu}^{-1}\bm B^H\bm R_{xx}\bm q$ & Wiener-Filter auf Störreferenzen\\
+KLT/PCA & Eigenvektoren von $\bm R_{xx}$ & Dekorrelation, Dimensionsreduktion\\
+Eigenvektor-BF & größter Eigenvektor & stärkste Quelle\\
+MUSIC & kleinste Eigenwerte ($\bm U_n$) & Richtungen $\perp$ Rauschunterraum\\
+\bottomrule
+\end{tabular}
+\end{center}
+Die ersten vier sind Varianten der Wiener-Lösung, die letzten drei nutzen die Eigenstruktur von
+$\bm R_{xx}$. Und das Kalman-Filter aus Teil~V ist die Verallgemeinerung des Wiener-Filters auf
+zeitveränderliche Zustände.

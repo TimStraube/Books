@@ -1,0 +1,1184 @@
+% =====================================================================
+\part{Multi-Sensor Data Fusion}
+% =====================================================================
+
+\chapter{State Space and Least Squares}
+
+The search drone perceives its surroundings with radar, camera and altimeter. Each sensor measures
+something different, with different errors and at different times. Data fusion combines all
+these measurements into an estimate of the state of the world that is better than any single
+measurement, and states how good that estimate is. This part of the book develops the tools for this, from
+the simple least-squares problem to tracking many objects.
+
+\begin{einordnung}{3}
+This part forms the middle of the chain: noisy signals from several sensors become an estimate of the
+state, together with a statement of how certain it is. The search drone fuses acceleration,
+satellite navigation, altimeter and radar into a position, tracks the missing drone and birds near it,
+and notices when its estimate no longer fits the measurements. A decision is only as good as the estimate behind
+it, and as the honesty with which its uncertainty is stated.
+\end{einordnung}
+
+\emph{Notation: $\bm v$ is process noise with covariance $\bm Q$, $\bm w$ is measurement noise with
+covariance $\bm R$.}
+
+\section{State-space models}\index{state-space model}
+
+The discrete-time state-space model from Chapter~\ref{kap:zeitdiskret} receives two additions here: it may
+be nonlinear, and it contains noise. The state $\x_k$, e.g.\ position and velocity of the drone, cannot be
+measured directly (it is ``hidden''); only measurements $\z_k$ that depend on it are visible:
+\[ \x_k=\bm f(\x_{k-1},\bm u_{k-1})+\bm v_{k-1},\qquad \z_k=\bm h(\x_k)+\bm w_k. \]
+The \textbf{process equation}\index{process equation} describes how the state evolves; $\bm v$ summarizes everything the
+model does not capture. The \textbf{measurement equation}\index{measurement equation} describes what the sensor sees; $\bm w$
+is the measurement noise. Both noise terms are assumed additive and zero-mean. Together the
+equations form a \textbf{hidden Markov model}\index{hidden markov model@hidden Markov model} (Figure~\ref{fig:hmm}).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=2.4cm]
+  \node[zustand] (x0) {$\x_{k-1}$};
+  \node[zustand,right of=x0] (x1) {$\x_k$};
+  \node[zustand,right of=x1] (x2) {$\x_{k+1}$};
+  \node[left=1cm of x0] (d0) {$\cdots$};
+  \node[right=1cm of x2] (d2) {$\cdots$};
+  \foreach \i in {0,1,2} {
+    \node[zustand,fill=akzent!15,draw=akzent,below=1.1cm of x\i] (z\i) {};
+    \draw[pfeil] (x\i) -- node[right,font=\scriptsize] {$\bm h$} (z\i);
+  }
+  \node at (z0) {$\z_{k-1}$}; \node at (z1) {$\z_k$}; \node at (z2) {$\z_{k+1}$};
+  \draw[pfeil] (d0) -- (x0);
+  \draw[pfeil] (x0) -- node[above,font=\scriptsize] {$\bm f$} (x1);
+  \draw[pfeil] (x1) -- node[above,font=\scriptsize] {$\bm f$} (x2);
+  \draw[pfeil] (x2) -- (d2);
+  \node[font=\scriptsize,gray,anchor=east] at ($(x0.west)+(-1.6,0)$) {hidden};
+  \node[font=\scriptsize,gray,anchor=east] at ($(z0.west)+(-1.6,0)$) {measured};
+\end{tikzpicture}
+\caption{Hidden Markov model. The state evolves as a Markov chain; each measurement depends only
+on the current state.}
+\label{fig:hmm}
+\end{figure}
+
+In the \textbf{linear}\index{linear} case, $\bm f$ and $\bm h$ are matrices:
+\[ \x_k=\bm F\x_{k-1}+\bm G\bm u_{k-1}+\bm\Gamma\bm v_{k-1},\quad \E(\bm v\bm v^\top)=\bm Q;\qquad
+   \z_k=\bm H\x_k+\bm w_k,\quad \E(\bm w\bm w^\top)=\bm R. \]
+
+\subsection{The constant velocity model}
+
+The most important motion model in target tracking assumes constant velocity. Because real objects
+nevertheless accelerate, the unknown acceleration $a_k$ is treated as noise. Over a sampling
+interval $T$, $p_k=p_{k-1}+Tv_{k-1}+\frac{T^2}2a_{k-1}$ and $v_k=v_{k-1}+Ta_{k-1}$, in matrix form
+\[ \begin{pmatrix}p_k\\v_k\end{pmatrix}=\underbrace{\begin{pmatrix}1&T\\0&1\end{pmatrix}}_{\bm F}\begin{pmatrix}p_{k-1}\\v_{k-1}\end{pmatrix}+\underbrace{\begin{pmatrix}T^2/2\\T\end{pmatrix}}_{\bm\Gamma}a_{k-1}. \]
+With $\Var(a)=\sigma_a^2$, the covariance of the process noise follows from the linear
+transformation (Chapter~\ref{kap:multivariat}):
+\[ \bm Q=\sigma_a^2\bm\Gamma\bm\Gamma^\top=\sigma_a^2\begin{pmatrix}T^4/4&T^3/2\\T^3/2&T^2\end{pmatrix}. \]
+Position and velocity noise are correlated because both stem from the same acceleration.
+$\sigma_a$ is the most important tuning parameter: small for steady motion, large for manoeuvring
+objects.
+
+Whether the state can be determined from the measurements at all is a question of observability
+(Chapter~\ref{kap:steuerbar}), here with $\bm F$ and $\bm H$ instead of $\bm A$ and $\bm C$. For the
+constant velocity model a position measurement suffices; from the velocity alone the position cannot be
+determined.
+
+\section{Batch least squares}\index{least squares}
+
+We begin with the simplest estimation problem: a constant state $\x$ is measured $n$ times.
+Stacking all measurements into a vector gives $\z^n=\bm H^n\x+\bm w$. The least-squares estimator
+minimizes the sum of squared residuals
+\[ J(\x)=(\z^n-\bm H^n\x)^\top(\z^n-\bm H^n\x). \]
+Setting the gradient to zero, $-2\bm H^{n\top}(\z^n-\bm H^n\x)=\bm0$, gives the normal equations
+and from them
+\begin{equation}
+\hat\x_n=\big(\bm H^{n\top}\bm H^n\big)^{-1}\bm H^{n\top}\z^n,\qquad \bm P_n^{-1}=\bm H^{n\top}\bm H^n.
+\end{equation}
+$\bm P_n^{-1}$ is called the \textbf{information matrix}\index{information matrix}. It is only invertible if the system is
+observable; then $\bm P_n$ is the covariance of the estimation error (for measurement noise with
+unit variance).
+
+\begin{beispiel}[Mean as an LS estimator]
+A voltage $x$ is measured $n$ times, $z_i=x+w_i$. Then $\bm H^n=(1,\dots,1)^\top$,
+$\bm H^{n\top}\bm H^n=n$ and $\bm H^{n\top}\z^n=\sum z_i$. So $\hat x_n=\frac1n\sum z_i$: the LS
+estimator is the mean, and $P_n=1/n$ corresponds to $\Var(\bar X_n)=\sigma^2/n$ from
+Chapter~\ref{kap:grenz}.
+\end{beispiel}
+
+\section{Recursive least squares}\index{recursive least squares}
+
+When a new measurement arrives, it would be wasteful to recompute everything. With the matrix
+inversion lemma, the batch estimator can be rewritten as a recursion:
+\begin{align*}
+\bm K_{n+1}&=\bm P_n\bm H_{n+1}^\top\big(\bm I+\bm H_{n+1}\bm P_n\bm H_{n+1}^\top\big)^{-1},\\
+\hat\x_{n+1}&=\hat\x_n+\bm K_{n+1}(\z_{n+1}-\bm H_{n+1}\hat\x_n),\\
+\bm P_{n+1}&=(\bm I-\bm K_{n+1}\bm H_{n+1})\bm P_n.
+\end{align*}
+The structure is that of all recursive estimators in this book:
+\[ \text{new estimate}=\text{old estimate}+\text{gain}\times(\text{measurement}-\text{predicted measurement}). \]
+The bracket is called the innovation or residual; it contains what the measurement
+adds to what was already known. The recursion needs initial values $\hat\x_0$ and $\bm P_0$. With little prior
+knowledge $\bm P_0$ is chosen large; then the first measurements count almost exclusively.
+
+In the example of the mean, $K_{n+1}=1/(n+1)$ and
+$\hat x_{n+1}=\hat x_n+\frac1{n+1}(z_{n+1}-\hat x_n)$: the incremental mean, which we meet again in
+Part~IX as a learning rule.
+
+\section{Application: ego-motion from radar data}
+
+A radar measures the azimuth $\theta_i$ and the radial velocity (Doppler) of every target. For
+\emph{stationary} targets, the radial velocity depends only on the ego-motion $(v_x,v_y)$ of the
+drone, i.e.\ of the radar itself:
+\[ v_{r,i}=-(v_x\cos\theta_i+v_y\sin\theta_i). \]
+This is linear in $(v_x,v_y)$, with rows $\bm H_i=-(\cos\theta_i,\ \sin\theta_i)$. With many
+stationary targets, $(v_x,v_y)$ can be estimated by LS. The problem: moving targets do not fit the
+model and distort the estimate considerably, because LS penalizes large residuals quadratically.
+
+\paragraph{RANSAC} (random sample consensus) removes such outliers:
+\begin{enumerate}
+\item Draw a minimal sample (here two targets, enough for two unknowns).
+\item Estimate the model from it.
+\item Count the inliers, i.e.\ the measurements with small residual.
+\item Repeat several times and keep the model with the most inliers.
+\item Re-estimate with all inliers by LS.
+\end{enumerate}
+
+\begin{beispiel}[Ego-motion with RANSAC]
+The simulation contains 40 stationary targets (ego-motion $v_x=10$, $v_y=1.5$\,m/s, noise $0.15$\,m/s) and
+10 moving ones. Ordinary LS gives $(\wRsLsx,\ \wRsLsy)$\,m/s; RANSAC finds \wRsInl{} inliers and
+estimates $(\wRsRx,\ \wRsRy)$\,m/s.
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,xlabel={azimuth $\theta$ in degrees},ylabel={$v_r$ in m/s},xmin=-62,xmax=62,
+    ymin=-20,ymax=0,legend pos=south east]
+  \addplot[only marks,mark=*,mark size=1.6pt,haupt] table[x=th,y=vr,restrict expr to domain={\thisrow{inl}}{1:1}]{daten/ransac_punkte.dat};
+  \addlegendentry{inliers (stationary)}
+  \addplot[only marks,mark=x,mark size=2.6pt,rot,line width=0.9pt] table[x=th,y=vr,restrict expr to domain={\thisrow{inl}}{0:0}]{daten/ransac_punkte.dat};
+  \addlegendentry{outliers (moving)}
+  \addplot[akzent,domain=-60:60,samples=60,dashed] {-(\wRsLsx*cos(x)+\wRsLsy*sin(x))};
+  \addlegendentry{LS with all}
+  \addplot[gruen,domain=-60:60,samples=60] {-(\wRsRx*cos(x)+\wRsRy*sin(x))};
+  \addlegendentry{RANSAC}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+\end{beispiel}
+
+% =====================================================================
+\chapter{Statistics for Fusion}\label{kap:statistik}
+% =====================================================================
+
+This chapter gathers the tools from Part~I that data fusion needs constantly and adds two
+new ones: the covariance ellipse and the $\chi^2$ distribution.
+
+\section{Bayes for densities}\index{bayes' theorem@Bayes' theorem}
+
+Bayes' theorem also holds for densities. If $x$ is the unknown state and $z$ the measurement, then
+\[ p_{X|Z}(x\mid z)=\frac{p_{Z|X}(z\mid x)\,p_X(x)}{\int p_{Z|X}(z\mid x)\,p_X(x)\,dx}. \]
+The likelihood $p(z\mid x)$ is the sensor model: how likely is this measurement if the state were
+$x$? The prior $p(x)$ is the prior knowledge, the posterior the knowledge after the measurement. The
+denominator only normalizes.
+
+\section{Covariance ellipses}\index{covariance ellipse}
+
+The density of a two-dimensional normal distribution is constant on the curves
+\[ (\x-\bm\mu)^\top\bm\Sigma^{-1}(\x-\bm\mu)=c^2. \]
+These are ellipses around $\bm\mu$. Their semi-axes point in the direction of the eigenvectors of
+$\bm\Sigma$ and have length $c\sqrt{\lambda_i}$. For $n=2$, semi-axes and rotation angle can be
+computed directly from the entries:
+\[ r_{1,2}=\sqrt{\tfrac12(\Sigma_{11}+\Sigma_{22}\pm d)},\quad d=\sqrt{(\Sigma_{11}-\Sigma_{22})^2+4\Sigma_{21}^2},\quad \alpha=\arctan\frac{d-(\Sigma_{11}-\Sigma_{22})}{2\Sigma_{21}}. \]
+$c=1$ is the $1\sigma$ ellipse. To draw it, let the parameter $t$ run once around:
+$\x=\bm\mu+\bm R(\alpha)\,(c\,r_1\cos t,\ c\,r_2\sin t)^\top$.
+
+\begin{beispiel}[Drawing an ellipse]
+$\bm\Sigma=\begin{pmatrix}4&1.5\\1.5&1\end{pmatrix}$, $\bm\mu=(1,2)^\top$. Then
+$d=\sqrt{9+9}=\wKovD$, $r_1=\sqrt{(5+\wKovD)/2}=\wKovRa$, $r_2=\sqrt{(5-\wKovD)/2}=\wKovRb$ and
+$\alpha=\arctan\frac{\wKovD-3}{3}=\wKovAlpha^\circ$. In the sample of 400 points
+(Figure~\ref{fig:kovellipse}), $\wKovAnteilEins\,\%$ lie in the $1\sigma$, $\wKovAnteilZwei\,\%$ in
+the $2\sigma$ and $\wKovAnteilDrei\,\%$ in the $3\sigma$ ellipse.
+\end{beispiel}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,width=12cm,height=8cm,clip mode=individual,axis equal image,xlabel={$x_1$},ylabel={$x_2$},
+    xmin=-6,xmax=8,ymin=-1.2,ymax=5.2]
+  \addplot[only marks,mark=*,mark size=0.8pt,haupt!28] table[x=x,y=y]{daten/kovpunkte.dat};
+  \foreach \c/\f in {1/akzent,2/akzent!70,3/akzent!45} {
+    \edef\tmp{\noexpand\addplot[\f,line width=1.3pt,domain=0:360,samples=90]
+      ({1+\c*(\wKovRa*cos(x)*cos(\wKovAlpha)-\wKovRb*sin(x)*sin(\wKovAlpha))},
+       {2+\c*(\wKovRa*cos(x)*sin(\wKovAlpha)+\wKovRb*sin(x)*cos(\wKovAlpha))});}
+    \tmp
+  }
+  \addplot[-{Stealth[length=3mm]},rot,line width=1.8pt] coordinates {(1,2) ({1+\wKovRa*cos(\wKovAlpha)},{2+\wKovRa*sin(\wKovAlpha)})} node[right=1mm,font=\small,text=rot,fill=white,fill opacity=0.85,text opacity=1,inner sep=1.5pt] {$r_1$};
+  \addplot[-{Stealth[length=3mm]},rot,line width=1.8pt] coordinates {(1,2) ({1-\wKovRb*sin(\wKovAlpha)},{2+\wKovRb*cos(\wKovAlpha)})} node[above left,font=\small,text=rot,fill=white,fill opacity=0.85,text opacity=1,inner sep=1.5pt] {$r_2$};
+\end{axis}
+\end{tikzpicture}
+\caption{Sample of a two-dimensional normal distribution with $1\sigma$, $2\sigma$ and $3\sigma$
+ellipses. Unlike the one-dimensional case, the $1\sigma$ ellipse contains only about 39\,\% of the
+probability.}
+\label{fig:kovellipse}
+\end{figure}
+
+\begin{merke}
+The one-dimensional sigma rules (68/95/99.7\,\%) do not apply to ellipses. In two dimensions the
+$c\sigma$ ellipse contains the fraction $1-e^{-c^2/2}$: $39\,\%$, $86\,\%$ and $99\,\%$ for
+$c=1,2,3$. The reason is the $\chi^2$ distribution of the next section.
+\end{merke}
+
+\section{The $\chi^2$ distribution}\index{chi2@$\chi^2$ distribution}
+
+\begin{definition}[$\chi^2$ distribution]
+If $x_1,\dots,x_n\sim\N(0,1)$ are independent, the distribution of $Z=\sum_{i=1}^nx_i^2$ is called
+the $\chi^2$ distribution with $n$ degrees of freedom, $Z\sim\chi^2_n$ for short. Then $\E(Z)=n$
+and $\Var(Z)=2n$.
+\end{definition}
+
+The significance for fusion: if $\x\sim\N(\bm\mu,\bm\Sigma)$ in $n$ dimensions, the squared
+\textbf{Mahalanobis distance}\index{mahalanobis distance@Mahalanobis distance} satisfies
+\[ (\x-\bm\mu)^\top\bm\Sigma^{-1}(\x-\bm\mu)\sim\chi^2_n. \]
+Multiplying by $\bm\Sigma^{-1/2}$ transforms the vector into $n$ independent standard normal
+variables, whose sum of squares is taken. This allows one to check whether a deviation is ``too
+large'': if the value lies above the 95\,\% quantile of $\chi^2_n$, this happens by chance in only
+5\,\% of cases. Gates (Section~\ref{sec:gating}) and consistency tests (Chapter~\ref{kap:bewertung})
+are based on this.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,xlabel={$z$},ylabel={$f(z)$},xmin=0,xmax=12,ymin=0,ymax=0.55,legend pos=north east]
+  \addplot[haupt,domain=0.05:12,samples=150] {exp(-x/2)/sqrt(2*pi*x)};
+  \addlegendentry{$n=1$}
+  \addplot[akzent,domain=0:12,samples=100] {exp(-x/2)/2};
+  \addlegendentry{$n=2$}
+  \addplot[tuerkis,domain=0:12,samples=100] {sqrt(x)*exp(-x/2)/sqrt(2*pi)};
+  \addlegendentry{$n=3$}
+  \addplot[gruen,domain=0:12,samples=100] {x*exp(-x/2)/4};
+  \addlegendentry{$n=4$}
+  \addplot[akzent,dashed,line width=0.6pt] coordinates {(5.99,0)(5.99,0.25)};
+  \node[font=\scriptsize,akzent!80!black,anchor=south] at (axis cs:5.99,0.25) {95\,\% quantile $n=2$: 5.99};
+\end{axis}
+\end{tikzpicture}
+\caption{Densities of the $\chi^2$ distribution. For $n=2$ it is an exponential distribution,
+hence the formula $1-e^{-c^2/2}$ for the ellipse contents.}
+\label{fig:chi2}
+\end{figure}
+
+% =====================================================================
+\chapter{The Bayes Filter}\index{bayes filter@Bayes filter}
+% =====================================================================
+
+The Bayes filter is the common framework of all filters in this part. It answers the question of how
+to update the knowledge about a moving state as measurements arrive one after another. We
+seek the density $p(\x_k\mid\bm Z^k)$ of the state given all measurements
+$\bm Z^k=\{\z_1,\dots,\z_k\}$.
+
+\section{Assumptions}
+
+Two assumptions make the problem recursively solvable:
+\begin{enumerate}
+\item \textbf{Markov property of the state:}\index{markov property of the state@Markov property of the state} $p(\x_k\mid\bm X^{k-1})=p(\x_k\mid\x_{k-1})$. Once
+the last state is known, earlier ones add nothing.
+\item \textbf{Measurements depend only on the current state:}\index{measurements depend only on the current state@Measurements depend only on the current state}
+  $p(\z_k\mid\bm Z^{k-1},\bm X^k)=p(\z_k\mid\x_k)$. The measurement errors are thus conditionally
+  independent.
+\end{enumerate}
+
+\section{Prediction and update}
+
+Under these assumptions each time step splits into two parts (Figure~\ref{fig:bayeszyklus}).
+
+\paragraph{Prediction.} The old posterior is turned into a forecast with the motion model. By the
+law of total probability (for densities) one averages over all possible predecessor states; this
+is the \textbf{Chapman-Kolmogorov equation}\index{chapman-kolmogorov equation@Chapman-Kolmogorov equation}
+\[ p(\x_k\mid\bm Z^{k-1})=\int p(\x_k\mid\x_{k-1},\bm u_{k-1})\,p(\x_{k-1}\mid\bm Z^{k-1})\,d\x_{k-1}. \]
+Prediction broadens the distribution: the process noise adds uncertainty.
+
+\paragraph{Update.} The new measurement is incorporated with Bayes' theorem:
+\[ p(\x_k\mid\bm Z^k)=\eta\,p(\z_k\mid\x_k)\,p(\x_k\mid\bm Z^{k-1}),\qquad
+   \eta^{-1}=p(\z_k\mid\bm Z^{k-1})=\int p(\z_k\mid\x_k)p(\x_k\mid\bm Z^{k-1})\,d\x_k. \]
+The prediction is the prior, the sensor model the likelihood. The update makes the distribution
+narrower.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.3cm and 3.2cm]
+  \node[block,minimum width=36mm] (post) {Posterior\\$p(\x_{k-1}\mid\bm Z^{k-1})$};
+  \node[block,right=of post,minimum width=36mm,fill=akzent!10,draw=akzent] (pred) {Prediction\\$p(\x_k\mid\bm Z^{k-1})$};
+  \node[block,below=1.6cm of pred,minimum width=36mm,fill=gruen!10,draw=gruen] (upd) {Update\\$p(\x_k\mid\bm Z^k)$};
+  \node[right=2cm of upd] (z) {$\z_k$};
+  \node[above=0.6cm of pred,font=\small] (f) {motion model $p(\x_k\mid\x_{k-1})$};
+  \draw[pfeil] (post) -- node[above,font=\scriptsize] {Chapman-Kolmogorov} (pred);
+  \draw[pfeil] (pred) -- node[right,font=\scriptsize] {Bayes} (upd);
+  \draw[pfeil] (z) -- node[above,font=\scriptsize] {$p(\z_k\mid\x_k)$} (upd);
+  \draw[pfeil] (f) -- (pred);
+  \draw[pfeil] (upd.west) -| node[pos=0.25,below,font=\scriptsize] {$k\leftarrow k+1$} (post.south);
+\end{tikzpicture}
+\caption{The cycle of the Bayes filter: prediction with the motion model, update with the
+measurement.}
+\label{fig:bayeszyklus}
+\end{figure}
+
+\section{Point estimators}
+
+The Bayes filter delivers an entire density. If a single value is needed, there are two common
+choices:
+\begin{itemize}
+\item \textbf{MAP}\index{map@MAP} (maximum a posteriori): $\hat\x^{MAP}=\arg\max_{\x}p(\x_k\mid\bm Z^k)$, the most
+  probable state.
+\item \textbf{MMSE}\index{mmse@MMSE} (minimum mean square error): $\hat\x^{MMSE}=\E(\x_k\mid\bm Z^k)$, the
+  conditional expectation, with error covariance
+  $\bm P_{k|k}=\E\big((\hat\x-\x)(\hat\x-\x)^\top\mid\bm Z^k\big)$. It minimizes the expected
+  squared error.
+\end{itemize}
+For a Gaussian distribution both coincide. For multimodal distributions the MMSE estimator can lie
+between the peaks, at a location that is itself improbable.
+
+\section{Parametric and non-parametric}
+
+The integrals of the Bayes filter can only be solved in closed form in special cases. There are
+two ways out:
+\begin{itemize}
+\item \textbf{Parametric:}\index{parametric@Parametric} one assumes a fixed form of the density, e.g.\ a Gaussian, and computes
+  only with its parameters. This leads to the Kalman filter and its extensions (EKF, UKF).
+\item \textbf{Non-parametric:}\index{non-parametric@Non-parametric} one represents the density by samples. This leads to the particle
+  filter. For discrete states the probabilities can also be tabulated directly.
+\end{itemize}
+
+\section{Discrete Bayes filter}\index{bayes filter@Bayes filter!discrete}
+
+With finitely many states the integrals become sums:
+\begin{align*}
+\text{Prediction:}\quad &P(x_k=j)=\sum_iP(x_k=j\mid x_{k-1}=i)\,P(x_{k-1}=i),\\
+\text{Update:}\quad &P(x_k=j\mid z_k)=\eta\,P(z_k\mid x_k=j)\,P(x_k=j).
+\end{align*}
+After the update one normalizes so that the sum is 1.
+
+\begin{beispiel}[Drone on a loop]
+The search drone has already mapped a loop of 10 sections once; in sections 2, 3 and 7 there are
+conspicuous rocks. Now satellite navigation fails. The image recognition reports ``rock'' with
+probability 0.8 when the drone is above one of these rocks, and with 0.1 otherwise. Per cycle it flies
+one section on (probability 0.8), makes no progress against a headwind (0.1) or covers two sections with
+a tailwind (0.1).
+
+At the start it does not know where it is (uniform). The camera reports ``rock'': the three rock sections
+become eight times as likely as the others. After one cycle the prediction shifts and smears this
+distribution. If the camera reports ``rock'' again, one hypothesis fits best: the drone was above rock 2
+and is now above rock 3. Section 3 now has probability \wBgMax. For a decision such as ``turn off here
+towards the next search area'' this is not yet enough; the drone flies on and collects measurements until
+one hypothesis clearly dominates.
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,ybar,bar width=3.4pt,width=0.97\linewidth,height=5cm,xlabel={section},ylabel={$P$},
+    ymin=0,ymax=0.6,xtick={0,...,9},enlarge x limits=0.06,legend columns=4,
+    legend style={at={(0.5,1.03)},anchor=south},every axis plot/.append style={line width=0pt}]
+  \addplot[fill=gray!40,draw=gray] table[x=i,y=b0]{daten/rundflug.dat};
+  \addlegendentry{start}
+  \addplot[fill=haupt!50,draw=haupt] table[x=i,y=b1]{daten/rundflug.dat};
+  \addlegendentry{update ``rock''}
+  \addplot[fill=tuerkis!50,draw=tuerkis] table[x=i,y=b2]{daten/rundflug.dat};
+  \addlegendentry{prediction}
+  \addplot[fill=akzent!80,draw=akzent] table[x=i,y=b3]{daten/rundflug.dat};
+  \addlegendentry{update ``rock''}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+\end{beispiel}
+
+% =====================================================================
+\chapter{The Linear Kalman Filter}\label{kap:kalman}\index{kalman filter@Kalman filter}
+% =====================================================================
+
+The Kalman filter (1960) is the Bayes filter for the case in which everything is Gaussian and
+linear. Under these assumptions every density remains Gaussian, and the filter only has to
+propagate the mean and covariance. It is the exact solution and at the same time one of the most
+successful tools of engineering, from Apollo navigation to the smartphone.
+
+\section{Assumptions and the Gaussian product theorem}
+
+The prerequisites are a linear process and measurement model, Gaussian white process and
+measurement noise, and a Gaussian prior. Then the prior is \emph{conjugate} to the Gaussian
+likelihood: the product of two Gaussian densities is again (up to normalization) a Gaussian
+density. More precisely:
+
+\begin{satz}[Gaussian product theorem]
+\[ \N(\x_2;\bm H\x_1,\bm P_2)\,\N(\x_1;\bm\mu_1,\bm P_1)=\N(\x_2;\bm H\bm\mu_1,\bm P_3)\,\N(\x_1;\bm\mu,\bm P) \]
+with
+\[ \bm P_3=\bm H\bm P_1\bm H^\top+\bm P_2,\quad \bm\mu=\bm\mu_1+\bm P_1\bm H^\top\bm P_3^{-1}(\x_2-\bm H\bm\mu_1),\quad \bm P=\bm P_1-\bm P_1\bm H^\top\bm P_3^{-1}\bm H\bm P_1. \]
+\end{satz}
+
+Reading $\x_1$ as the state and $\x_2$ as the measurement, the left side is likelihood times prior,
+the right side the normalization constant (distribution of the measurement) times the posterior.
+This already is the Kalman update. The filter can also be derived without the Gaussian assumption
+via least squares or MMSE; it is then the best \emph{linear} estimator, even if the noise is not
+Gaussian.
+
+\section{Scalar fusion of two measurements}
+
+Two measurements of the same quantity already reveal the core of the Kalman filter:
+$y_1=x+\delta_1$ and $y_2=x+\delta_2$, with independent, unbiased errors of variances
+$\sigma_1^2,\sigma_2^2$. Among all weighted averages,
+\[ \hat x=\frac{\sigma_2^2y_1+\sigma_1^2y_2}{\sigma_1^2+\sigma_2^2}=y_1+\frac{\sigma_1^2}{\sigma_1^2+\sigma_2^2}(y_2-y_1) \]
+has the smallest variance,
+\[ \sigma^2=\frac{\sigma_1^2\sigma_2^2}{\sigma_1^2+\sigma_2^2}<\min(\sigma_1^2,\sigma_2^2). \]
+Each measurement is weighted with the variance of the \emph{other}: the more accurate one counts
+more. The second form already has the shape ``old + gain $\times$ innovation''. And the result is
+more accurate than the best single measurement; fusion always pays off, even with a poor sensor. In
+information form this is particularly clear: $1/\sigma^2=1/\sigma_1^2+1/\sigma_2^2$, the
+information adds up.
+
+\begin{beispiel}[Altimeter and radar]\label{bsp:hoehe}
+The search drone measures its height above ground twice: the altimeter gives $y_1=10.0$\,m with
+$\sigma_1=0.5$\,m, the radar $y_2=10.6$\,m with $\sigma_2=1.0$\,m. Gain $0.25/1.25=0.2$, so $\hat x=10.0+0.2\cdot0.6=10.12$\,m and
+$\sigma^2=0.25\cdot1/1.25=0.2$, $\sigma=0.45$\,m.
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,width=10cm,height=4.6cm,xlabel={height in m},ylabel={density},xmin=7.5,xmax=13.5,ymin=0,ymax=0.95,
+    legend pos=north east]
+  \addplot[haupt,domain=7.5:13.5,samples=150] {exp(-(x-10)^2/(2*0.25))/sqrt(2*pi*0.25)};
+  \addlegendentry{altimeter}
+  \addplot[tuerkis,domain=7.5:13.5,samples=150] {exp(-(x-10.6)^2/2)/sqrt(2*pi)};
+  \addlegendentry{radar}
+  \addplot[akzent,line width=1.6pt,domain=7.5:13.5,samples=150] {exp(-(x-10.12)^2/(2*0.2))/sqrt(2*pi*0.2)};
+  \addlegendentry{fused}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+\end{beispiel}
+
+\paragraph{Pure prediction.} Without measurements the uncertainty grows. For the model
+$x_{k+1}=x_k+Tv_k+w_k$ with independent noise of variance $\sigma_w^2$, the variances add:
+$\sigma^2_{n|0}=\sigma^2_{x_0}+n\sigma_w^2$. The standard deviation grows with $\sqrt n$; this is
+the drift of a dead-reckoning system.
+
+\section{The algorithm}
+
+The Kalman filter alternates prediction and update, just like the Bayes filter
+(Figure~\ref{fig:kfzyklus}).
+
+\begin{algorithmus}{Linear Kalman filter}
+\begin{tabular}{@{}ll@{}}
+1.\ Prediction & $\hat\x_{k|k-1}=\bm F\hat\x_{k-1|k-1}+\bm G\bm u_k$, \quad $\Pm_{k|k-1}=\bm F\Pm_{k-1|k-1}\bm F^\top+\bm\Gamma\bm Q\bm\Gamma^\top$\\[3pt]
+2.\ Meas.\ prediction & $\hat\z_{k|k-1}=\bm H\hat\x_{k|k-1}$, \quad $\bm S_k=\bm H\Pm_{k|k-1}\bm H^\top+\bm R$\\[3pt]
+3.\ Gain & $\bm K_k=\Pm_{k|k-1}\bm H^\top\bm S_k^{-1}$\\[3pt]
+4.\ Update & $\hat\x_{k|k}=\hat\x_{k|k-1}+\bm K_k(\z_k-\hat\z_{k|k-1})$, \quad $\Pm_{k|k}=\Pm_{k|k-1}-\bm K_k\bm S_k\bm K_k^\top$
+\end{tabular}
+\end{algorithmus}
+
+The formulas follow directly from earlier results. The prediction is a linear transformation
+plus independent noise ($\bm A\bm\Sigma\bm A^\top+\bm Q$). $\bm S_k$ is the covariance of the
+innovation $\z_k-\hat\z_{k|k-1}$: uncertainty of the prediction, mapped into measurement space by
+$\bm H$, plus measurement noise. The update is the Gaussian product theorem with
+$\bm P_1=\Pm_{k|k-1}$, $\bm P_2=\bm R$, $\bm P_3=\bm S_k$.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.0cm and 1.6cm]
+  \node[block,minimum width=44mm,fill=akzent!10,draw=akzent] (p) {\textbf{Prediction}\\$\hat\x_{k|k-1}=\bm F\hat\x_{k-1|k-1}$\\$\Pm_{k|k-1}=\bm F\Pm\bm F^\top+\bm Q$};
+  \node[block,right=of p,minimum width=44mm,fill=gruen!10,draw=gruen] (u) {\textbf{Update}\index{update@Update}\\$\bm K=\Pm\bm H^\top\bm S^{-1}$\\$\hat\x_{k|k}=\hat\x_{k|k-1}+\bm K\bm\nu$\\$\Pm_{k|k}=\Pm-\bm K\bm S\bm K^\top$};
+  \node[above=0.7cm of u] (z) {measurement $\z_k$};
+  \node[left=0.9cm of p,align=center,font=\small] (init) {start\\$\hat\x_0,\ \Pm_0$};
+  \draw[pfeil] (init) -- (p);
+  \draw[pfeil] (p) -- (u);
+  \draw[pfeil] (z) -- (u);
+  \draw[pfeil] (u.south) -- ++(0,-0.6) -| node[pos=0.25,below,font=\scriptsize] {$k\leftarrow k+1$} (p.south);
+  \draw[pfeil] (u.east) -- ++(1.0,0) node[right,font=\small,align=left] {estimate\\$\hat\x_{k|k},\ \Pm_{k|k}$};
+\end{tikzpicture}
+\caption{The Kalman filter cycle. $\bm\nu=\z_k-\bm H\hat\x_{k|k-1}$ is the innovation.}
+\label{fig:kfzyklus}
+\end{figure}
+
+\paragraph{Forms of the covariance update.} Equivalent to
+$\Pm_{k|k}=\Pm_{k|k-1}-\bm K_k\bm S_k\bm K_k^\top$ is $\Pm_{k|k}=(\bm I-\bm K_k\bm H)\Pm_{k|k-1}$.
+The first form is numerically more stable because it preserves symmetry; $\Pm$ must remain
+symmetric and positive definite, otherwise the filter diverges. Even more robust are square-root
+filters, which compute with the Cholesky factor of $\Pm$.
+
+\paragraph{Properties.}
+\begin{itemize}
+\item $\Pm$ and $\bm K$ do not depend on the measured values; they can be computed in advance.
+\item The influence of the initial value $\Pm_0$ vanishes for $k\to\infty$.
+\item The gain strikes the balance: for small $\bm R$ (accurate sensor), $\bm K$ is large and the
+  measurement counts. For small $\Pm_{k|k-1}$ (confident prediction), $\bm K$ is small and the
+  prediction counts.
+\end{itemize}
+
+\begin{beispiel}[Tracking in the CV model]
+An object moves with an initial velocity of $1$\,m/s and random acceleration
+($\sigma_a=0.2$\,m/s$^2$, $T=1$\,s). Only the position is measured, with $\sigma_z=2$\,m.
+Figure~\ref{fig:kf} shows how the filter turns the very noisy measurements into a smooth position
+estimate and also estimates the never-measured velocity. Within a few steps the gain drops to its
+stationary value $K_1\approx\wKfKinf$; the position uncertainty settles at
+$\sigma_p\approx\wKfSinf$\,m, well below the $2$\,m of a single measurement.
+\end{beispiel}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,width=0.97\linewidth,height=5.6cm,xlabel={time step $k$},ylabel={position in m},
+    xmin=0,xmax=49,legend pos=north west]
+  \addplot[name path=ob,draw=none,forget plot] table[x=k,y expr=\thisrow{ph}+2*\thisrow{sp}]{daten/kf.dat};
+  \addplot[name path=un,draw=none,forget plot] table[x=k,y expr=\thisrow{ph}-2*\thisrow{sp}]{daten/kf.dat};
+  \addplot[haupt!15] fill between[of=ob and un];
+  \addlegendentry{$\pm2\sigma_p$}
+  \addplot[only marks,mark=x,mark size=2pt,gray,line width=0.6pt] table[x=k,y=z]{daten/kf.dat};
+  \addlegendentry{measurement}
+  \addplot[black,dashed,line width=0.8pt] table[x=k,y=p]{daten/kf.dat};
+  \addlegendentry{true}
+  \addplot[haupt,line width=1.2pt] table[x=k,y=ph]{daten/kf.dat};
+  \addlegendentry{estimate}
+\end{axis}
+\end{tikzpicture}\\[3pt]
+\begin{tikzpicture}
+\begin{axis}[halb,xlabel={$k$},ylabel={velocity in m/s},xmin=0,xmax=49,legende oben=2,ymin=-1.5,ymax=4]
+  \addplot[black,dashed,line width=0.8pt] table[x=k,y=v]{daten/kf.dat};
+  \addlegendentry{true}
+  \addplot[haupt,line width=1.1pt] table[x=k,y=vh]{daten/kf.dat};
+  \addlegendentry{estimate}
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[halb,xlabel={$k$},ylabel={gain},xmin=0,xmax=30,ymin=0,ymax=1.05,legend pos=north east]
+  \addplot[akzent,line width=1.1pt] table[x=k,y=K1]{daten/kf.dat};
+  \addlegendentry{$K_1$ (position)}
+  \addplot[tuerkis,line width=1.1pt] table[x=k,y=K2]{daten/kf.dat};
+  \addlegendentry{$K_2$ (velocity)}
+\end{axis}
+\end{tikzpicture}
+\caption{Kalman filter in the CV model. Top: position estimate with $2\sigma$ band. Bottom left:
+the unmeasured velocity is inferred from the position differences. Bottom right: the gain
+converges to its stationary value.}
+\label{fig:kf}
+\end{figure}
+
+\section{The stationary Kalman filter}\index{kalman filter@Kalman filter!stationary}
+
+If $\bm F,\bm H,\bm Q,\bm R$ are constant, $\Pm$ converges to a fixed matrix, the solution of the
+\textbf{discrete algebraic Riccati equation}\index{discrete algebraic riccati equation@discrete algebraic Riccati equation}
+\[ \Pm_\infty=\bm F\big(\Pm_\infty-\Pm_\infty\bm H^\top(\bm H\Pm_\infty\bm H^\top+\bm R)^{-1}\bm H\Pm_\infty\big)\bm F^\top+\bm Q. \]
+The gain then also becomes constant. $\bm K_\infty$ can be computed offline, so that in operation it remains only to
+evaluate $\hat\x_{k|k}=\bm F\hat\x_{k-1|k-1}+\bm K_\infty(\z_k-\bm H\bm F\hat\x_{k-1|k-1})$, a linear
+time-invariant filter.
+
+\begin{beispiel}[Stationary gain for a random walk]
+$x_k=x_{k-1}+v$, $z_k=x_k+w$ with $Q=1$, $R=4$. For the predicted variance $P^-$ in the stationary
+state, $P^-=\frac{P^-R}{P^-+R}+Q$, so $(P^-)^2-QP^--QR=0$ and
+\[ P^-=\frac{Q+\sqrt{Q^2+4QR}}{2}=\frac{1+\sqrt{17}}2\approx2.56,\qquad
+   K_\infty=\frac{P^-}{P^-+R}\approx0.39. \]
+Each new measurement enters the estimate with about 39\,\%; the filter is an exponential smoother.
+\end{beispiel}
+
+% =====================================================================
+\chapter{The Extended Kalman Filter}\index{extended kalman filter@extended Kalman filter}
+% =====================================================================
+
+Most interesting systems are nonlinear: a radar measures range and angle, not Cartesian
+coordinates; a drone flies curves. The extended Kalman filter (EKF) transfers the Kalman
+filter to nonlinear models $\x_k=\bm f(\x_{k-1})+\bm v$, $\z_k=\bm h(\x_k)+\bm w$ by linearizing them
+around the current estimate (first-order Taylor):
+\[ \bm F_k=\frac{\partial\bm f}{\partial\x}\Big|_{\hat\x_{k-1|k-1}},\qquad \bm H_k=\frac{\partial\bm h}{\partial\x}\Big|_{\hat\x_{k|k-1}}. \]
+
+\begin{algorithmus}{Extended Kalman filter}
+\begin{tabular}{@{}ll@{}}
+Prediction & $\hat\x_{k|k-1}=\bm f(\hat\x_{k-1|k-1})$, \quad $\Pm_{k|k-1}=\bm F_k\Pm_{k-1|k-1}\bm F_k^\top+\bm Q_k$\\[3pt]
+Meas.\ prediction & $\hat\z_{k|k-1}=\bm h(\hat\x_{k|k-1})$, \quad $\bm S_k=\bm H_k\Pm_{k|k-1}\bm H_k^\top+\bm R_k$\\[3pt]
+Update & $\bm K_k=\Pm_{k|k-1}\bm H_k^\top\bm S_k^{-1}$, \quad $\hat\x_{k|k}=\hat\x_{k|k-1}+\bm K_k(\z_k-\hat\z_{k|k-1})$\\
+& $\Pm_{k|k}=\Pm_{k|k-1}-\bm K_k\bm H_k\Pm_{k|k-1}$
+\end{tabular}
+\end{algorithmus}
+
+The division of labour is important: the nonlinear model is used for the means
+($\hat\x_{k|k-1}$, $\hat\z_{k|k-1}$), the Jacobian only for the covariances.
+
+\begin{beispiel}[Jacobian of a radar]
+A radar measures range and angle of a target at position $(x,y)$: $r=\sqrt{x^2+y^2}$,
+$\varphi=\operatorname{atan2}(y,x)$. Differentiation gives
+\[ \frac{\partial r}{\partial x}=\frac xr,\quad \frac{\partial r}{\partial y}=\frac yr,\quad
+   \frac{\partial\varphi}{\partial x}=\frac{-y}{r^2},\quad \frac{\partial\varphi}{\partial y}=\frac{x}{r^2},
+   \qquad \bm H=\begin{pmatrix}x/r&y/r\\-y/r^2&x/r^2\end{pmatrix}. \]
+For a target at $(30,40)$\,m ($r=50$\,m), $\bm H=\begin{pmatrix}0.6&0.8\\-0.016&0.012\end{pmatrix}$.
+The second row is small: at large range, one metre of lateral offset causes only a small change in
+angle.
+\end{beispiel}
+
+\section{Problems of the EKF}
+
+\begin{itemize}
+\item The linearization is only good if the system is approximately linear within the region of
+  uncertainty. With large uncertainty or strong curvature (Figure~\ref{fig:ut}), mean and
+  covariance are off.
+\item The Jacobian must exist: no jumps, no quantization, no singularities (for the radar, e.g.\
+  $r=0$). Deriving it by hand is error-prone.
+\item $\Pm$ and $\bm K$ now depend on the estimate. An estimation error distorts the linearization,
+  which increases the error: the filter can diverge.
+\item The covariance is often underestimated; the filter becomes ``overconfident''. A remedy is
+  additional stabilizing process noise.
+\end{itemize}
+There is also a second-order EKF that includes the Hessian, at the cost of effort and derivation.
+
+% =====================================================================
+\chapter{The Unscented Kalman Filter}\index{unscented kalman filter@unscented Kalman filter}
+% =====================================================================
+
+The unscented Kalman filter (UKF) takes the opposite approach: instead of the function, it
+approximates the distribution. A few deterministically chosen points (sigma points) are sent
+exactly through the nonlinearity; mean and covariance are recomputed from the image points. The
+idea behind it: it is easier to approximate a distribution than an arbitrary function.
+
+\section{The unscented transformation}\index{unscented transform}
+
+Let $\x$ have mean $\bar\x$ and covariance $\bm\Sigma_x$ in $n_x$ dimensions. One chooses $2n_x+1$
+sigma points:
+\[ \x^{(0)}=\bar\x,\qquad \x^{(i)}=\bar\x\pm\Big(\sqrt{(n_x+\lambda)\bm\Sigma_x}\Big)_i,\qquad \lambda=\alpha^2(n_x+\kappa)-n_x, \]
+where $(\cdot)_i$ is the $i$-th column of a matrix square root $\bm S$ with $\bm S\bm S^\top=(n_x+\lambda)\bm\Sigma_x$. The points thus lie
+in pairs symmetrically about the mean. With the square root from the eigendecomposition they lie on the
+principal axes of the covariance ellipse; with the Cholesky decomposition, which is mostly used in practice,
+they point in other directions but reproduce mean and covariance just as exactly. The weights are
+\[ W_m^{(0)}=\frac{\lambda}{n_x+\lambda},\qquad W_c^{(0)}=\frac{\lambda}{n_x+\lambda}+(1-\alpha^2+\beta),\qquad W_m^{(i)}=W_c^{(i)}=\frac{1}{2(n_x+\lambda)}. \]
+$W_m$ is used for the mean, $W_c$ for the covariance. The parameters:
+\begin{itemize}
+\item $\alpha\in(0,1]$ controls the spread of the points around the mean (typically $0.001$ to $1$),
+\item $\kappa\ge0$ is a second scaling parameter (typically $0$ to $2$),
+\item $\beta$ incorporates prior knowledge about the kurtosis. For Gaussians, $\beta=2$ is
+  optimal if $\alpha$ is small; with $\alpha=1$ and $\kappa=3-n_x$ the best value is $\beta=0$.
+\end{itemize}
+
+The transformation itself is simple: map each point, $\bm y^{(i)}=\bm g(\x^{(i)})$, and take the
+weighted average:
+\[ \bar{\bm y}=\sum_iW_m^{(i)}\bm y^{(i)},\qquad \bm\Sigma_y=\sum_iW_c^{(i)}(\bm y^{(i)}-\bar{\bm y})(\bm y^{(i)}-\bar{\bm y})^\top. \]
+
+\begin{beispiel}[Polar to Cartesian]
+A sensor measures range $r=1\pm0.02$ and angle $\theta=90^\circ\pm15^\circ$ (each $1\sigma$).
+Figure~\ref{fig:ut} compares the exact distribution (Monte Carlo with 200\,000 points) with EKF
+linearization and the unscented transformation ($n_x=2$, $\alpha=1$, $\beta=0$, $\kappa=1$, i.e.\
+$\lambda=\wUtLam$). The true distribution is banana-shaped; its mean lies at $y=\wUtMCmy$, not at 1:
+because the angle scatters, the points are on average slightly closer to the sensor. The
+linearization misses this ($y=\wUtEKFmy$); the UT hits it ($y=\wUtUKFmy$), as well as the extent in
+the $y$ direction to within a few percent. With $\beta=2$ the ellipse would be almost 40\,\% too large in
+the $y$ direction here.
+\end{beispiel}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,clip mode=individual,width=12.5cm,height=7.4cm,xlabel={$x$},ylabel={$y$},xmin=-0.8,xmax=0.8,ymin=0.74,ymax=1.08,
+    legende oben=3]
+  \addplot[only marks,mark=*,mark size=0.6pt,gray!50] table[x=x,y=y]{daten/ut_punkte.dat};
+  \addlegendentry{sample}
+  \addplot[black,line width=1.3pt] table[x=x,y=y]{daten/ut_ell_mc.dat};
+  \addlegendentry{exact (MC)}
+  \addplot[rot,dashed,line width=1.3pt] table[x=x,y=y]{daten/ut_ell_ekf.dat};
+  \addlegendentry{linearization (EKF)}
+  \addplot[akzent,line width=1.3pt] table[x=x,y=y]{daten/ut_ell_ukf.dat};
+  \addlegendentry{unscented (UKF)}
+  \addplot[only marks,mark=diamond*,mark size=3pt,akzent] table[x=x,y=y]{daten/ut_sigma.dat};
+  \addlegendentry{sigma points}
+\end{axis}
+\end{tikzpicture}
+\caption{$2\sigma$ ellipses after the transformation from polar to Cartesian coordinates. The
+linearization misses both mean and shape; the unscented transformation matches the exact moments
+well.}
+\label{fig:ut}
+\end{figure}
+
+\section{The algorithm}
+
+\begin{algorithmus}{Unscented Kalman filter}
+\begin{enumerate}[leftmargin=1.5em]
+\item Form sigma points from $\hat\x_{k-1|k-1}$, $\Pm_{k-1|k-1}$ and send them through the process
+  model: $\x_k^{(i)}=\bm f(\x_{k-1}^{(i)})$.
+\item Prediction: $\hat\x_{k|k-1}=\sum W_m^{(i)}\x_k^{(i)}$, \quad
+  $\Pm_{k|k-1}=\bm Q_k+\sum W_c^{(i)}(\x_k^{(i)}-\hat\x_{k|k-1})(\cdots)^\top$.
+\item Form new sigma points from $\hat\x_{k|k-1}$, $\Pm_{k|k-1}$ and send them through the
+  measurement model: $\z_k^{(i)}=\bm h(\x_k^{(i)})$.
+\item $\hat\z_k=\sum W_m^{(i)}\z_k^{(i)}$, \quad $\bm S_k=\bm R_k+\sum W_c^{(i)}(\z_k^{(i)}-\hat\z_k)(\cdots)^\top$,\\
+  cross-covariance $\bm\Psi_k=\sum W_c^{(i)}(\x_k^{(i)}-\hat\x_{k|k-1})(\z_k^{(i)}-\hat\z_k)^\top$.
+\item Update: $\bm K_k=\bm\Psi_k\bm S_k^{-1}$, \quad $\hat\x_{k|k}=\hat\x_{k|k-1}+\bm K_k(\z_k-\hat\z_k)$, \quad $\Pm_{k|k}=\Pm_{k|k-1}-\bm K_k\bm\Psi_k^\top$.
+\end{enumerate}
+\end{algorithmus}
+
+The cross-covariance $\bm\Psi_k$ replaces the product $\Pm\bm H^\top$ of the linear filter; a
+Jacobian is not needed anywhere.
+
+\section{EKF and UKF compared}
+
+Both filters have similar computational cost. The UKF is accurate up to the second order of the
+Taylor series (the EKF only to first order), needs no derivatives and also works for discontinuous
+functions. Related methods are the central difference Kalman filter (with only one parameter $c$),
+the cubature Kalman filter and the Gauss-Hermite Kalman filter, which approximate the integrals with
+other quadrature rules.
+
+% =====================================================================
+\chapter{The Particle Filter}\index{particle filter}
+% =====================================================================
+
+Kalman filters of all kinds force the distribution into the shape of a Gaussian bell. If it is multimodal, for
+example because a drone does not know above which of two identical-looking valleys it is flying, they
+fail. The particle filter represents the density by a cloud of weighted samples and can thus
+represent arbitrary distributions.
+
+\section{Monte Carlo representation}
+
+A density is approximated by $N$ particles $\x^{(i)}$ with weights $W^{(i)}$:
+\[ \hat p(\x)=\sum_{i=1}^NW^{(i)}\delta(\x-\x^{(i)}),\qquad \E(g(\x))\approx\sum_iW^{(i)}g(\x^{(i)}). \]
+Where many or heavy particles lie, the density is large. Expectations become weighted sums; with
+$N\to\infty$ they become exact.
+
+\section{Importance sampling}\index{importance sampling}
+
+One usually cannot sample directly from the target density $p$ (the posterior). One therefore
+samples from a \textbf{proposal density}\index{proposal density} $q$ from which it is possible and corrects the error by
+weights: the unnormalized weight is $w=l/q$, where $l$ is the (unnormalized) target density.
+Afterwards one normalizes:
+\[ W^{(i)}=\frac{w^{(i)}}{\sum_jw^{(j)}}. \]
+Particles in regions that $q$ overemphasizes receive small weights, underemphasized ones large
+weights. The support of $q$ must cover that of $p$, and the closer $q$ is to $p$, the more uniform
+the weights and the better the estimate.
+
+\section{SIS and degeneracy}\index{sequential importance sampling}
+
+In \textbf{sequential importance sampling}\index{sequential importance sampling} (SIS), the proposal density is factorized over time.
+Each particle is moved on with the motion model, and its weight is multiplied recursively by a
+factor $\alpha_k$ (for the usual choice, the likelihood of the measurement): $w_k=w_{k-1}\alpha_k$.
+
+This has a serious drawback: \textbf{degeneracy}\index{degeneracy}. After a few steps a single particle carries almost
+all the weight; all others are practically useless and waste computing time. A measure for this is
+the effective number of particles
+\[ N_{\mathrm{eff}}\approx\frac{1}{\sum_i(W^{(i)})^2}, \]
+which is $N$ for equal weights and 1 for complete degeneracy.
+
+\section{Resampling}\label{sec:resampling}\index{resampling}
+
+The remedy is \textbf{resampling}\index{resampling}: one draws $N$ new particles with replacement from the old set,
+each with probability equal to its weight, and then sets all weights to $1/N$. Improbable particles
+disappear, heavy ones are multiplied. Methods:
+\begin{itemize}
+\item \textbf{Multinomial:}\index{multinomial@Multinomial} form the cumulative weights (CDF), draw $u_j\sim\mathcal U(0,1)$ and
+  choose the first $i$ with $\mathrm{CDF}(i)>u_j$ (Figure~\ref{fig:resampling}).
+\item \textbf{Systematic}\index{systematic@Systematic} (low variance): only one random number $u\sim\mathcal U(0,1/N)$ and then
+  equidistant $u_j=u+(j-1)/N$. Faster and with less random noise.
+\item \textbf{KLD resampling:}\index{kld resampling@KLD resampling} adapts the number of particles to the complexity of the
+  distribution.
+\end{itemize}
+Resampling costs diversity. It is therefore usually triggered only when $N_{\mathrm{eff}}\ll N$,
+e.g.\ $N_{\mathrm{eff}}<N/2$.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[xscale=1.15]
+  \foreach \w/\c [count=\i] in {0.05/0.05,0.30/0.35,0.10/0.45,0.40/0.85,0.15/1.0} {
+    \pgfmathsetmacro{\a}{\c-\w}
+    \fill[haupt!\fpeval{20+60*\w}] (\a*10,0) rectangle (\c*10,0.7);
+    \draw[white,line width=1pt] (\c*10,0) -- (\c*10,0.7);
+    \node[font=\scriptsize] at ({(\a+\c)*5},0.35) {$\x^{(\i)}$};
+  }
+  \draw[haupt,line width=0.8pt] (0,0) rectangle (10,0.7);
+  \foreach \u in {0.9,2.9,4.9,6.9,8.9}
+    \draw[akzent,line width=1.1pt,-{Stealth}] (\u,1.35) -- (\u,0.75);
+  \node[akzent!80!black,font=\scriptsize,anchor=west] at (10.1,1.15) {$u_j$ (systematic)};
+  \draw (0,-0.1) -- (0,-0.2) node[below,font=\scriptsize] {0};
+  \draw (10,-0.1) -- (10,-0.2) node[below,font=\scriptsize] {1};
+  \node[font=\scriptsize,anchor=west] at (10.1,0.35) {cumulative weights};
+\end{tikzpicture}
+\caption{Resampling via the cumulative weights. Each arrow selects the particle in whose segment it
+falls. Here $\x^{(2)}$ and $\x^{(4)}$ are each drawn twice, $\x^{(5)}$ once; $\x^{(1)}$ and
+$\x^{(3)}$ disappear.}
+\label{fig:resampling}
+\end{figure}
+
+\section{SIR and bootstrap filters}\index{sir filter@SIR filter}
+
+The \textbf{SIR filter}\index{sir filter@SIR filter} (sampling importance resampling) resamples after every update and uses the
+motion model as the proposal density:
+
+\begin{algorithmus}{SIR particle filter, one time step}
+\begin{enumerate}[leftmargin=1.5em]
+\item For each particle draw: $\x_k^{(n)}\sim p(\x_k\mid\x_{k-1}^{(n)})$.
+\item Weight with the likelihood: $w^{(n)}\propto p(\z_k\mid\x_k^{(n)})$, for Gaussian noise
+  $\N(\z_k;\bm h(\x_k^{(n)}),\bm R)$.
+\item Normalize the weights.
+\item Resample.
+\item Estimate: $\hat\x=\frac1N\sum_n\x^{(n)}$.
+\end{enumerate}
+\end{algorithmus}
+
+In the \textbf{bootstrap filter}\index{bootstrap filter}, resampling comes at the beginning of the loop; the weights are
+propagated recursively, $w_k=w_{k-1}\,p(\z_k\mid\x_k)$, and the estimate is the weighted mean
+$\hat\x=\sum_nw^{(n)}\x^{(n)}$.
+
+\begin{beispiel}[A classical nonlinear test case]
+\[ x_k=\frac{x_{k-1}}2+\frac{25x_{k-1}}{1+x_{k-1}^2}+8\cos(1.2k)+v_k,\qquad z_k=\frac{x_k^2}{20}+w_k, \]
+with $\Var(v)=10$, $\Var(w)=1$. The measurement contains $x^2$: it reveals the magnitude but not the
+sign. The posterior is therefore often bimodal, and every Kalman filter fails.
+Figure~\ref{fig:pf} shows an SIR filter with $N=500$ particles. Where the sign is unclear, the
+90\,\% band of the particles spans both possibilities, and the estimate can lie on the wrong side.
+Without resampling (SIS), $N_{\mathrm{eff}}$ drops to 1 after a few steps.
+\end{beispiel}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,width=0.97\linewidth,height=5.4cm,xlabel={$k$},ylabel={$x_k$},xmin=1,xmax=50,
+    legende oben=3,ymin=-30,ymax=38]
+  \addplot[name path=ob,draw=none,forget plot] table[x=k,y=hi]{daten/pf.dat};
+  \addplot[name path=un,draw=none,forget plot] table[x=k,y=lo]{daten/pf.dat};
+  \addplot[akzent!18] fill between[of=ob and un];
+  \addlegendentry{particles 5--95\,\%}
+  \addplot[black,dashed,line width=0.9pt,mark=*,mark size=1pt] table[x=k,y=x]{daten/pf.dat};
+  \addlegendentry{true}
+  \addplot[akzent,line width=1.2pt] table[x=k,y=est]{daten/pf.dat};
+  \addlegendentry{SIR estimate}
+\end{axis}
+\end{tikzpicture}\\[3pt]
+\begin{tikzpicture}
+\begin{axis}[buch,width=0.97\linewidth,height=4cm,xlabel={$k$},ylabel={$N_{\mathrm{eff}}$},xmin=1,xmax=50,ymode=log,
+    ymin=0.8,ymax=600,legende oben=2]
+  \addplot[haupt,line width=1.1pt] table[x=k,y=neffsir]{daten/pf.dat};
+  \addlegendentry{SIR (before resampling)}
+  \addplot[rot,line width=1.1pt] table[x=k,y=neffsis]{daten/pf.dat};
+  \addlegendentry{SIS (without resampling)}
+\end{axis}
+\end{tikzpicture}
+\caption{Particle filter on the nonlinear test case. Top: estimate and particle band; bottom: the
+effective number of particles. Without resampling the filter degenerates immediately.}
+\label{fig:pf}
+\end{figure}
+
+\section{Particle filter and Kalman filter}
+
+The particle filter works for arbitrary distributions and nonlinearities and needs little prior
+knowledge of the initial state: the particles are simply spread over the entire plausible region.
+In return it is computationally intensive; the required number of particles grows quickly with the
+dimension of the state. (``A good Monte Carlo is a dead Monte Carlo'': where an analytical solution
+exists, it is preferable.) In practice the particle filter therefore often serves as a reference in
+simulations against which faster filters are measured.
+
+% =====================================================================
+\chapter{Evaluating Estimators}\label{kap:bewertung}
+% =====================================================================
+
+A filter delivers not only an estimate but also a covariance stating how good the estimate
+supposedly is. Whether this claim is justified is a question of \textbf{consistency}\index{consistency}. A filter whose
+$\Pm$ is too small is \emph{optimistic} (overconfident): it trusts itself too much and ignores new
+measurements. A $\Pm$ that is too large is \emph{pessimistic}. Both can be checked with $\chi^2$
+tests.
+
+\section{NEES and ANEES}\index{nees@NEES}
+
+If the true state $\x_k$ is known (in a simulation), one forms the \textbf{normalized estimation
+error squared}
+\[ \epsilon_k^2=(\hat\x_{k|k}-\x_k)^\top\Pm_{k|k}^{-1}(\hat\x_{k|k}-\x_k). \]
+If the filter is consistent, $\epsilon_k^2\sim\chi^2_{n_x}$ with mean $n_x$. If it is clearly
+larger, the filter is optimistic ($\Pm$ too small); clearly smaller means pessimistic.
+
+A single run scatters strongly. One therefore averages over $M$ Monte Carlo runs and normalizes by
+the dimension (\textbf{ANEES}\index{anees@ANEES}):
+\[ \bar\epsilon_k^2=\frac{1}{n_xM}\sum_{i=1}^M\epsilon_{k,i}^2\approx1. \]
+$n_xM\bar\epsilon^2_k$ is $\chi^2_{n_xM}$ distributed. The confidence bounds follow from the
+Wilson-Hilferty approximation:
+\[ \Big(1-\frac{2}{9n_xM}\pm z_\alpha\sqrt{\frac{2}{9n_xM}}\Big)^3,\qquad z_{95\%}=1.96. \]
+For $n_x=2$ and $M=100$ this gives the interval $[\wAneesUn,\ \wAneesOb]$.
+
+\begin{beispiel}[Consistency test of the CV filter]
+The filter from Figure~\ref{fig:kf} was run 100 times with the correct $\bm Q$, with $\bm Q/25$
+(optimistic) and with $25\bm Q$ (pessimistic).
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,width=0.97\linewidth,height=5.2cm,xlabel={$k$},ylabel={ANEES},xmin=1,xmax=49,ymode=log,
+    ymin=0.2,ymax=30,legende oben=3,ytick={0.25,0.5,1,2,5,10,20},yticklabels={0.25,0.5,1,2,5,10,20}]
+  \addplot[gray!40,fill=gray!15,draw=none,forget plot] coordinates {(1,\wAneesUn)(49,\wAneesUn)(49,\wAneesOb)(1,\wAneesOb)} -- cycle;
+  \addplot[gruen,line width=1.1pt] table[x=k,y=ok]{daten/anees.dat};
+  \addlegendentry{$\bm Q$ correct}
+  \addplot[rot,line width=1.1pt] table[x=k,y=opt]{daten/anees.dat};
+  \addlegendentry{$\bm Q/25$: optimistic}
+  \addplot[tuerkis,line width=1.1pt] table[x=k,y=pess]{daten/anees.dat};
+  \addlegendentry{$25\bm Q$: pessimistic}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+The correctly tuned filter stays within the grey 95\,\% band. The optimistic one lies an order of
+magnitude above, the pessimistic one below. The drawback of the measure is visible: optimism is
+penalized much more heavily than pessimism.
+\end{beispiel}
+
+\section{NIS}\index{nis@NIS}
+
+In operation the true state is unknown. The innovation $\z_k-\hat\z_{k|k-1}$, however, is
+measurable, and the filter provides its covariance $\bm S_k$. The \textbf{normalized innovation
+squared}
+\[ \epsilon_{\nu,k}^2=(\z_k-\hat\z_{k|k-1})^\top\bm S_k^{-1}(\z_k-\hat\z_{k|k-1})\sim\chi^2_{n_z} \]
+has mean $n_z$ for a consistent filter. Deviations indicate a wrongly chosen $\bm R$ or $\bm Q$.
+Because the NIS is available online, it can be used to switch adaptively between process noise
+levels: if it rises, the object is probably manoeuvring, and the filter increases $\bm Q$.
+
+\section{The Cramér-Rao bound}\index{Cramer-Rao bound@Cramér-Rao bound}
+
+How good can an estimator be at all? The Cramér-Rao bound gives a lower limit for the error
+covariance of every unbiased estimator. For state estimation one uses the \textbf{posterior
+Cramér-Rao bound}:
+\[ \E\big((\hat\x-\x)(\hat\x-\x)^\top\big)\ge\bm J^{-1},\qquad \bm J=-\E\big(\nabla_x\nabla_x^\top\ln\Lambda(\x)\big). \]
+$\bm J$ is the Fisher information: the more strongly the log-likelihood is curved, the more the
+measurement reveals, and the smaller the bound. For dynamic systems there is a recursion,
+\[ \bm J_k=\bm W_k-\bm V_k^\top(\bm U_k+\bm J_{k-1})^{-1}\bm V_k. \]
+\begin{itemize}
+\item Scalar with $n$ measurements of variance $\sigma^2$: bound $\sigma^2/n$. The mean attains it.
+\item Linear Gaussian: $\bm U=\bm F^\top\bm Q^{-1}\bm F$, $\bm V=-\bm F^\top\bm Q^{-1}$,
+  $\bm W=\bm H^\top\bm R^{-1}\bm H+\bm Q^{-1}$. Substituting gives $\bm J_k=\Pm_{k|k}^{-1}$. The
+  Kalman filter attains the bound and is therefore optimal.
+\end{itemize}
+For nonlinear problems one compares the errors of EKF, UKF or PF with the bound to see how much
+improvement is possible at all.
+
+% =====================================================================
+\chapter{Multi-Object Tracking}\label{kap:mot}\index{multi-object tracking}
+% =====================================================================
+
+So far every measurement came from exactly the one object we were tracking. The radar of
+the search drone, however, often sees the missing drone, several birds and spurious echoes at the same time. Four
+new problems then arise:
+\begin{itemize}
+\item the number of objects is unknown and changes,
+\item it is unknown which measurement comes from which object (association),
+\item there are false alarms (clutter),
+\item objects are not detected in every scan.
+\end{itemize}
+There are two approaches: random finite sets treat all objects in a single filter over sets of
+states. Widespread in practice is the second: a separate filter per object plus a track management
+that creates, confirms and deletes tracks.
+
+\section{Structure of a tracker}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=0.55cm]
+  \node[block,minimum width=24mm] (sens) {Sensors /\\preprocessing};
+  \node[block,right=of sens,minimum width=24mm,fill=akzent!10,draw=akzent] (ass) {Data\\association};
+  \node[block,right=of ass,minimum width=24mm] (filt) {State\\filter};
+  \node[block,right=of filt,minimum width=24mm] (man) {Track\\management};
+  \node[block,below=1.1cm of filt,minimum width=24mm,fill=gruen!10,draw=gruen] (liste) {Track list};
+  \draw[pfeil] (sens) -- (ass);
+  \draw[pfeil] (ass) -- (filt);
+  \draw[pfeil] (filt) -- (man);
+  \draw[pfeil] (man) |- (liste);
+  \draw[pfeil] (liste) -| node[pos=0.75,left,font=\scriptsize] {prediction, gates} (ass);
+\end{tikzpicture}
+\caption{Structure of a multi-object tracker. The track list provides the predictions against
+which new measurements are associated.}
+\label{fig:tracker}
+\end{figure}
+
+For association there are methods of increasing complexity: nearest neighbour (NN) and global
+nearest neighbour (GNN), probabilistic data association (PDA), multiple hypothesis tracking (MHT)
+and multi-frame assignment (MFA). For track management the sequential probability ratio test (SPRT)
+or integrated PDA (IPDA) are used.
+
+\paragraph{Standard assumptions.} Each object generates at most one detection per time step; it is
+detected with constant probability $P_D$; false alarms are spatially uniformly distributed and occur
+at a constant rate $P_{FA}$.
+
+\section{Distance measures}
+
+Deciding whether a measurement fits a track requires a distance between the measurement $\z$ and
+the predicted measurement $\hat\z$.
+\begin{itemize}
+\item The \textbf{$p$-distance} $d=\big(\sum_j|z_j-\hat z_j|^p\big)^{1/p}$ ($p=1$ sum of absolute
+  values, $p=2$ Euclidean) is only meaningful for equal units and ignores the uncertainties.
+\item The \textbf{Mahalanobis distance}\index{mahalanobis distance@Mahalanobis distance} $d^2=(\z-\hat\z)^\top\bm S^{-1}(\z-\hat\z)$ measures the
+  distance in multiples of the innovation covariance. It accounts for correlations and different
+  units and is $\chi^2_{n_z}$ distributed for a correct assignment.
+\end{itemize}
+
+\section{Gating}\label{sec:gating}\index{gating}
+
+Before the actual, more expensive assignment, a \textbf{gate}\index{gate} sorts out obviously unsuitable measurements. Gates
+can be rectangular, ellipsoidal (via $\bm S$) or adapted to manoeuvres. The ellipsoidal gate accepts
+a measurement if
+\[ d^2\le G, \]
+where $G$ is a quantile of the $\chi^2_{n_z}$ distribution, e.g.\ $G=5.99$ for $n_z=2$ and 95\,\%
+(Figure~\ref{fig:chi2}). The correct measurement then falls into the gate with 95\,\% probability.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.05]
+  \draw[haupt,line width=1pt,fill=haupt!8,rotate around={25:(0,0)}] (0,0) ellipse (2.0 and 1.1);
+  \draw[akzent,line width=1pt,fill=akzent!8,fill opacity=0.7,rotate around={-15:(3.0,0.4)}] (3.0,0.4) ellipse (1.6 and 0.9);
+  \fill[haupt] (0,0) circle (2pt) node[below=2pt,font=\scriptsize] {$\hat\z_1$};
+  \fill[akzent] (3.0,0.4) circle (2pt) node[below=2pt,font=\scriptsize] {$\hat\z_2$};
+  \foreach \p/\n in {{(0.8,0.6)}/a,{(1.75,0.55)}/b,{(-1.2,-0.3)}/c,{(3.9,0.5)}/d,{(-0.5,1.7)}/e,{(5.0,-0.8)}/f} {
+    \draw[line width=1pt] \p ++(-0.09,-0.09) -- ++(0.18,0.18) ++(-0.18,0) -- ++(0.18,-0.18);
+  }
+  \node[font=\scriptsize] at (0.95,0.85) {$\z_1$};
+  \node[font=\scriptsize] at (1.85,0.85) {$\z_2$};
+  \node[font=\scriptsize] at (-1.25,-0.6) {$\z_3$};
+  \node[font=\scriptsize] at (4.05,0.8) {$\z_4$};
+  \node[font=\scriptsize] at (-0.5,2.0) {$\z_5$};
+  \node[font=\scriptsize] at (5.1,-0.5) {$\z_6$};
+  \node[haupt,font=\small] at (-1.6,1.25) {gate 1};
+  \node[akzent!80!black,font=\small] at (4.4,1.35) {gate 2};
+\end{tikzpicture}
+\caption{Two tracks with ellipsoidal gates. $\z_5$ and $\z_6$ lie in no gate (candidates for new
+tracks or clutter); $\z_2$ lies in both: only the assignment decides.}
+\label{fig:gates}
+\end{figure}
+
+\section{Assignment methods}
+
+\paragraph{Nearest neighbour (NN).} For each track, the measurement in the gate with the smallest
+$d^2$ is chosen (alternatively the one with the highest signal amplitude). This minimizes the cost
+for each track individually but can assign one measurement to several tracks. In
+Figure~\ref{fig:gates}, both tracks could claim $\z_2$.
+
+\paragraph{Global nearest neighbour (GNN).} Minimizes the total cost of all assignments, with each
+measurement assigned to at most one track. The cost within the gate is
+\[ d_{G,ij}=d_{ij}^2+\ln|\bm S_j|. \]
+The additional term favours, at similar distance, tracks with small uncertainty, i.e.\ stable,
+long-confirmed tracks. The assignment problem is solved by the Munkres method (Hungarian method,
+$O(n^3)$, optimal), the auction algorithm ($O(n^2\log n)$) or the JVC algorithm.
+
+\paragraph{Auction algorithm.} The tracks are auctioned as goods, and the measurements bid. Given is
+a profit matrix $a_{ij}$ (e.g.\ $B-d_{G,ij}$ with a large constant $B$); all prices $P_j$ start at 0.
+
+\begin{algorithmus}{Auction algorithm}
+\begin{enumerate}[leftmargin=1.5em]
+\item Choose a measurement $i$ that is not yet assigned.
+\item Determine the best track for it: $j_i=\arg\max_j(a_{ij}-P_j)$.
+\item Assign $i$ to track $j_i$; its previous measurement becomes free again.
+\item Raise the price: $P_{j_i}\leftarrow P_{j_i}+\gamma+\varepsilon$, where $\gamma$ is the
+  difference between the best and second-best net benefit.
+\item Repeat until all measurements are assigned.
+\end{enumerate}
+\end{algorithmus}
+
+$\varepsilon>0$ prevents two measurements from bidding endlessly for the same track. The result
+deviates from the optimum by at most about $n\varepsilon$; for integer $a_{ij}$ it is optimal with
+$\varepsilon<1/n$.
+
+\begin{beispiel}[Auction with three measurements]
+Profit matrix ($\varepsilon=0.1$):
+\begin{center}
+\begin{tabular}{@{}c|ccc@{}}
+\toprule
+& $T_1$ & $T_2$ & $T_3$\\\midrule
+$z_1$ & 10 & 6 & 2\\
+$z_2$ & 9 & 3 & 1\\
+$z_3$ & 2 & 5 & 4\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{enumerate}[leftmargin=1.5em]
+\item $z_1$: benefit $(10,6,2)$, best $T_1$, $\gamma=4$. $P_1=4.1$, $z_1\to T_1$.
+\item $z_2$: benefit $(4.9,3,1)$, best $T_1$, $\gamma=1.9$. $P_1=6.1$, $z_2\to T_1$; $z_1$ becomes free.
+\item $z_3$: benefit $(-4.1,5,4)$, best $T_2$, $\gamma=1$. $P_2=1.1$, $z_3\to T_2$.
+\item $z_1$: benefit $(3.9,4.9,2)$, best $T_2$, $\gamma=1$. $P_2=2.2$, $z_1\to T_2$; $z_3$ becomes free.
+\item $z_3$: benefit $(-4.1,2.8,4)$, best $T_3$, $\gamma=1.2$. $P_3=1.3$, $z_3\to T_3$.
+\end{enumerate}
+Result: $z_1\to T_2$, $z_2\to T_1$, $z_3\to T_3$ with total profit $6+9+4=19$. This is the optimum;
+the greedy choice $z_1\to T_1$ would have reached at most $10+3+4=17$.
+\end{beispiel}
+
+\section{Track management with the SPRT}\label{sec:sprt}\index{sprt@SPRT}
+
+A new track arises from a single measurement that fits no gate. Only over several scans does it become apparent whether a real object or just a
+false alarm lies behind it. The \textbf{sequential
+probability ratio test} (SPRT, after Wald) decides between
+\[ H_1:\ \text{object exists},\qquad H_0:\ \text{false alarms only}. \]
+It is based on Bayes' theorem in odds form from Chapter~\ref{kap:wkeit}:
+\[ LR(k)=\frac{p(H_1\mid\bm Z^k)}{p(H_0\mid\bm Z^k)}=\frac{P_0(H_1)}{P_0(H_0)}\prod_{l=1}^k\lambda(l)=LR_0\prod_lLR_K(l)\,LR_S(l). \]
+Each scan multiplies the odds by its likelihood ratio, which splits into a kinematic part $LR_K$
+(does the position fit?) and a signal part $LR_S$ (does the amplitude fit?).
+
+\paragraph{Decision.} Two thresholds $A<B$ are set:
+\begin{itemize}
+\item $LR<A$: accept $H_0$, delete the track,
+\item $LR>B$: accept $H_1$, confirm the track,
+\item in between: wait for further measurements.
+\end{itemize}
+With the desired error probabilities $P_{10}=P(\text{choose }H_1\mid H_0)$ (false confirmation) and
+$P_{01}=P(\text{choose }H_0\mid H_1)$ (false deletion), Wald gives
+\[ A\approx\frac{P_{01}}{1-P_{10}},\qquad B\approx\frac{1-P_{01}}{P_{10}}. \]
+
+\paragraph{The factors.} The kinematic part compares the density of the measurement under $H_1$
+(Gaussian around the prediction) with that under $H_0$ (uniform in the observation volume $V_C$):
+\[ LR_K=\frac{e^{-d^2/2}/\sqrt{(2\pi)^{n_z}|\bm S|}}{1/V_C}. \]
+The signal part compares the amplitude distributions and the detection probabilities:
+\[ LR_S=\frac{p(a_s\mid Det,H_1)\,P_D}{p(a_s\mid Det,H_0)\,P_{FA}},\qquad\text{without detection: }LR_S=\frac{1-P_D}{1-P_{FA}}. \]
+
+\paragraph{Track score.} Working with the logarithm turns the product into a sum, the \textbf{track
+score} $L(k)=\ln LR(k)=L(k-1)+\Delta L(k)$:
+\[ \Delta L=\begin{cases}\Delta L_K+\Delta L_S,& \text{measurement associated}\\[2pt] \ln\dfrac{1-P_D}{1-P_{FA}},&\text{no measurement,}\end{cases} \]
+\[ \Delta L_K=\ln\frac{V_C}{\sqrt{|\bm S|}}-\frac{n_z}{2}\ln(2\pi)-\frac{d^2}{2},\qquad \Delta L_S=\ln\frac{P_D}{P_{FA}}+\ln\frac{p(a_s\mid Det,H_1)}{p(a_s\mid Det,H_0)}. \]
+A well-fitting measurement (small $d^2$) raises the score; a poorly fitting one or a missed
+detection lowers it.
+
+\paragraph{Detection only.} Without signal information the test simplifies. With the clutter
+density $\lambda_{Cl}=P_{FA}/V_C$ and the new-target density $\beta_{NT}$,
+$LR(1)=\beta_{NT}P_D/\lambda_{Cl}$ and
+\[ \Delta L=\ln\frac{P_D}{\lambda_{Cl}(2\pi)^{n_z/2}\sqrt{|\bm S|}}-\frac{d^2}{2}\ \text{(update)},\qquad \Delta L=\ln(1-P_D)\ \text{(no update)}. \]
+
+\begin{beispiel}[Simulated track scores]
+$P_D=0.9$, $n_z=2$, and let the constant term of the update be $2.0$, so $\Delta L=2-d^2/2$ with a
+detection and $\ln0.1=-2.3$ without. With $P_{10}=0.01$ and $P_{01}=0.05$ the thresholds are
+$\ln A=\wLnA$ and $\ln B=\wLnB$. For a real object $d^2\sim\chi^2_2$, and the score rises on
+average by about 0.7 per scan. A false-alarm track only occasionally finds a random measurement in
+its gate and drops quickly.
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,width=0.97\linewidth,height=5.4cm,xlabel={scan $k$},ylabel={track score $L(k)$},
+    xmin=0,xmax=14,ymin=-6,ymax=8,legende oben=2]
+  \fill[gruen!10] (axis cs:0,\wLnB) rectangle (axis cs:14,8);
+  \fill[rot!8] (axis cs:0,-6) rectangle (axis cs:14,\wLnA);
+  \addplot[gruen,line width=1.1pt,mark=*,mark size=1.2pt] table[x=k,y=L]{daten/sprt_wahr.dat};
+  \addlegendentry{real object}
+  \addplot[rot,line width=1.1pt,mark=*,mark size=1.2pt] table[x=k,y=L]{daten/sprt_falsch.dat};
+  \addlegendentry{false alarm}
+  \node[gruen!70!black,font=\scriptsize,anchor=north east] at (axis cs:13.8,7.8) {confirm ($L>\ln B$)};
+  \node[rot!80!black,font=\scriptsize,anchor=south east] at (axis cs:13.8,-5.8) {delete ($L<\ln A$)};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+\end{beispiel}
+
+\paragraph{Gate size from the score.} A measurement should only be assigned to a track if that is
+more probable than the alternative that it comes from a new source (new object or clutter).
+Equating the update score with the ``no update'' score gives the gate size
+\[ d^2\le G=2\ln\frac{P_D}{(1-P_D)(2\pi)^{n_z/2}\beta\sqrt{|\bm S|}},\qquad \beta=\beta_{NT}+\lambda_{Cl}\approx\lambda_{Cl}, \]
+with the gate volume $V_G=C_{n_z}\sqrt{|\bm S|}\,G^{n_z/2}$, where $C_1=2$, $C_2=\pi$, $C_3=4\pi/3$
+are the volumes of the unit balls. For $n_z=2$ the probability that the correct measurement falls
+into the gate is $P_G=1-e^{-G/2}$.
+
+\begin{beispiel}[Gate size]
+$P_D=0.9$, $n_z=2$, $\lambda_{Cl}=10^{-4}$\,m$^{-2}$, $\sqrt{|\bm S|}=25$\,m$^2$. Then
+\[ G=2\ln\frac{0.9}{0.1\cdot2\pi\cdot10^{-4}\cdot25}=2\ln573\approx12.7,\qquad P_G=1-e^{-6.35}\approx99.8\,\%. \]
+With ten times as much clutter the gate shrinks to $G\approx8.1$ ($P_G\approx98\,\%$): the more
+false alarms, the stricter the assignment must be.
+\end{beispiel}
+
+\section{Metrics of object detection}
+
+Detections reach the tracker not only from the radar but also from the camera: a detector, usually a neural
+network, draws a box around every object it recognizes. How good it is determines $P_D$ and $P_{FA}$ of the
+tracker. The overlap of a
+predicted box $A$ with the true box $B$ is measured by the \textbf{intersection over union}\index{intersection over union}
+\[ \mathrm{IoU}=\frac{|A\cap B|}{|A\cup B|}. \]
+A detection typically counts as a hit (true positive, TP) from $\mathrm{IoU}\ge0.5$. False
+detections are false positives (FP), missed objects false negatives (FN). From these follow
+\[ \text{precision}=\frac{TP}{TP+FP},\qquad\text{recall}=\frac{TP}{TP+FN}. \]
+Precision says how many detections are correct, recall how many objects were found. The mean area
+under the precision-recall curve over all classes is called \textbf{mAP}\index{map@mAP} (mean average precision).
+
+\begin{beispiel}[Precision and recall]
+The test images for the camera of the search drone show 10 drones. The detector delivers 12 boxes, 8 of
+which have $\mathrm{IoU}\ge0.5$ with a drone; the other four enclose birds. So $TP=8$, $FP=4$, $FN=2$: precision $8/12=0.67$, recall
+$8/10=0.8$. Lowering the detection threshold typically raises recall and lowers precision; this is
+the same trade-off as between $P_D$ and $P_{FA}$ for the radar.
+
+\begin{center}
+\begin{tikzpicture}[scale=0.8]
+  \fill[haupt!20] (0,0) rectangle (3,2);
+  \fill[akzent!25] (1.2,0.6) rectangle (4,2.8);
+  \fill[gruen!40] (1.2,0.6) rectangle (3,2);
+  \draw[haupt,line width=1pt] (0,0) rectangle (3,2);
+  \draw[akzent,line width=1pt] (1.2,0.6) rectangle (4,2.8);
+  \node[font=\small] at (0.5,0.3) {$B$};
+  \node[font=\small] at (3.6,2.5) {$A$};
+  \node[font=\scriptsize] at (2.1,1.3) {$A\cap B$};
+\end{tikzpicture}
+\end{center}
+\end{beispiel}

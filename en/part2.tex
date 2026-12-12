@@ -1,0 +1,1248 @@
+% =====================================================================
+\part{Nonlinear Systems}
+% =====================================================================
+
+\chapter{Fundamentals of Nonlinear Systems}\label{kap:nlgrund}
+
+The theory of linear control systems is elegant and complete: transfer functions, poles,
+frequency responses. Real systems, however, are almost never linear. A pendulum has a sine in its
+equation, a motor saturates, a valve has friction and a dead zone, a switched-mode power supply
+switches. For small deviations around an operating point a linear approximation is often
+sufficient; this part of the book is about what to do when it is not.
+
+\begin{einordnung}{2,5}
+Real models are rarely linear. For the search drone, thrust grows with the square of the
+rotor speed, the tilt enters through sine and cosine, and the motors have a maximum power. Moreover, hovering is unstable without a
+controller. This part shows how equilibria and stability can be
+analysed for such models nonetheless, and how to build controllers
+and observers that are robust against model errors and disturbances, so that the action at the end
+of the chain works reliably even when the model is only approximately right.
+\end{einordnung}
+
+\section{What does nonlinear mean?}
+
+We consider systems in state-space form
+\[ \dot{\x}=\bm f(\x,u,t),\qquad \x\in\R^n. \]
+The system is linear if $\bm f(\x,u,t)=\bm A\x+\bm bu$. Then the \textbf{superposition principle}\index{superposition principle}
+holds: the response to a sum of initial values or inputs is the sum of the individual responses,
+and doubling the excitation doubles the response. A system is called nonlinear if the
+superposition principle does not hold. This removes the most important tool of linear theory: the
+solution can no longer be assembled from fundamental solutions, and the behaviour can differ
+qualitatively from that of any linear system.
+
+\section{Typical nonlinear effects}
+
+\paragraph{Multiple equilibria.} A linear system has exactly one equilibrium (the origin) or a
+whole subspace of them. A pendulum, in contrast, has two isolated equilibria: down (stable) and up
+(unstable), repeated periodically; the system $\dot x=\sin x$ even has infinitely many.
+
+\paragraph{Dependence on initial value and amplitude.} Whether a solution decays or diverges can
+depend on where it starts. The system $\dot x=-x+x^2$ converges to 0 for $x_0<1$ and diverges for
+$x_0>1$. ``Stable'' is then no longer a property of the system but of an equilibrium and a region
+around it.
+
+\paragraph{Finite escape time.} Linear systems can grow exponentially but never become infinite in
+finite time. Nonlinear ones can: $\dot x=x^2$ has the solution
+\[ x(t)=\frac{x_0}{1-x_0t}, \]
+which tends to infinity at $t=1/x_0$ for $x_0>0$ (Figure~\ref{fig:escape}).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[halb,xlabel={$t$},ylabel={$x(t)$},ymin=0,ymax=10,xmin=0,xmax=2.2,
+    legend pos=north east,title={\small $\dot x=x^2$}]
+  \addplot[haupt,domain=0:0.9,samples=120] {1/(1-x)};
+  \addlegendentry{$x_0=1$}
+  \addplot[akzent,domain=0:1.9,samples=120] {0.5/(1-0.5*x)};
+  \addlegendentry{$x_0=0.5$}
+  \addplot[gray,dashed,line width=0.6pt] coordinates {(1,0)(1,10)};
+  \addplot[gray,dashed,line width=0.6pt] coordinates {(2,0)(2,10)};
+  \addplot[tuerkis,domain=0:2.2,samples=60] {0.5*exp(x)};
+  \addlegendentry{linear: $\dot x=x$}
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[halb,xlabel={parameter $\mu$},ylabel={equilibria $x_R$},xmin=-1,xmax=1,ymin=-1.1,ymax=1.1,
+    title={\small Pitchfork: $\dot x=\mu x-x^3$}]
+  \addplot[haupt,line width=1.4pt] coordinates {(-1,0)(0,0)};
+  \addplot[haupt,line width=1.4pt,dashed] coordinates {(0,0)(1,0)};
+  \addplot[haupt,line width=1.4pt,domain=0:1,samples=80] {sqrt(x)};
+  \addplot[haupt,line width=1.4pt,domain=0:1,samples=80] {-sqrt(x)};
+  \node[font=\scriptsize,anchor=south] at (axis cs:0.55,0) {unstable};
+  \node[font=\scriptsize,anchor=north west] at (axis cs:0.3,0.5) {stable};
+\end{axis}
+\end{tikzpicture}
+\caption{Left: finite escape time; the nonlinear solutions become infinite at $t=1/x_0$. Right:
+bifurcation; at $\mu=0$ the equilibrium $x_R=0$ loses its stability and two new stable equilibria
+$\pm\sqrt\mu$ appear.}
+\label{fig:escape}
+\end{figure}
+
+\paragraph{Limit cycles.} Nonlinear systems can exhibit isolated, stable sustained oscillations
+whose amplitude does not depend on the initial value. The best-known example is the Van der Pol
+oscillator $\ddot x-\varepsilon(1-x^2)\dot x+x=0$ (Chapter~\ref{kap:grenzzyklen}). Linear systems
+only have sustained oscillations for purely imaginary eigenvalues, and their amplitude depends on
+the initial value.
+
+\paragraph{Bifurcation.} Changing a parameter can change the behaviour qualitatively: equilibria
+appear, disappear or change their stability (Figure~\ref{fig:escape}, right).
+
+\paragraph{Chaos.} Deterministic systems of order three and higher can react so sensitively to the
+initial value that long-term prediction is practically impossible. The double pendulum is the
+standard example.
+
+\section{Existence and uniqueness of solutions}
+
+For linear systems it goes without saying that each initial value has exactly one solution.
+For nonlinear ones this requires an additional condition.
+
+\begin{definition}[Lipschitz continuity]
+$\bm f$ is called locally Lipschitz continuous if around every point there is a neighbourhood and
+a constant $L$ such that there
+\[ \|\bm f(\x)-\bm f(\bm y)\|\le L\|\x-\bm y\|. \]
+If this holds with one $L$ for all $\x,\bm y\in\R^n$, $\bm f$ is called globally Lipschitz.
+\end{definition}
+
+\begin{satz}[Existence and uniqueness]
+If $\bm f$ is locally Lipschitz continuous, then $\dot\x=\bm f(\x)$ has a unique solution locally
+(for a small time interval) for every initial value. If $\bm f$ is globally Lipschitz, the
+solution exists for all $t\ge0$.
+\end{satz}
+
+The Lipschitz condition forbids $\bm f$ from becoming ``infinitely steep''. It is sufficient that
+the partial derivatives $\partial f_i/\partial x_j$ are continuous (local) or bounded (global).
+The example $\dot x=x^2$ is locally but not globally Lipschitz and therefore has a finite escape
+time.
+
+\begin{beispiel}[Non-unique solution]
+$\dot x=\sqrt x$ with $x_0=0$. Clearly, $x(t)\equiv0$ is a solution. But $x(t)=t^2/4$ also
+satisfies $\dot x=t/2=\sqrt{t^2/4}$, and so does every function that stays zero up to an arbitrary
+time $T$ and then continues as $(t-T)^2/4$. The reason: $\sqrt x$ has infinite slope at $x=0$ and is
+not Lipschitz there.
+\end{beispiel}
+
+\section{Equilibria and linearization}\index{equilibrium}
+
+\begin{definition}[Equilibrium]
+$\x_R$ is an equilibrium (rest point) for the constant input $u_R$ if $\bm f(\x_R,u_R)=\bm0$. A
+system starting there stays there for all time.
+\end{definition}
+
+Equilibria are found by solving the (usually nonlinear) system of equations $\bm f=\bm0$. For the
+theory they are shifted to the origin: with $\tilde\x=\x-\x_R$ and $\tilde u=u-u_R$, the new
+system has the equilibrium $\tilde\x=\bm0$. This is why we almost always consider the equilibrium
+$\bm0$ in what follows.
+
+In \textbf{tracking}\index{tracking}, the system is to follow a reference trajectory $\x_d(t)$. One then considers
+the error $\bm e=\x-\x_d$; its equilibrium $\bm e=\bm0$ describes perfect tracking. Because $\x_d$
+depends on time, the error dynamics are generally \emph{non-autonomous} ($\bm f$ depends
+explicitly on $t$).
+
+Near an equilibrium, $\bm f$ can be expanded in a Taylor series and truncated after the linear
+term:
+\begin{equation}
+\dot{\tilde{\x}}=\bm A\tilde{\x}+\bm b\tilde u,\qquad
+\bm A=\left.\frac{\partial\bm f}{\partial\x}\right|_{\x_R,u_R},\qquad
+\bm b=\left.\frac{\partial\bm f}{\partial u}\right|_{\x_R,u_R}.
+\end{equation}
+$\bm A$ is the Jacobian matrix. The linearization describes the behaviour for small deviations;
+Chapter~\ref{kap:lyapunov} shows how far it can be trusted.
+
+\begin{beispiel}[Pendulum]\label{bsp:pendel}
+$\ddot\varphi=-\frac gl\sin\varphi-d\,\dot\varphi$ with $x_1=\varphi$, $x_2=\dot\varphi$:
+$\bm f=\big(x_2,\ -\frac gl\sin x_1-dx_2\big)^\top$. Equilibria: $x_2=0$ and $\sin x_1=0$, i.e.\
+$x_1=0$ (down) and $x_1=\pi$ (up). Jacobian:
+\[ \bm A=\begin{pmatrix}0&1\\-\frac gl\cos x_1&-d\end{pmatrix},\qquad
+\bm A_{\text{down}}=\begin{pmatrix}0&1\\-\frac gl&-d\end{pmatrix},\qquad
+\bm A_{\text{up}}=\begin{pmatrix}0&1\\\frac gl&-d\end{pmatrix}. \]
+Down, $\det\bm A=g/l>0$ and $\spur\bm A=-d<0$: stable. Up, $\det\bm A=-g/l<0$: a saddle point,
+hence unstable.
+\end{beispiel}
+
+\begin{beispiel}[Drone in hover]\label{bsp:drohne}
+We consider the search drone in a vertical plane: position $x$, height $z$, tilt $\theta$ (positive to
+the right), mass $m$, moment of inertia $J$. Together the rotors produce the thrust $F$ along the
+vertical axis of the drone and, through different speeds, the moment $M$.
+
+\begin{center}
+\begin{tikzpicture}[>={Stealth[length=2.4mm]}]
+  \draw[->,haupt!70] (-3.4,-1.3) -- (-2.3,-1.3) node[right,font=\small] {$x$};
+  \draw[->,haupt!70] (-3.4,-1.3) -- (-3.4,-0.2) node[above,font=\small] {$z$};
+  \draw[dashed,gray] (0,0) -- (0,2.1);
+  \begin{scope}[rotate=-25]
+    \draw[haupt,line width=2pt] (-1.5,0) -- (1.5,0);
+    \foreach \s in {-1.5,1.5} {
+      \draw[haupt,line width=1.2pt] (\s,0) -- (\s,0.28);
+      \draw[tuerkis,line width=1.6pt] (\s-0.5,0.28) -- (\s+0.5,0.28);
+    }
+    \draw[pfeil,akzent] (0,0) -- (0,1.9) node[right=2pt,font=\small] {$F$};
+  \end{scope}
+  \draw[pfeil,rot] (0,0) -- (0,-1.25) node[right,font=\small] {$mg$};
+  \draw[->,haupt] (0,1.3) arc[start angle=90,end angle=65,radius=1.3];
+  \node[font=\small] at (0.35,1.6) {$\theta$};
+  \fill[haupt] (0,0) circle (2.2pt);
+\end{tikzpicture}
+\end{center}
+
+\[ m\ddot x=F\sin\theta,\qquad m\ddot z=F\cos\theta-mg,\qquad J\ddot\theta=M. \]
+At the equilibrium the drone hovers: $\theta_R=0$, $F_R=mg$, $M_R=0$, at an arbitrary position
+$(x_R,z_R)$. With $F=mg+\tilde F$ and for small tilt, linearization gives
+\[ \ddot{\tilde x}=g\,\theta,\qquad \ddot{\tilde z}=\frac{\tilde F}{m},\qquad \ddot\theta=\frac MJ. \]
+Height and horizontal motion are decoupled. The height is a double integrator, the horizontal motion a
+chain of four integrators from $M$ to $x$. All six eigenvalues are zero; even a small persistent tilt
+makes the drone drift away faster and faster. If a fast inner controller regulates the tilt, $\theta$
+can be regarded as the input, and a double integrator remains horizontally as well. At
+$\theta=10^\circ$ the error of the approximation is still small: when height is held, the exact
+acceleration is $g\tan\theta=1.73\,\text{m/s}^2$, the linearized one $g\theta=1.71\,\text{m/s}^2$.
+\end{beispiel}
+
+% =====================================================================
+\chapter{The Phase Plane}\index{phase plane}
+% =====================================================================
+
+Second-order systems have a great advantage: a single picture captures their entire behaviour.
+Instead of plotting $x_1(t)$ and $x_2(t)$ separately over time, one draws the curve
+$\big(x_1(t),x_2(t)\big)$ in the \textbf{phase plane}\index{phase plane}. Time becomes the curve parameter, and a
+family of such \textbf{trajectories}\index{trajectories} is called a \textbf{phase portrait}\index{phase portrait}.
+
+\section{Direction field and isoclines}\index{isocline}
+
+At every point of the plane, $\bm f(\x)$ gives the direction and speed with which a trajectory
+continues there; the trajectory is tangent to the vector field. The slope of the trajectory is
+\[ \frac{dx_2}{dx_1}=\frac{\dot x_2}{\dot x_1}=\frac{f_2(x_1,x_2)}{f_1(x_1,x_2)}. \]
+An \textbf{isocline}\index{isocline} is a curve on which this slope is constant. Drawing a few isoclines with
+short strokes of the respective slope allows trajectories to be sketched by hand.
+
+\begin{beispiel}[Isoclines of the undamped oscillator]
+$\dot x_1=x_2$, $\dot x_2=-x_1$: slope $dx_2/dx_1=-x_1/x_2$. The isocline for slope $m$ is
+$x_2=-x_1/m$, a straight line through the origin. The trajectories are perpendicular to these
+lines; they are circles. Indeed, separation of variables gives $x_2\,dx_2=-x_1\,dx_1$, i.e.\
+$x_1^2+x_2^2=\text{const}$.
+\end{beispiel}
+
+\section{Classification of singular points}\index{singular point}
+
+In the phase plane, equilibria are also called singular points, because $\bm f=\bm0$ there and the
+slope becomes undefined. For a linear system $\dot\x=\bm A\x$, the eigenvalues of $\bm A$
+completely determine how the trajectories run around the origin.
+
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Eigenvalues $\lambda_{1,2}$ & Type\\\midrule
+real, both $<0$ / both $>0$ & stable / unstable node\\
+real, opposite signs & saddle point (unstable)\\
+complex conjugate, $\mathrm{Re}<0$ / $\mathrm{Re}>0$ & stable / unstable focus\\
+purely imaginary & centre\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+For real eigenvalues, the trajectories run along the eigenvectors; at a node they approach the
+``slow'' eigendirection, at a saddle they come in along the stable direction and leave along the
+unstable one. Complex eigenvalues produce rotations: the real part determines whether they spiral
+inwards or outwards. Figure~\ref{fig:phasenportraits} shows the four basic types.
+
+\begin{figure}[htbp]
+\centering
+\pgfplotsset{pp/.style={phase,scale only axis,width=7.2cm,height=7.2cm,xmin=-3,xmax=3,ymin=-3,ymax=3,
+  xtick=\empty,ytick=\empty,xlabel={},ylabel={},title style={font=\small}}}
+\begin{tikzpicture}
+\begin{axis}[pp,title={Stable node, $\lambda=-1,-2$}]
+  \addplot[quiver={u=\thisrow{u},v=\thisrow{v}},gray!45,-{Stealth[length=1.3mm]},line width=0.4pt]
+    table[x=x,y=y]{daten/pq_knoten.dat};
+  \addplot[haupt] table[x=x,y=y]{daten/pp_knoten.dat};
+\end{axis}
+\end{tikzpicture}\hspace{8mm}
+\begin{tikzpicture}
+\begin{axis}[pp,title={Saddle point, $\lambda=\pm1.12$}]
+  \addplot[quiver={u=\thisrow{u},v=\thisrow{v}},gray!45,-{Stealth[length=1.3mm]},line width=0.4pt]
+    table[x=x,y=y]{daten/pq_sattel.dat};
+  \addplot[haupt] table[x=x,y=y]{daten/pp_sattel.dat};
+\end{axis}
+\end{tikzpicture}\\[8pt]
+\begin{tikzpicture}
+\begin{axis}[pp,title={Stable focus, $\lambda=-0.3\pm j$}]
+  \addplot[quiver={u=\thisrow{u},v=\thisrow{v}},gray!45,-{Stealth[length=1.3mm]},line width=0.4pt]
+    table[x=x,y=y]{daten/pq_strudel.dat};
+  \addplot[haupt] table[x=x,y=y]{daten/pp_strudel.dat};
+\end{axis}
+\end{tikzpicture}\hspace{8mm}
+\begin{tikzpicture}
+\begin{axis}[pp,title={Centre, $\lambda=\pm j$}]
+  \addplot[quiver={u=\thisrow{u},v=\thisrow{v}},gray!45,-{Stealth[length=1.3mm]},line width=0.4pt]
+    table[x=x,y=y]{daten/pq_zentrum.dat};
+  \addplot[haupt] table[x=x,y=y]{daten/pp_zentrum.dat};
+\end{axis}
+\end{tikzpicture}
+\caption{Phase portraits of the four basic types of linear second-order systems. The grey arrows
+show the (normalized) direction field, the blue curves simulated trajectories.}
+\label{fig:phasenportraits}
+\end{figure}
+
+\paragraph{Trace and determinant.} The eigenvalues of a $2\times2$ matrix are
+\[ \lambda_{1,2}=\tfrac12\Big(\spur\bm A\pm\sqrt{\spur^2\bm A-4\det\bm A}\Big), \]
+with $\lambda_1\lambda_2=\det\bm A$ and $\lambda_1+\lambda_2=\spur\bm A$. The type can be read off
+without computing the eigenvalues (Figure~\ref{fig:spurdet}):
+\begin{itemize}
+\item $\det\bm A<0$: real eigenvalues of opposite sign, hence a saddle.
+\item $\det\bm A>0$ and $\spur\bm A<0$: stable (node or focus).
+\item $\spur^2\bm A-4\det\bm A<0$: complex eigenvalues, hence focus or centre.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.95]
+  \fill[rot!14] (-4,0) rectangle (4,-1.4);
+  \fill[gruen!20] (-4,0) -- plot[domain=-4:0,samples=40] (\x,{\x*\x/4}) -- cycle;
+  \fill[gruen!8] plot[domain=-4:0,samples=40] (\x,{\x*\x/4}) -- (0,4) -- cycle;
+  \fill[rot!5] plot[domain=0:4,samples=40] (\x,{\x*\x/4}) -- (0,4) -- cycle;
+  \fill[rot!10] plot[domain=0:4,samples=40] (\x,{\x*\x/4}) -- (4,0) -- cycle;
+  \draw[-{Stealth},line width=0.8pt] (-4.2,0) -- (4.4,0) node[right] {$\spur\bm A$};
+  \draw[-{Stealth},line width=0.8pt] (0,-1.5) -- (0,4.4) node[above] {$\det\bm A$};
+  \draw[akzent,line width=1.2pt,domain=-4:4,samples=60] plot (\x,{\x*\x/4});
+  \node[akzent!80!black,font=\scriptsize,anchor=west] at (4.05,3.9) {$\spur^2=4\det$};
+  \node[font=\small] at (0,-0.75) {saddle};
+  \node[font=\small,align=center] at (-3.2,0.85) {stable\\node};
+  \node[font=\small,align=center] at (-1.15,2.6) {stable\\focus};
+  \node[font=\small,align=center] at (1.15,2.6) {unstable\\focus};
+  \node[font=\small,align=center] at (3.2,0.85) {unstable\\node};
+  \node[font=\scriptsize,fill=white,inner sep=1pt] at (0.55,3.9) {centre};
+\end{tikzpicture}
+\caption{Type of the singular point in the trace-determinant plane. Below the parabola the
+eigenvalues are real, above it complex. Centres exist only on the positive $\det$ axis.}
+\label{fig:spurdet}
+\end{figure}
+
+\paragraph{Nonlinear systems.} Near an equilibrium, the phase portrait of a nonlinear system looks
+qualitatively like that of its linearization (Hartman-Grobman theorem). The only exception is
+centres: here the nonlinear terms decide whether the circles actually close or slowly spiral
+inwards or outwards. For the pendulum from Example~\ref{bsp:pendel} one sees a focus at the bottom
+and a saddle at the top (Figure~\ref{fig:pendel} in Chapter~\ref{kap:lyapunov}).
+
+\begin{beispiel}[Reaching the target in minimum time]\label{bsp:zeitoptimal}
+The search drone is to fly to a point as quickly as possible and come to rest there. Because its tilt is
+limited, its acceleration is bounded. Normalized, this is the double integrator
+\[ \dot x_1=x_2,\qquad\dot x_2=u,\qquad|u|\le1. \]
+The fastest way is full acceleration followed by full braking, i.e.\ using only $u=\pm1$ (the justification is
+given in Part~VII). For constant $u$, $dx_1/dx_2=x_2/u$ gives
+\[ x_1=\frac{x_2^2}{2u}+\text{const}, \]
+two families of parabolas: opening to the right for $u=+1$ and to the left for $u=-1$. Only two branches
+lead into the origin. Together they form the \textbf{switching curve}\index{switching curve}
+\[ x_1=-\tfrac12x_2|x_2|. \]
+To its right $u=-1$ applies, to its left $u=+1$. When the trajectory reaches the curve, the control switches once, and the state
+follows the curve to the target.
+
+From the start $(2,0)$, first $x_1=2-x_2^2/2$. The intersection with the branch $x_1=x_2^2/2$ lies at
+$x_1=1$, $x_2=-\sqrt2$: braking begins halfway. Each phase takes $\sqrt2$, in total
+$2\sqrt2\approx2.83$.
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[phase,scale only axis,width=8.6cm,height=5.4cm,xmin=-3,xmax=3,ymin=-2.2,ymax=2.2,
+    axis equal image=false,xtick={-2,-1},ytick={-1,1},clip=true]
+  \foreach \c in {-4,-3,-2,-1,1,2} {
+    \addplot[haupt!60,line width=0.6pt,domain=-2.2:2.2,samples=50,variable=\t] ({\c+\t*\t/2},{\t});
+    \addplot[akzent!70,line width=0.6pt,domain=-2.2:2.2,samples=50,variable=\t] ({-\c-\t*\t/2},{\t});
+  }
+  \addplot[gray!70!black,dashed,line width=1.1pt,domain=-2.2:2.2,samples=80,variable=\t] ({-0.5*\t*abs(\t)},{\t});
+  \addplot[rot,line width=1.6pt,domain=-1.4142:0,samples=40,variable=\t] ({2-\t*\t/2},{\t});
+  \addplot[rot,line width=1.6pt,domain=-1.4142:0,samples=40,variable=\t] ({\t*\t/2},{\t});
+  \addplot[only marks,mark=*,mark size=2pt,rot] coordinates {(2,0)(1,-1.4142)};
+  \node[rot,font=\scriptsize,fill=white,inner sep=1pt,anchor=south west] at (axis cs:2.05,0.08) {$(2,0)$};
+  \node[haupt,font=\scriptsize,fill=white,inner sep=1pt] at (axis cs:-2.2,-1.2) {$u=+1$};
+  \node[akzent!80!black,font=\scriptsize,fill=white,inner sep=1pt] at (axis cs:2.2,1.2) {$u=-1$};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+Blue and green: families of parabolas for $u=+1$ and $u=-1$. Dashed: switching curve. Red: path from
+$(2,0)$ to the target.
+\end{beispiel}
+
+\begin{beispiel}[Pneumatic slide with switching valves]
+A slide is moved by a pneumatic cylinder. Two switching valves pressurize either the left or the
+right chamber; there are no intermediate positions. The force is therefore $\pm F$, and the seals
+provide viscous braking. Normalized, the model reads
+\[ \dot x_1=x_2,\qquad \dot x_2=-\delta x_2+a\,u,\qquad u\in\{-1,+1\}, \]
+here with $\delta=0.5$ and $a=1$. For constant $u$, the velocity tends to the final value
+$au/\delta=\pm2$. The trajectories follow from $dx_1/dx_2=x_2/(au-\delta x_2)$ by separation of
+variables:
+\[ x_1=-\frac{x_2}{\delta}-\frac{au}{\delta^2}\ln|au-\delta x_2|+\text{const}. \]
+Because of the friction these are no longer parabolas but curves that approach the lines $x_2=\pm2$ asymptotically (figure
+below, left).
+
+To position at $x_1=0$, a simple controller switches according to the position, $u=-\sign(x_1)$.
+The trajectory is then composed of pieces of both families of curves and swings back and forth
+around the set point: the friction lets the oscillation decay only slowly, and near the target the
+valve switches faster and faster. Switching instead at the inclined line $x_1+0.8x_2=0$, i.e.\
+$u=-\sign(x_1+0.8x_2)$, brakes earlier. The trajectory hits the switching line and then runs
+\emph{along} it into the origin while the valve switches rapidly back and forth. This idea is
+developed into sliding mode control in Chapter~\ref{kap:smc}.
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[phase,scale only axis,width=6.2cm,height=5cm,xmin=-3,xmax=3,ymin=-2.4,ymax=2.4,
+    axis equal image=false,xtick=\empty,ytick=\empty,every axis plot/.append style={line width=0.7pt}]
+  \foreach \c in {-4,-2.5,-1,0.5,2} {
+    \addplot[haupt,domain=-2.3:1.95,samples=60,variable=\t] ({\c+1-2*\t-4*ln(1-0.5*\t)},{\t});
+    \addplot[akzent,domain=-1.95:2.3,samples=60,variable=\t] ({-\c-1-2*\t+4*ln(1+0.5*\t)},{\t});
+  }
+  \addplot[gray,dashed,line width=0.5pt] coordinates {(-3,2)(3,2)};
+  \addplot[gray,dashed,line width=0.5pt] coordinates {(-3,-2)(3,-2)};
+  \node[haupt,font=\scriptsize,fill=white,inner sep=1pt] at (axis cs:-1.9,-1.55) {$u=+1$};
+  \node[akzent!80!black,font=\scriptsize,fill=white,inner sep=1pt] at (axis cs:1.9,1.55) {$u=-1$};
+\end{axis}
+\end{tikzpicture}\hspace{4mm}
+\begin{tikzpicture}
+\begin{axis}[phase,scale only axis,width=6.2cm,height=5cm,xmin=-1,xmax=2.2,ymin=-1.5,ymax=1,
+    axis equal image=false,xtick={1,2},ytick={-1,1},legend style={at={(1.12,1.16)},anchor=north east},
+    legend style={font=\scriptsize}]
+  \addplot[haupt,line width=0.8pt] table[x=x1a,y=x2a]{daten/schlitten.dat};
+  \addlegendentry{$u=-\sign(x_1)$}
+  \addplot[akzent,line width=1.3pt] table[x=x1b,y=x2b]{daten/schlitten.dat};
+  \addlegendentry{$u=-\sign(x_1+0.8x_2)$}
+  \addplot[gray,dashed,line width=0.6pt,domain=-1:2.2] {-x/0.8};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+Left: families of trajectories for both valve positions. Right: start at $x_1=2$ at rest. With
+switching according to the position (blue), the slide oscillates around the target for a long
+time; with an inclined switching line (dashed), it slides straight in after one switch.
+\end{beispiel}
+
+% =====================================================================
+\chapter{Limit Cycles}\label{kap:grenzzyklen}\index{limit cycle}
+% =====================================================================
+
+\begin{definition}[Limit cycle]
+A limit cycle is an \emph{isolated} closed trajectory: in a neighbourhood there is no other closed
+trajectory. It is called
+\begin{itemize}
+\item \textbf{stable}\index{stable} if neighbouring trajectories approach it from inside and outside,
+\item \textbf{semi-stable}\index{semi-stable} if this holds only from one side,
+\item \textbf{unstable}\index{unstable} if they move away from it on both sides.
+\end{itemize}
+\end{definition}
+
+The word ``isolated'' distinguishes limit cycles from the closed orbits of a linear centre, which
+lie densely next to each other. A stable limit cycle is a sustained oscillation with fixed
+amplitude and frequency, independent of the initial value. In oscillators and clock generators this is desirable; as a
+control oscillation caused by friction or actuator saturation it is not.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[phase,scale only axis,width=5.6cm,height=6cm,xmin=-4.2,xmax=4.2,ymin=-4.5,ymax=4.5]
+  \addplot[haupt] table[x=x,y=y]{daten/vdp_phase.dat};
+  \addplot[akzent,line width=1.6pt] table[x=x,y=y]{daten/ea_zyklus.dat};
+\end{axis}
+\end{tikzpicture}\hspace{4mm}
+\begin{tikzpicture}
+\begin{axis}[halb,scale only axis,width=7.2cm,height=6cm,xlabel={$t$},ylabel={$x_1(t)$},xmin=0,xmax=30,ymin=-2.6,ymax=2.6]
+  \addplot[haupt,line width=0.9pt] table[x=t,y=x1]{daten/vdp_zeit.dat};
+  \addplot[gray,dashed,line width=0.5pt] coordinates {(0,2)(30,2)};
+  \addplot[gray,dashed,line width=0.5pt] coordinates {(0,-2)(30,-2)};
+\end{axis}
+\end{tikzpicture}
+\caption{Van der Pol oscillator with $\varepsilon=1$. Left: trajectories from inside and outside
+approach the limit cycle (green). Right: starting from $x_0=(0.1,0)$, the oscillation grows to an
+amplitude of about 2.}
+\label{fig:vdp}
+\end{figure}
+
+\section{Proof via polar coordinates}
+
+Circular limit cycles are most easily found in polar coordinates. With $r^2=x_1^2+x_2^2$ and
+$\tan\varphi=x_2/x_1$, differentiation gives
+\[ r\dot r=x_1\dot x_1+x_2\dot x_2,\qquad \dot\varphi=\frac{x_1\dot x_2-x_2\dot x_1}{r^2}. \]
+If $\dot r$ changes sign at a radius $r^*$, there is a limit cycle there. If $\dot r>0$ inside and
+$\dot r<0$ outside, $r^*$ is attracting from both sides: the limit cycle is stable.
+
+\begin{beispiel}[Circular limit cycle]
+$\dot x_1=x_2+x_1(1-x_1^2-x_2^2)$, $\dot x_2=-x_1+x_2(1-x_1^2-x_2^2)$. Substituting:
+\[ r\dot r=x_1x_2+x_1^2(1-r^2)-x_1x_2+x_2^2(1-r^2)=r^2(1-r^2)\ \Rightarrow\ \dot r=r(1-r^2), \]
+\[ \dot\varphi=\frac{-x_1^2-x_2^2}{r^2}=-1. \]
+The trajectories rotate clockwise at constant angular velocity while $r$ follows the scalar
+equation $\dot r=r(1-r^2)$. This has equilibria at $r=0$ and $r=1$; for $0<r<1$, $\dot r>0$, and
+for $r>1$, $\dot r<0$. The unit circle is a stable limit cycle.
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,width=7.5cm,height=4.4cm,xlabel={$r$},ylabel={$\dot r$},xmin=0,xmax=1.5,
+    ymin=-1.9,ymax=0.6,axis lines=middle,xlabel style={anchor=west},ylabel style={anchor=south}]
+  \addplot[haupt,domain=0:1.5,samples=80] {x*(1-x^2)};
+  \draw[-{Stealth},akzent,line width=1.2pt] (axis cs:0.25,0.08) -- (axis cs:0.75,0.08);
+  \draw[-{Stealth},akzent,line width=1.2pt] (axis cs:1.45,0.08) -- (axis cs:1.12,0.08);
+  \fill[akzent] (axis cs:1,0) circle (2.5pt);
+\end{axis}
+\end{tikzpicture}
+\end{center}
+\end{beispiel}
+
+\section{Existence and non-existence}
+
+Limit cycles can rarely be computed explicitly. The following theorems nevertheless help to decide
+whether any exist.
+
+\begin{satz}[Poincaré-Bendixson]
+Let $G$ be a closed, bounded region of the phase plane that contains no equilibrium or only
+unstable equilibria (eigenvalues with positive real part). If every trajectory starting in $G$
+remains in $G$ for all time, then $G$ contains a periodic orbit.
+\end{satz}
+
+The idea: a trajectory that never leaves $G$ but also cannot run into an equilibrium must
+eventually approach a closed orbit. In practice one looks for an annulus on whose outer boundary
+the vector field points inwards and on whose inner boundary it points outwards. In the example
+above, every annulus $r_1\le r\le r_2$ with $r_1<1<r_2$ will do. The theorem only holds in the
+plane (order two); in higher dimensions, chaotic orbits are also possible.
+
+\begin{satz}[Bendixson criterion, non-existence]
+If the divergence
+\[ \frac{\partial f_1}{\partial x_1}+\frac{\partial f_2}{\partial x_2} \]
+is not identically zero in a simply connected region and does not change sign there, the region
+contains no limit cycle.
+\end{satz}
+
+The divergence measures whether the vector field expands or contracts areas. A closed orbit
+encloses an area that must be the same again after one revolution; that is impossible if areas
+contract everywhere.
+
+\begin{beispiel}[Damped oscillator with nonlinear spring]
+$\dot x_1=x_2$, $\dot x_2=-c(x_1)-dx_2$ with $d>0$. Divergence: $0+(-d)=-d<0$ everywhere. Hence
+there is no limit cycle, whatever the spring characteristic $c$ looks like. For the Van der Pol
+oscillator, in contrast, the divergence is $\varepsilon(1-x_1^2)$; it changes sign at $|x_1|=1$,
+and the criterion rules nothing out.
+\end{beispiel}
+
+\begin{satz}[Poincaré's index theorem]
+If a limit cycle encloses $r$ equilibria, $s$ of which are saddle points, then $r-s=s+1$, i.e.\
+$r=2s+1$. In particular, every limit cycle encloses at least one equilibrium.
+\end{satz}
+
+This allows candidates to be sorted out quickly: a closed curve that encloses only a saddle or no
+equilibrium at all cannot be a limit cycle.
+
+\section{Amplitude of weakly nonlinear systems}
+
+Many oscillators are ``almost linear'':
+\[ \dot x_1=x_2,\qquad \dot x_2=-\omega^2x_1+\varepsilon f(x_1,x_2),\qquad \varepsilon\ \text{small}. \]
+For $\varepsilon=0$, the solution is a harmonic oscillation $x_1=A\sin\varphi$,
+$x_2=A\omega\cos\varphi$ with $\varphi=\omega t$. For small $\varepsilon$ one sets
+$x_1=r\sin\varphi$, $x_2=r\omega\cos\varphi$ with slowly varying $r$. Substituting and solving
+gives
+\[ \dot r=\frac{\varepsilon}{\omega}f(r\sin\varphi,r\omega\cos\varphi)\cos\varphi. \]
+A periodic solution must return to the same radius after one revolution, $r(2\pi)-r(0)=0$.
+Because $r$ hardly changes during one revolution, one sets $r\approx A$ constant and obtains the
+equation for the amplitude
+\begin{equation}\label{eq:amplitude}
+\int_0^{2\pi}f(A\sin\varphi,A\omega\cos\varphi)\cos\varphi\,d\varphi=0.
+\end{equation}
+For small $\varepsilon>0$ the limit cycle is \textbf{stable}\index{stable} if along the limit cycle solution
+$(x_1^l,x_2^l)$
+\[ \int_0^{2\pi/\omega}\frac{\partial f}{\partial x_2}\big(x_1^l(t),x_2^l(t)\big)\,dt<0. \]
+Intuitively, $\partial f/\partial x_2$ acts like a (negative) damping; averaged over one period,
+the damping must be positive (i.e.\ $\partial f/\partial x_2$ negative).
+
+\begin{beispiel}[Amplitude of the Van der Pol oscillator]
+Here $\omega=1$ and $f=(1-x_1^2)x_2$. Substituting into \eqref{eq:amplitude}:
+\[ \int_0^{2\pi}(1-A^2\sin^2\varphi)\,A\cos^2\varphi\,d\varphi
+   =A\Big(\pi-A^2\frac{\pi}{4}\Big)=0. \]
+Here $\int\cos^2=\pi$ and $\int\sin^2\cos^2=\pi/4$ were used. Besides $A=0$, this gives $A=2$,
+independent of $\varepsilon$ (to first order). Stability: with $\partial f/\partial x_2=1-x_1^2$
+and $x_1^l=2\sin t$,
+\[ \int_0^{2\pi}(1-4\sin^2t)\,dt=2\pi-4\pi=-2\pi<0. \]
+The limit cycle is stable. Figure~\ref{fig:vdp} confirms the amplitude 2 even for
+$\varepsilon=1$.
+\end{beispiel}
+
+% =====================================================================
+\chapter{Lyapunov Stability}\label{kap:lyapunov}\index{lyapunov stability@Lyapunov stability}
+% =====================================================================
+
+What does ``stable'' actually mean? For linear systems a look at the eigenvalues suffices. For
+nonlinear systems, a more careful definition is needed, together with tools that work without
+solving the differential equation. Both go back to the Russian mathematician A.\,M.\ Lyapunov
+(1892).
+
+\section{Notions of stability}
+
+We consider the equilibrium $\x_R=\bm0$ of $\dot\x=\bm f(\x)$.
+
+\begin{definition}[Stability]
+The equilibrium is called
+\begin{itemize}
+\item \textbf{stable}\index{stable} (in the sense of Lyapunov) if
+  $\forall\varepsilon>0\ \exists\delta>0:\ \|\x_0\|<\delta\Rightarrow\|\x(t)\|<\varepsilon\ \forall t\ge0$;
+\item \textbf{attractive}\index{attractive} if $\x(t)\to\bm0$ for all $\x_0$ from a neighbourhood;
+\item \textbf{asymptotically stable}\index{asymptotically stable} if it is stable and attractive;
+\item \textbf{exponentially stable}\index{exponentially stable} if $\|\x(t)\|\le\alpha\|\x_0\|e^{-\lambda t}$ with $\alpha,\lambda>0$;
+\item \textbf{globally}\index{globally} asymptotically stable if the property holds for all $\x_0\in\R^n$.
+\end{itemize}
+\end{definition}
+
+Stability means that small deviations stay small. However tight the tolerance $\varepsilon$,
+there is a starting region $\delta$ from which the solution never exceeds it
+(Figure~\ref{fig:epsdelta}). An undamped pendulum is stable but not asymptotically
+stable: it swings forever, but never further than it was pushed. Attractivity alone is not
+enough, because a solution could first make a long detour and then return.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.9]
+  \draw[haupt,line width=0.8pt,dashed] (0,0) circle (2.4);
+  \draw[akzent,line width=0.8pt,dashed] (0,0) circle (0.8);
+  \fill (0,0) circle (1.5pt);
+  \node[haupt,font=\small] at (1.9,2.0) {$\varepsilon$};
+  \node[akzent!80!black,font=\small] at (0.75,0.75) {$\delta$};
+  \draw[line width=0.9pt,-{Stealth},tuerkis,smooth] plot coordinates {(0.55,-0.35)(1.2,-0.9)(1.7,-0.2)(1.3,0.9)(0.2,1.3)(-0.8,0.6)(-0.9,-0.4)(-0.3,-0.7)(0.15,-0.2)};
+  \fill[tuerkis] (0.55,-0.35) circle (1.6pt) node[below left,font=\scriptsize] {$\x_0$};
+  \draw[-{Stealth},line width=0.4pt] (-3,0) -- (3,0) node[right,font=\small] {$x_1$};
+  \draw[-{Stealth},line width=0.4pt] (0,-2.8) -- (0,2.9) node[above,font=\small] {$x_2$};
+\end{tikzpicture}
+\caption{Lyapunov stability: every trajectory that starts in the $\delta$ circle stays in the
+$\varepsilon$ circle. If it additionally runs into the origin, the equilibrium is asymptotically
+stable.}
+\label{fig:epsdelta}
+\end{figure}
+
+\begin{merke}
+Global asymptotic stability is only possible if there is no other equilibrium: a solution
+starting in another equilibrium stays there and never converges to $\bm0$.
+\end{merke}
+
+\section{Indirect method: stability to first order}\index{lyapunov stability@Lyapunov stability!indirect method}
+
+Lyapunov's first method transfers the eigenvalue condition of linear systems to the
+linearization.
+
+\begin{satz}[Indirect method]
+Let $\bm A$ be the Jacobian matrix at the equilibrium.
+\begin{itemize}
+\item If all eigenvalues of $\bm A$ have negative real part, the equilibrium is locally
+  (exponentially) asymptotically stable.
+\item If at least one eigenvalue has positive real part, it is unstable.
+\item If an eigenvalue lies on the imaginary axis and none to the right of it, no statement is
+  possible.
+\end{itemize}
+\end{satz}
+
+In the borderline case the nonlinear terms decide. $\dot x=-x^3$ and $\dot x=x^3$ both have the
+linearization $\dot x=0$ with eigenvalue 0; the first system is asymptotically stable, the second
+unstable. Moreover, the indirect method says nothing about \emph{how large} the neighbourhood is
+in which stability holds.
+
+\section{Direct method}
+
+The second (direct) method works without linearization. Its idea comes from physics: a system
+whose energy decreases constantly must eventually come to rest in an energy minimum. Lyapunov
+replaced energy by an abstract function $V(\x)$.
+
+\begin{definition}[Lyapunov function]
+$V(\x)$ is called positive definite if $V(\bm0)=0$ and $V(\x)>0$ for $\x\neq\bm0$. Its derivative
+along the solutions (directional derivative, orbital derivative) is
+\[ \dot V(\x)=\frac{\partial V}{\partial\x}\,\bm f(\x)=\nabla V^\top\bm f(\x). \]
+\end{definition}
+
+Remarkably, computing $\dot V$ does not require knowing the solution $\x(t)$; the vector field
+$\bm f$ suffices. Geometrically, $\dot V<0$ if $\bm f$ points into the level sets of $V$
+everywhere.
+
+\begin{satz}[Lyapunov's direct method]
+Let $V$ be positive definite in a neighbourhood of $\bm0$.
+\begin{itemize}
+\item $\dot V\le0$ (negative semidefinite) $\Rightarrow$ the equilibrium is stable.
+\item $\dot V<0$ for $\x\ne\bm0$ (negative definite) $\Rightarrow$ asymptotically stable.
+\item If in addition $V$ is radially unbounded ($V\to\infty$ for $\|\x\|\to\infty$) and $\dot V<0$
+  on all of $\R^n\setminus\{\bm0\}$, the equilibrium is globally asymptotically stable.
+\end{itemize}
+\end{satz}
+
+Radial unboundedness prevents solutions from escaping to infinity along level sets that do not
+close.
+
+\paragraph{Invariant set theorem (LaSalle).} Often the best available $V$ only satisfies $\dot V\le0$. The
+pendulum with friction is typical: its energy only decreases while it moves; at the turning
+points $\dot V=0$.
+
+\begin{satz}[LaSalle]
+If $\dot V\le0$ and the set $\{\x:\dot V(\x)=0\}$ contains no entire trajectory other than
+$\x=\bm0$, the equilibrium is asymptotically stable.
+\end{satz}
+
+The solution cannot remain permanently in the set $\dot V=0$, so $V$ keeps decreasing until
+$\bm0$ is reached.
+
+\begin{beispiel}[Pendulum with friction]
+$\dot x_1=x_2$, $\dot x_2=-\frac gl\sin x_1-dx_2$. Energy (normalized):
+\[ V=\tfrac12x_2^2+\tfrac gl(1-\cos x_1),\qquad
+   \dot V=x_2\dot x_2+\tfrac gl\sin x_1\,\dot x_1=-dx_2^2\le0. \]
+$\dot V$ is only negative semidefinite: on the entire $x_1$ axis ($x_2=0$), $\dot V=0$. There,
+however, $\dot x_2=-\frac gl\sin x_1\neq0$ for $0<|x_1|<\pi$; the solution leaves the axis
+immediately. The only trajectory that stays entirely in $\{\dot V=0\}$ is the equilibrium. By
+LaSalle, the pendulum is asymptotically stable at the bottom (Figure~\ref{fig:pendel}).
+\end{beispiel}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[phase,width=11cm,height=6.8cm,axis equal image=false,xmin=-3.3,xmax=3.3,ymin=-3.2,ymax=3.2,
+    xtick={-3.1416,0,3.1416},xticklabels={$-\pi$,$0$,$\pi$},ytick=\empty]
+  \addplot[gray!60,line width=0.6pt,dashed] table[x=x,y=y]{daten/pendel_hoehen.dat};
+  \addplot[haupt,line width=0.9pt] table[x=x,y=y]{daten/pendel_traj.dat};
+  \fill[akzent] (axis cs:0,0) circle (2.5pt);
+  \fill[rot] (axis cs:3.1416,0) circle (2.5pt);
+  \fill[rot] (axis cs:-3.1416,0) circle (2.5pt);
+\end{axis}
+\end{tikzpicture}
+\caption{Damped pendulum ($g/l=1$, $d=0.4$). Dashed: level sets of the energy $V$. The
+trajectories cross them inwards because $V$ decreases. Red: the unstable saddle points $\pm\pi$
+(pendulum upright).}
+\label{fig:pendel}
+\end{figure}
+
+\paragraph{Region of attraction.} If an equilibrium is only locally asymptotically stable, the question is
+from which region the solutions are guaranteed to converge. Lyapunov functions
+provide an estimate:
+
+\begin{satz}[Estimate of the region of attraction]
+If $\dot V<0$ in $\Omega_c=\{\x:V(\x)<c\}$ (except at the origin) and $\Omega_c$ is bounded, then
+$\Omega_c$ lies in the region of attraction of the equilibrium.
+\end{satz}
+
+A solution starting in $\Omega_c$ cannot cross the level set $V=c$ from inside, because $V$
+decreases. One looks for the largest $c$ for which the entire level set $V=c$ still lies in the
+region $\dot V<0$. The result is always conservative: the true region of attraction is larger,
+and a different choice of $V$ gives a different estimate. A detailed example follows in
+Section~\ref{sec:lyapfinden}.
+
+\paragraph{Instability.} Instability can also be proved with a function $V$.
+
+\begin{satz}[Instability theorem]
+If there is a function $V$ with $V(\bm0)=0$ that takes positive values arbitrarily close to
+$\bm0$, and $\dot V$ is positive definite, the equilibrium is unstable.
+\end{satz}
+
+\paragraph{Checking positive definiteness.} For quadratic forms $V=\x^\top\bm P\x$ with symmetric
+$\bm P$: $V$ is positive definite if and only if all eigenvalues of $\bm P$ are positive.
+Equivalent and easier to compute is \textbf{Sylvester's criterion}\index{sylvester's criterion@Sylvester's criterion}: all leading principal minors
+must be positive. For $\bm P=\begin{pmatrix}p_1&p_2\\p_2&p_3\end{pmatrix}$ this means $p_1>0$ and
+$p_1p_3-p_2^2>0$.
+
+\section{Finding Lyapunov functions}\label{sec:lyapfinden}
+
+The direct method has a catch: there is no general procedure for finding a Lyapunov function. If
+none is found, that proves nothing. For important classes of systems, however, there are proven
+approaches.
+
+\paragraph{Energy approach.} For mechanical and electrical systems the total energy is the natural
+candidate, e.g.\ for the pendulum $V=\frac12\dot\varphi^2+\frac gl(1-\cos\varphi)$, for the
+resonant circuit $V=\frac12Li^2+\frac12Cu^2$.
+
+\paragraph{Linear systems: Lyapunov equation.} For $\dot\x=\bm A\x$ one chooses $V=\x^\top\bm P\x$.
+Then $\dot V=\x^\top(\bm A^\top\bm P+\bm P\bm A)\x$. One prescribes a positive definite matrix
+$\bm Q$ and solves the \textbf{Lyapunov equation}\index{lyapunov equation@Lyapunov equation}
+\[ \bm A^\top\bm P+\bm P\bm A=-\bm Q \]
+for $\bm P$. The following holds: $\bm A$ is Hurwitz (all eigenvalues in the left half-plane) if
+and only if the solution $\bm P$ is positive definite.
+
+\begin{merke}
+$\bm Q$ is prescribed, not $\bm P$. If one chooses an arbitrary $\bm P>0$ and computes $\bm Q$,
+$\bm Q$ is often not positive definite, even if the system is stable.
+\end{merke}
+
+\begin{beispiel}[Solving the Lyapunov equation]
+$\bm A=\begin{pmatrix}0&1\\-2&-3\end{pmatrix}$, $\bm Q=\bm I$, ansatz
+$\bm P=\begin{pmatrix}p_1&p_2\\p_2&p_3\end{pmatrix}$. Expanding $\bm A^\top\bm P+\bm P\bm A=-\bm I$
+gives three equations:
+\[ -4p_2=-1,\qquad p_1-3p_2-2p_3=0,\qquad 2p_2-6p_3=-1. \]
+Solution: $p_2=\frac14$, $p_3=\frac14$, $p_1=\frac54$. Sylvester: $p_1=\frac54>0$,
+$\det\bm P=\frac5{16}-\frac1{16}=\frac14>0$. $\bm P$ is positive definite, so $\bm A$ is Hurwitz
+(check: eigenvalues $-1$ and $-2$).
+\end{beispiel}
+
+\paragraph{Systems of the form $\ddot x+b(\dot x)+c(x)=0$.} If the damping $b$ and the spring
+characteristic $c$ are ``passive'', i.e.\ $\dot x\,b(\dot x)>0$ for $\dot x\ne0$ and $x\,c(x)>0$
+for $x\ne0$, then
+\[ V=\tfrac12\dot x^2+\int_0^xc(\xi)\,d\xi,\qquad \dot V=-\dot x\,b(\dot x)\le0. \]
+This is kinetic plus potential energy. LaSalle then gives asymptotic stability.
+
+\paragraph{Nonlinear systems with a linear part.} If the system has the form
+$\dot\x=\bm A\x+\bm g(\x)$ with stable $\bm A$ and higher-order terms $\bm g$, one takes
+$V=\x^\top\bm P\x$ from the Lyapunov equation of the linear part:
+\[ \dot V=-\x^\top\bm Q\x+2\x^\top\bm P\bm g(\x). \]
+Near the origin the negative quadratic term dominates. The region in which $\dot V<0$ remains
+yields an estimate of the region of attraction; it depends on the choice of $\bm Q$.
+
+\begin{beispiel}[Region of attraction of a time-reversed Van der Pol system]
+\[ \dot x_1=-x_2,\qquad \dot x_2=x_1+(x_1^2-1)x_2. \]
+The linearization $\bm A=\begin{pmatrix}0&-1\\1&-1\end{pmatrix}$ has the eigenvalues
+$-\frac12\pm j\frac{\sqrt3}2$; the origin is locally asymptotically stable. With $\bm Q=\bm I$ the
+Lyapunov equation gives $\bm P=\begin{pmatrix}\wPa&\wPb\\\wPb&\wPc\end{pmatrix}$. Numerically one
+now looks for the smallest $V$ on the set $\dot V\ge0$ (except at the origin) and obtains
+$c^*\approx\wCstern$. The ellipse $V(\x)<\wCstern$ is a guaranteed part of the region of
+attraction (Figure~\ref{fig:einzug}).
+
+The true region of attraction is bounded here by an \emph{unstable} limit cycle: the system is
+the time-reversed Van der Pol oscillator, whose stable limit cycle thereby becomes repelling. The
+ellipse touches the region $\dot V\ge0$ but stays well inside the limit cycle. That is the price
+of the Lyapunov estimate.
+\end{beispiel}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[phase,axis on top,width=9.6cm,height=9.6cm,xmin=-3,xmax=3,ymin=-3,ymax=3,
+    legend style={at={(1.02,1)},anchor=north west}]
+  % boundary of Vdot=0: (2x^2-1)y^2-x^3y-x^2=0 solved for y; point-symmetric
+  \addplot[fill=rot!16,draw=none,area legend,samples=120,domain=0.6872:3] {-2*x/(x^2+sqrt(max(0,x^4+8*x^2-4)))} -- (axis cs:3,-3) -- (axis cs:0.6872,-3) -- cycle;
+  \addlegendentry{$\dot V\ge0$}
+  \addplot[fill=rot!16,draw=none,area legend,samples=120,forget plot,domain=-3:-0.6872] {-2*x/(x^2+sqrt(max(0,x^4+8*x^2-4)))} -- (axis cs:-0.6872,3) -- (axis cs:-3,3) -- cycle;
+  \addplot[fill=rot!16,draw=none,area legend,samples=120,forget plot,domain=0.72:3] {min(3,x*(x^2+sqrt(max(0,x^4+8*x^2-4)))/(2*(2*x^2-1)))} -- (axis cs:3,3) -- cycle;
+  \addplot[fill=rot!16,draw=none,area legend,samples=120,forget plot,domain=-3:-0.72] {max(-3,x*(x^2+sqrt(max(0,x^4+8*x^2-4)))/(2*(2*x^2-1)))} -- (axis cs:-3,-3) -- cycle;
+  \addplot[haupt!70,line width=0.7pt] table[x=x,y=y]{daten/ea_traj.dat};
+  \addlegendentry{trajectories}
+  \addplot[akzent,line width=1.6pt] table[x=x,y=y]{daten/ea_zyklus.dat};
+  \addlegendentry{unstable limit cycle}
+  \addplot[gruen,line width=1.6pt,fill=gruen,fill opacity=0.12] table[x=x,y=y]{daten/ea_ellipse.dat};
+  \addlegendentry{$V(\x)=c^*$}
+  \addplot[only marks,mark=*,mark size=1.6pt,rot,forget plot] coordinates {(0.86,-0.745)(-0.86,0.745)};
+\end{axis}
+\end{tikzpicture}
+\caption{Estimating the region of attraction. Red area: region $\dot V\ge0$, in which $V=\x^\top\bm P\x$ does
+not decrease. Teal: the largest level set of $V$ that does not intersect this region; it touches it at the
+two red dots. Green: the true boundary of the region of attraction. Trajectories inside the limit cycle
+run into the origin, those outside to infinity.}
+\label{fig:einzug}
+\end{figure}
+
+\paragraph{Norm-invariant systems.} If $\bm f(\x)^\top\bm P\x=-k(\|\x\|)$ with a function $k$ that
+is positive definite on a region $\Gamma$, then $V=\frac12\x^\top\bm P\x$ directly gives
+$\dot V=-k(\|\x\|)$. The guaranteed region of attraction is the union of all ellipses $V=c$ that
+lie entirely in $\Gamma$. The torque-free gyroscope is a borderline case: there $\dot V=0$, and the
+equilibrium is stable but not asymptotically stable.
+
+\paragraph{Krasovskii's method.} Instead of the state, one considers the ``velocity'' $\bm f(\x)$:
+\[ V=\bm f(\x)^\top\bm f(\x),\qquad \dot V=\bm f^\top\bm F(\x)\bm f,\qquad
+   \bm F=\bm A(\x)+\bm A(\x)^\top,\quad \bm A=\frac{\partial\bm f}{\partial\x}. \]
+If $\bm F$ is negative definite on $\Gamma$, the equilibrium is asymptotically stable; globally if
+$\Gamma=\R^n$ and $V$ is radially unbounded.
+
+\begin{beispiel}[Krasovskii]
+$\dot x_1=-6x_1+2x_2$, $\dot x_2=2x_1-6x_2-2x_2^3$. Jacobian and $\bm F$:
+\[ \bm A=\begin{pmatrix}-6&2\\2&-6-6x_2^2\end{pmatrix},\qquad
+   \bm F=\begin{pmatrix}-12&4\\4&-12-12x_2^2\end{pmatrix}. \]
+Principal minors of $-\bm F$: $12>0$ and $12(12+12x_2^2)-16>0$ for all $x_2$. $\bm F$ is negative
+definite everywhere; $V=\bm f^\top\bm f$ is radially unbounded. The origin is globally
+asymptotically stable.
+\end{beispiel}
+
+\paragraph{Physically motivated: robot with PD controller.} A robot arm with mass matrix
+$\bm H(\bm q)$ is controlled with $\bm\tau=-\bm K_p\bm q-\bm K_d\dot{\bm q}$ (without gravity). The
+Lyapunov function is kinetic energy plus the ``spring energy'' of the P part:
+\[ V=\tfrac12\dot{\bm q}^\top\bm H(\bm q)\dot{\bm q}+\tfrac12\bm q^\top\bm K_p\bm q,
+   \qquad \dot V=-\dot{\bm q}^\top\bm K_d\dot{\bm q}\le0. \]
+The D part acts as a damper and removes energy. LaSalle gives asymptotic stability: if the robot
+is at rest ($\dot{\bm q}=\bm0$) away from $\bm q=\bm0$, the spring keeps pulling it.
+
+% =====================================================================
+\chapter{Exact Linearization}\label{kap:exlin}\index{exact linearization}
+% =====================================================================
+
+Unlike linearization around an operating point (Chapter~\ref{kap:nlgrund}), exact linearization makes a nonlinear
+system \emph{globally} linear by feedback and a change of coordinates. Any linear design method can
+then be applied to the resulting linear system. The method cancels the nonlinearity by calculation and
+therefore needs an accurate model. Sliding mode control in Chapter~\ref{kap:smc} shows how to deal with
+a model that is known only approximately.
+
+\section{Compensation}
+
+For some systems this is straightforward. If $\dot x=f(x)+g(x)u$ with $g(x)\ne0$, then
+\[ u=\frac{1}{g(x)}\big(\nu-f(x)\big)\quad\Rightarrow\quad\dot x=\nu \]
+turns the system into an integrator with the new input $\nu$.
+
+\begin{beispiel}[Level control]
+A tank with cross-section $A_T$ is filled via the inflow $q$ and drains through an orifice
+(Torricelli): $A_T\dot h=-k\sqrt h+q$. With $q=A_T\nu+k\sqrt h$, $\dot h=\nu$, and a P controller
+$\nu=c(h_{\text{ref}}-h)$ gives linear error dynamics with time constant $1/c$, independent of the
+level. A fixed PI controller (Section~\ref{sec:pid}), in contrast, would be damped differently at low level than at high
+level.
+\end{beispiel}
+
+In robotics this procedure is called \textbf{computed torque control}\index{computed torque control}: the equation of motion
+$\bm M(\bm q)\ddot{\bm q}+\bm C(\bm q,\dot{\bm q})\dot{\bm q}+\bm G(\bm q)=\bm\tau$ becomes, with
+\[ \bm\tau=\bm M(\bm q)\bm\nu+\bm C(\bm q,\dot{\bm q})\dot{\bm q}+\bm G(\bm q), \]
+$\ddot{\bm q}=\bm\nu$: a set of decoupled double integrators. Inertia, Coriolis and gravitational
+forces are compensated.
+
+\section{Lie derivatives}\index{lie derivative@Lie derivative}
+
+The systematic approach needs a compact notation. Consider the input-affine system
+\[ \dot\x=\bm f(\x)+\bm g(\x)u,\qquad y=h(\x). \]
+The \textbf{Lie derivative}\index{lie derivative@Lie derivative} of $h$ along $\bm f$ is the directional derivative
+\[ L_fh(\x)=\frac{\partial h}{\partial\x}\bm f(\x), \]
+i.e.\ the change of $h$ when the state moves according to $\bm f$. Repeated derivatives are written
+$L_f^2h=L_f(L_fh)$, mixed ones $L_gL_fh=\frac{\partial(L_fh)}{\partial\x}\bm g$. Thus
+$\dot y=L_fh+L_gh\,u$.
+
+\section{Relative degree and input-output linearization}\index{input-output linearization}
+
+The output is differentiated until the input appears for the first time:
+\[ y^{(r)}=L_f^rh(\x)+L_gL_f^{r-1}h(\x)\,u,\qquad L_gL_f^{i}h=0\ \text{for}\ i<r-1. \]
+The number $r$ is called the \textbf{relative degree}\index{relative degree}. If $L_gL_f^{r-1}h\ne0$,
+\[ u=\frac{\nu-L_f^rh(\x)}{L_gL_f^{r-1}h(\x)} \]
+linearizes the plant to $y^{(r)}=\nu$, a chain of $r$ integrators. For multiple inputs and outputs,
+the equations are combined to $\bm y^{(\bm r)}=\bm b(\x)+\bm A(\x)\bm u$ and
+$\bm u=\bm A(\x)^{-1}(\bm\nu-\bm b(\x))$ is used, provided the ``decoupling matrix'' $\bm A(\x)$ is
+invertible.
+
+\begin{beispiel}[Relative degree 2]
+$\dot x_1=x_2+x_1^2$, $\dot x_2=u$, $y=x_1$. First derivative $\dot y=x_2+x_1^2$: no $u$. Second:
+$\ddot y=u+2x_1(x_2+x_1^2)$. So $r=2=n$ and
+\[ u=\nu-2x_1(x_2+x_1^2)\quad\Rightarrow\quad\ddot y=\nu. \]
+With $\nu=-k_0y-k_1\dot y$ (and $\dot y=x_2+x_1^2$), the poles of the error system can be chosen
+freely.
+\end{beispiel}
+
+\section{Zero dynamics}\index{zero dynamics}
+
+If $r<n$, the linearization only describes $r$ states. The remaining $n-r$ form an \textbf{internal
+dynamics} that is not visible from the output. Holding the output identically zero ($y\equiv0$)
+leaves the \textbf{zero dynamics}\index{zero dynamics}. It is the nonlinear counterpart of the zeros of a transfer
+function.
+
+If the zero dynamics is stable, the system is called \textbf{minimum phase}\index{minimum phase}, and input-output
+linearization is usable. If it is unstable, the internal state grows while the output follows
+perfectly, until controls or states reach their limits.
+
+\begin{beispiel}[Stable and unstable zero dynamics]
+$\dot x_1=x_2$, $\dot x_2=u$, $\dot x_3=-a\,x_3+x_1^2$, $y=x_1$. Relative degree $r=2<n=3$. With
+$y\equiv0$, $x_1=x_2=0$, leaving $\dot x_3=-a\,x_3$. For $a>0$ the zero dynamics is stable, the system
+minimum phase. For $a<0$, $x_3$ runs away although $y$ is exactly zero. A remedy is often a different
+output: choosing an output that ``sees'' the critical state makes the problem disappear.
+\end{beispiel}
+
+\section{Input-state linearization}\index{input-state linearization}
+
+In input-state linearization one seeks a coordinate transformation $\bm z=\bm\Phi(\x)$ and an input
+transformation $u=\Psi(\x,\nu)$ that make the \emph{entire} system linear, without remaining internal
+dynamics. This succeeds exactly when there is a (fictitious) output $\lambda(\x)$ with relative degree
+$n$. One then chooses
+\[ \bm z=\big(\lambda,\ L_f\lambda,\ \dots,\ L_f^{n-1}\lambda\big)^\top,\qquad
+   u=\frac{\nu-L_f^n\lambda}{L_gL_f^{n-1}\lambda}, \]
+and obtains the controllable canonical form $\dot z_i=z_{i+1}$, $\dot z_n=\nu$. The conditions
+$L_gL_f^i\lambda=0$ ($i<n-1$) are partial differential equations for $\lambda$ that must be solved
+(or cleverly guessed).
+
+\begin{beispiel}[Transformation]
+$\dot x_1=x_2+\sin x_1$, $\dot x_2=-x_1^3+u$. Try $\lambda=x_1$: $L_g\lambda=0$,
+$L_f\lambda=x_2+\sin x_1$, $L_gL_f\lambda=1\ne0$. Relative degree 2 $=n$. New coordinates $z_1=x_1$,
+$z_2=x_2+\sin x_1$ and
+\[ u=\nu-L_f^2\lambda=\nu-\cos x_1\,(x_2+\sin x_1)+x_1^3. \]
+In $\bm z$: $\dot z_1=z_2$, $\dot z_2=\nu$. The poles of this linear system are set by
+state feedback (Chapter~\ref{kap:zustandsregler}). For the integrator chain this is particularly simple:
+the coefficients of the desired characteristic polynomial are directly the feedback gains.
+\end{beispiel}
+
+One distinguishes \emph{static} linearization, in which $u$ depends only on $\x$ and $\nu$, and
+\emph{dynamic} linearization, in which additional integrators are placed before the input and $u$
+also depends on derivatives of $\nu$. The dynamic variant helps when the input appears ``too early''
+in the derivatives.
+
+% =====================================================================
+\chapter{Flatness-Based Control}\index{flatness-based control}
+% =====================================================================
+
+\section{Flat systems}\index{flatness}
+
+\begin{definition}[Differential flatness]
+A system $\dot\x=\bm f(\x,\bm u)$ is called flat if there exists a (possibly fictitious) output $\bm y$
+with as many components as inputs such that
+\[ \bm y=\bm\Phi(\x,\bm u,\dot{\bm u},\dots),\qquad \x=\bm\Psi_1(\bm y,\dot{\bm y},\dots,\bm y^{(\beta)}),\qquad \bm u=\bm\Psi_2(\bm y,\dot{\bm y},\dots,\bm y^{(\beta+1)}). \]
+$\bm y$ is called a flat output.
+\end{definition}
+
+State and input can thus be computed \emph{algebraically}, without integration, from the flat output
+and finitely many of its derivatives. An input-affine system that is input-state linearizable is
+flat, and the fictitious output $\lambda$ from the previous chapter is a flat output.
+
+\section{Trajectory planning and tracking control}
+
+Flatness makes motion planning simple. Once a smooth trajectory $\bm y_{\text{des}}(t)$ has been specified for
+the flat output, $\bm\Psi_1$ and $\bm\Psi_2$ provide the desired state and the desired
+control. The trajectory is automatically consistent with the dynamics; there is no ``impossible''
+motion. In the presence of disturbances and model errors this feedforward alone is not sufficient;
+it is complemented by feedback of the tracking error, e.g.\ for a system whose input appears in the fourth
+derivative of the flat output:
+\[ \nu=y_{\text{des}}^{(4)}+k_3\big(y_{\text{des}}^{(3)}-y^{(3)}\big)+k_2\big(\ddot y_{\text{des}}-\ddot y\big)+k_1\big(\dot y_{\text{des}}-\dot y\big)+k_0\big(y_{\text{des}}-y\big). \]
+With Hurwitz coefficients $k_i$ the tracking error decays exponentially.
+
+\begin{beispiel}[Transition with a polynomial]
+System $\dot x_1=x_2$, $\dot x_2=-x_1^3+u$ (mass on a progressive spring). Flat output $y=x_1$:
+$x_2=\dot y$ and $u=\ddot y+y^3$. The transition from $y=0$ to $y=1$ in $T=2$\,s is to take place with
+rest at the beginning and end (velocity and acceleration zero). The fifth-order polynomial
+\[ y_{\text{des}}(t)=10\,s^3-15\,s^4+6\,s^5,\qquad s=t/T \]
+achieves this. The desired control follows directly, $u_{\text{des}}=\ddot y_{\text{des}}+y_{\text{des}}^3$:
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,width=10cm,height=5cm,xlabel={$t$ in s},xmin=0,xmax=2,legende oben=3]
+  \addplot[haupt,line width=1.1pt] table[x=t,y=y]{daten/flach.dat};
+  \addlegendentry{$y_{\text{des}}$}
+  \addplot[tuerkis,line width=1.1pt] table[x=t,y=yd]{daten/flach.dat};
+  \addlegendentry{$\dot y_{\text{des}}$}
+  \addplot[akzent,line width=1.3pt] table[x=t,y=u]{daten/flach.dat};
+  \addlegendentry{$u_{\text{des}}=\ddot y+y^3$}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+At the end $u=1$ remains: the spring force $y^3=1$ must be counteracted to hold the mass at $y=1$.
+\end{beispiel}
+
+\begin{beispiel}[The drone flies sideways]\label{bsp:drohneflach}
+For the planar model from Example~\ref{bsp:drohne}, the position $\bm y=(x,z)^\top$ is a flat output:
+two inputs, two components, and $F\sin\theta=m\ddot x$, $F\cos\theta=m(\ddot z+g)$ give
+\[ \theta=\arctan\frac{\ddot x}{\ddot z+g},\qquad F=m\sqrt{\ddot x^2+(\ddot z+g)^2},\qquad M=J\ddot\theta \]
+(for $\ddot z>-g$). Because $M$ contains the second derivative of $\theta$, it depends on the fourth
+derivative of the position. The path must therefore be smooth enough.
+
+The search drone with $m=1.5$\,kg is to fly 4\,m sideways at constant height in $T=2$\,s, using the
+polynomial from the previous example, $x_{\text{des}}=4\,(10s^3-15s^4+6s^5)$. Then
+$\ddot x_{\text{des}}=60s-180s^2+120s^3$ (in m/s$^2$), with a maximum of $5.77\,\text{m/s}^2$ at
+$s\approx0.21$. There it needs
+\[ \theta=\arctan\frac{5.77}{9.81}=30.5^\circ,\qquad F=1.5\sqrt{5.77^2+9.81^2}\approx17.1\,\text{N} \]
+instead of $mg=14.7$\,N in hover:
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,width=0.47\linewidth,height=4.8cm,xlabel={$t$ in s},ylabel={$\theta$ in degrees},xmin=0,xmax=2,domain=0:2,samples=81]
+  \addplot[akzent,line width=1.2pt] {atan((30*x-45*x^2+15*x^3)/9.81)};
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[buch,width=0.47\linewidth,height=4.8cm,xlabel={$t$ in s},ylabel={$F$ in N},xmin=0,xmax=2,ymin=14,ymax=18,domain=0:2,samples=81]
+  \addplot[haupt,line width=1.2pt] {1.5*sqrt((30*x-45*x^2+15*x^3)^2+9.81^2)};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+The drone first tilts in the direction of flight to accelerate, then against it to brake. Both times it
+needs more thrust to hold its height. Whether tilt and thrust are permissible can be seen before
+take-off; if they are too large, one chooses a longer $T$. At the beginning and end the polynomial still
+has a jump in the third derivative. If $M$ is to remain finite there, one takes a polynomial of order
+seven whose third derivative also vanishes at the ends, and for a continuous $M$ one of order nine.
+\end{beispiel}
+
+\section{Finding flat outputs}
+
+There is no general procedure for finding a flat output. Usually it follows from physical
+understanding: for mechanical systems often a position at which the input acts via a chain of
+integrators; for a solenoid valve, for example, the position of the armature; for vehicles with
+trailers a point in the middle of the rear axle. Sometimes the obvious output is not flat or has
+unstable zero dynamics, and a cleverly chosen, physically less intuitive point solves the problem.
+
+% =====================================================================
+\chapter{Sliding Mode Control}\label{kap:smc}\index{sliding mode control}
+% =====================================================================
+
+Sliding mode control (SMC) belongs to the class of variable-structure controllers. The controller
+switches back and forth between two control values $u^+$ and $u^-$ in such a way that the state is
+forced onto a previously chosen surface $s(\x)=0$ and slides along it. The key point: on the
+surface, the dynamics depend only on the choice of the surface, not on the parameters of the plant
+or on disturbances.
+
+\section{Switching surface in controllable canonical form}
+
+We consider a plant in controllable canonical form with an unknown but bounded disturbance
+$z(t)$:
+\[ \dot x_i=x_{i+1}\ (i=1,\dots,n-1),\qquad \dot x_n=-\sum_{i=1}^na_ix_i+z(t)+u. \]
+As switching surface one chooses a hyperplane
+\[ s(\x)=\sum_{i=1}^nc_ix_i,\qquad c_n=1. \]
+If the state is on the surface, $s=0$, i.e.\ $x_n=-\sum_{i=1}^{n-1}c_ix_i$. Since
+$x_n=x_1^{(n-1)}$, this is a linear differential equation of order $n-1$ for $x_1$:
+\[ x_1^{(n-1)}+c_{n-1}x_1^{(n-2)}+\dots+c_1x_1=0. \]
+It contains neither the $a_i$ nor $z$. The dynamics in sliding mode are determined solely by the
+$c_i$, which must be chosen such that the polynomial
+$\lambda^{n-1}+c_{n-1}\lambda^{n-2}+\dots+c_1$ is a Hurwitz polynomial.
+
+For $n=2$, $s=cx_1+x_2=cx+\dot x$. On $s=0$, $\dot x=-cx$, so $x(t)=x_0e^{-ct}$; one needs $c>0$.
+The switching line has slope $-c$ in the phase plane.
+
+\section{Sliding condition and reachability}
+
+For the state to remain on the surface, the trajectories must approach it from both sides:
+\[ \lim_{s\to0^-}\dot s>0\quad\text{and}\quad\lim_{s\to0^+}\dot s<0,\qquad\text{in short}\qquad s\,\dot s<0. \]
+If this holds, $s=0$ is an invariant set: a state on the surface can no longer leave it, because
+every deviation is immediately pushed back. With $V=\frac12s^2$, $\dot V=s\dot s<0$; $V$ is thus a
+Lyapunov function for the distance to the surface.
+
+\paragraph{Reaching condition.} The sliding condition ensures that the state stays on the surface; but
+it must also get there. For $n=2$: the stationary points of the two subsystems (with $u^+$ and
+$u^-$) must lie on opposite sides of the switching line. Then the trajectories on each side head
+for a target beyond the line and must intersect it. The actual \textbf{sliding mode region}\index{sliding mode region} is
+the part of the line on which $s\dot s<0$; outside it, the line is merely crossed.
+
+\section{Equivalent control}\index{equivalent control}
+
+What does the controller do ``on average'' in sliding mode? For an input-affine system
+$\dot\x=\bm f(\x)+\bm g(\x)u$, on the surface not only $s=0$ holds but also
+$\dot s=\bm p^\top\dot\x=0$ with $\bm p=\nabla s$. Substituting and solving for $u$ gives the
+\textbf{equivalent control}\index{equivalent control}
+\[ u_{eq}=-\big[\bm p^\top\bm g(\x)\big]^{-1}\bm p^\top\bm f(\x). \]
+$u_{eq}$ is the continuous control that would keep the state exactly on $s=0$. The rapidly
+switching $u$ has exactly this value on average over time; a low-pass filter on $u$ yields
+approximately $u_{eq}$.
+
+\section{Tracking}
+
+If $x$ is to follow a reference trajectory $x_d(t)$, the surface is defined via the error
+$e=x-x_d$. For a system $x^{(n)}=f(\x)+g(\x)u$ one chooses
+\[ s(\bm e,t)=\Big(\frac{d}{dt}+c\Big)^{n-1}e,\qquad n=2:\ s=\dot e+ce,\qquad n=3:\ s=\ddot e+2c\dot e+c^2e. \]
+This choice places all $n-1$ poles of the sliding dynamics at $-c$. On $s=0$, the error decays
+exponentially.
+
+\begin{beispiel}[Robust control of $\ddot x=f+u$]
+The nonlinearity $f$ is only approximately known: a model $\hat f$ deviates by at most $F$,
+$|\hat f-f|<F$. With $s=\dot e+ce$,
+\[ \dot s=\ddot e+c\dot e=f+u-\ddot x_d+c\dot e. \]
+One compensates the known part and adds a switching term:
+\[ u=\underbrace{\ddot x_d-\hat f-c\dot e}_{u_{eq}}-k\,\sign(s). \]
+Then $\dot s=f-\hat f-k\,\sign(s)$ and
+\[ s\dot s=s(f-\hat f)-k|s|\le|s|F-k|s|<0\quad\text{for}\quad k=F+\eta,\ \eta>0. \]
+The switching amplitude must therefore cover the model uncertainty; $\eta$ determines how quickly
+the surface is reached.
+\end{beispiel}
+
+\section{Chattering}\index{chattering}
+
+In theory the controller switches infinitely fast and the state lies exactly on the surface. Every
+real implementation, however, has a finite sampling time or switching delay. The state then
+overshoots the surface a little each time, and $u$ jumps back and forth between $\pm k$ at high
+frequency. This \textbf{chattering}\index{chattering} stresses actuators and can excite undamped modes.
+
+The remedy is a \textbf{boundary layer}\index{boundary layer}: within a layer $|s|<\Phi$, $\sign(s)$ is replaced by a
+continuous function, e.g.\ the saturation $\sat(s/\Phi)$. Outside the layer the controller behaves
+as before; inside it acts like a steep P controller. Exact sliding is traded for a small residual
+error of the order of $\Phi$.
+
+\begin{beispiel}[Simulation]
+Plant $\dot x_1=x_2$, $\dot x_2=\sin x_1+0.5\sin(2t)+u$; nonlinearity and disturbance together are
+bounded by $F=1.5$ and are not compensated by the controller. Controller: $s=x_2+x_1$ ($c=1$),
+$u=-x_2-2\,\sign(s)$, i.e.\ $k=2>F$. Simulated with Euler and step size $0.01$\,s.
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[phase,scale only axis,width=5.7cm,height=5.7cm,xmin=-3,xmax=3,ymin=-3,ymax=3,xtick={-2,0,2},ytick={-2,0,2}]
+  \addplot[gray,dashed,line width=0.8pt,domain=-3:3] {-x};
+  \addplot[haupt,line width=0.8pt] table[x=x,y=y]{daten/smc_phase.dat};
+  \node[font=\scriptsize,gray,anchor=south west,rotate=-45] at (axis cs:-2.6,2.8) {$s=0$};
+\end{axis}
+\end{tikzpicture}\hspace{4mm}
+\begin{tikzpicture}
+\begin{axis}[buch,scale only axis,width=6.3cm,height=5.7cm,xlabel={$t$ in s},ylabel={$u$},xmin=0,xmax=5,ymin=-4.5,ymax=3,
+    legend pos=south east]
+  \addplot[akzent!70,line width=0.5pt] table[x=t,y=u]{daten/smc_zeit.dat};
+  \addlegendentry{$\sign(s)$}
+  \addplot[haupt,line width=1.1pt] table[x=t,y=ug]{daten/smc_zeit.dat};
+  \addlegendentry{$\sat(s/0.1)$}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+Left: from every starting point the trajectory reaches the switching line and slides along it into
+the origin, despite the unknown disturbance. Right: with $\sign(s)$, the control jumps constantly
+between the limits in sliding mode (chattering); with a boundary layer it is smooth and roughly
+follows $u_{eq}=-x_2-\sin x_1-0.5\sin2t$.
+\end{beispiel}
+
+\section{Properties}
+
+\begin{itemize}
+\item \textbf{Robust:}\index{robust@Robust} in sliding mode insensitive to parameter errors and disturbances, provided
+  these act in the input channel (``matched'') and are bounded.
+\item \textbf{Simple:}\index{simple@Simple} the control law is easy to implement.
+\item \textbf{Natural for switching actuators:}\index{natural for switching actuators@Natural for switching actuators} inverters or DC-DC converters (e.g.\ buck
+  converters) switch anyway; SMC uses this directly.
+\item \textbf{State required:}\index{state required@State required} to compute $s$, the full state must be known, measured or observed.
+\item $|s|$ is a direct measure of control performance.
+\end{itemize}
+
+% =====================================================================
+\chapter{Sliding Mode Observers}\index{sliding mode observer}
+% =====================================================================
+
+An observer estimates the non-measurable state of a system from its input and output. The
+classical Luenberger observer requires an exactly known model. The sliding mode observer
+transfers the robustness of sliding mode control to estimation: it copes with unknown but bounded
+disturbances and can even reconstruct them.
+
+\section{Review: Luenberger observer}
+
+For $\dot\x=\bm A\x+\bm bu$, $y=\bm c^\top\x$, a model runs in parallel with the plant and is
+corrected with the output error:
+\[ \dot{\hat\x}=\bm A\hat\x+\bm bu+\bm l(y-\bm c^\top\hat\x). \]
+The estimation error $\tilde\x=\x-\hat\x$ obeys $\dot{\tilde\x}=(\bm A-\bm l\bm c^\top)\tilde\x$;
+with a suitable $\bm l$ (pole placement) it decays arbitrarily fast. If, however, an unknown
+disturbance acts on the plant, it appears as an excitation in the error system, and the error does
+not vanish.
+
+\section{Structure of the sliding mode observer}
+
+Consider the system
+\[ \dot\x=\bm A\x+\bm bu+\bm b_ww,\qquad y=\bm c^\top\x \]
+with known $\bm A,\bm b,\bm c$ and an unknown, bounded disturbance $w$. In addition to the linear
+correction term, the observer receives a switching term $\bm b_w\,\rho\,\sign(s)$, where $s$
+depends on the output error (Figure~\ref{fig:smo}). If $\rho$ is larger than the influence of the
+disturbance, the switching term enforces a sliding mode on $s=0$, and the disturbance is
+compensated.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.2cm and 1.4cm]
+  \node[block] (strecke) {Plant\\$\dot\x=\bm A\x+\bm bu+\bm b_ww$};
+  \node[left=1.6cm of strecke] (u) {$u$};
+  \node[above=0.7cm of strecke] (w) {$w$};
+  \node[right=3.2cm of strecke] (y) {$y$};
+  \node[block,below=1.4cm of strecke,minimum width=40mm] (modell) {Model\\$\bm A\hat\x+\bm bu$};
+  \node[circle,draw=haupt,inner sep=1pt,right=1.8cm of modell] (sum) {$-$};
+  \node[block,below=1.0cm of modell,fill=akzent!10,draw=akzent] (schalt) {$\bm l\,(\cdot)+\bm b_w\rho\,\sign(s)$};
+  \draw[pfeil] (u) -- (strecke);
+  \draw[pfeil] (w) -- (strecke);
+  \draw[pfeil] (strecke) -- (y);
+  \coordinate (uk) at ($(u)!0.5!(strecke.west)$);
+  \fill[haupt] (uk) circle (1.4pt);
+  \draw[pfeil] (uk) |- (modell);
+  \coordinate (yk) at (sum |- strecke);
+  \fill[haupt] (yk) circle (1.4pt);
+  \draw[pfeil] (yk) -- (sum) node[pos=0.85,right,font=\scriptsize] {$+$};
+  \draw[pfeil] (modell) -- node[above,font=\scriptsize] {$\bm c^\top\hat\x$} (sum);
+  \draw[pfeil] (sum) |- node[pos=0.25,right,font=\scriptsize] {$y-\hat y$} (schalt);
+  \draw[pfeil] (schalt.west) -- ++(-1.0,0) |- ($(modell.west)+(0,-0.2)$);
+  \node[below right=0.05cm and 0.1cm of modell.south east,font=\scriptsize] {$\hat\x$};
+\end{tikzpicture}
+\caption{Structure of the sliding mode observer. A model of the plant runs in parallel; the output
+error feeds a linear and a switching correction term.}
+\label{fig:smo}
+\end{figure}
+
+\section{Design}
+
+The design proceeds in five steps:
+\begin{enumerate}
+\item Transform the system into a suitable form in which disturbance and measurement are aligned
+  appropriately.
+\item Design a stable (Luenberger) observer for the known part.
+\item Choose $\bm Q>0$ and solve the Lyapunov equation for $\bm P$ of the error system; determine
+  the appropriate $s$ via $\dot V$ with $V=\tilde\x^\top\bm P\tilde\x$ (such that the disturbance
+  term in $\dot V$ coincides with the switching term).
+\item Determine the function $h(w)$ through which the disturbance enters $\dot V$ and a bound
+  $\|h(w)\|<h_{\max}$.
+\item Choose $\rho>h_{\max}$ and compute the correction term.
+\end{enumerate}
+As with the equivalent control: in sliding mode, the time average of the switching term equals
+the influence of the disturbance. The \textbf{unknown input}\index{unknown input} is therefore obtained by averaging or
+low-pass filtering the switching term.
+
+\begin{beispiel}[Scalar sliding mode observer]
+Plant $\dot x=-x+u+w$, $y=x$, with $|w|\le W$. Observer:
+\[ \dot{\hat x}=-\hat x+u+l(y-\hat x)+\rho\,\sign(y-\hat x). \]
+Error $e=x-\hat x$: $\dot e=-(1+l)e+w-\rho\,\sign(e)$. With $s=e$ and $V=\frac12e^2$:
+\[ \dot V=-(1+l)e^2+e\,w-\rho|e|\le-(1+l)e^2-|e|(\rho-W)<0\quad\text{for }\rho>W. \]
+The error reaches $e=0$ in finite time and stays there. Then $\dot e=0$, so on average
+$\rho\,\sign(e)=w$: the low-pass filtered switching term is an estimate of the unknown disturbance
+$w(t)$.
+\end{beispiel}

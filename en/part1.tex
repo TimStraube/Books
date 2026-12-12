@@ -1,0 +1,781 @@
+% =====================================================================
+\part{Stochastic Systems}
+% =====================================================================
+
+\chapter{Probability}\label{kap:wkeit}\index{probability}
+
+Engineering systems never deal with exactly known quantities. Sensors are noisy, components
+vary, environments change unpredictably. Probability theory gives us a language in which to
+speak precisely about this uncertainty and to calculate with it. This chapter introduces the basic
+concepts on which the rest of the book builds: events, probabilities, conditional probabilities
+and Bayes' theorem.
+
+\begin{einordnung}{1}
+Every decision starts with a signal, and every measured signal is uncertain: the altimeter of
+the search drone that accompanies us through this book is noisy, its image recognition is occasionally
+wrong, the wind is unpredictable. This part provides the language for describing such
+uncertainty. With Bayes' theorem it already contains the shortest complete chain: an
+uncertain measurement becomes a probability, and the probability supports a well-founded decision,
+for instance whether to end a search after a detection or to continue it.
+\end{einordnung}
+
+\section{The probability model}
+
+A random experiment is a process whose outcome we do not know in advance, such as rolling a die
+or measuring a noisy voltage. Three components describe it mathematically.
+
+\begin{definition}[Probability model]
+\begin{itemize}
+\item The \textbf{sample space}\index{sample space} $\Omega$ contains all possible outcomes of the experiment.
+\item An \textbf{event}\index{event} $A\subseteq\Omega$ is a subset of outcomes. An event ``occurs'' if the
+  outcome lies in $A$.
+\item The \textbf{probability measure}\index{probability measure} $P$ assigns a number $P(A)$ to every event.
+\end{itemize}
+\end{definition}
+
+For a die, $\Omega=\{1,2,3,4,5,6\}$, and the event ``even number'' is $A=\{2,4,6\}$. For a
+voltage measurement, $\Omega=\R$, and an event could be ``the measurement lies between 4.9 and
+5.1\,V''.
+
+Which functions $P$ are admissible as probability measures? In 1933 Kolmogorov stated three
+requirements from which the entire theory can be derived.
+
+\begin{definition}[Kolmogorov's axioms]
+\begin{enumerate}
+\item Non-negativity: $P(A)\ge0$ for every event $A$.
+\item Normalization: $P(\Omega)=1$.
+\item Additivity: if $A$ and $B$ are disjoint ($A\cap B=\emptyset$), then
+  $P(A\cup B)=P(A)+P(B)$.
+\end{enumerate}
+\end{definition}
+
+The axioms do not say \emph{which} value $P(A)$ has, only how the values must fit together.
+Where the numbers come from is a question of interpretation.
+
+\subsection{Three interpretations}
+
+\begin{description}[font=\bfseries\color{haupt}]
+\item[Classical (Laplace).] If all $|\Omega|$ outcomes are equally likely, then
+  \[ P(A)=\frac{|A|}{|\Omega|}=\frac{\text{number of favourable outcomes}}{\text{number of possible outcomes}}. \]
+  For a fair die, $P(\text{even})=3/6=1/2$. The definition assumes symmetry and only works for
+  finitely many outcomes.
+\item[Frequentist.] If the experiment is repeated $n$ times and $A$ occurs $n_A$ times, then
+  $h_n(A)=n_A/n$ is the relative frequency. The probability is its limit
+  $P(A)=\lim_{n\to\infty}h_n(A)$. That this limit exists is justified by the law of large numbers
+  (Chapter~\ref{kap:grenz}).
+\item[Subjective (Bayesian).] $P(A)$ is the degree of belief that $A$ is true, given the
+  available knowledge. This view allows probabilities even for one-off events (``the object in
+  front of the radar is a drone'') and is the basis of the filters in Part~V.
+\end{description}
+
+\subsection{Calculation rules}
+
+Further rules follow immediately from the three axioms. Because $A$ and its complement $\bar A$
+are disjoint and together make up $\Omega$, we have $P(A)+P(\bar A)=P(\Omega)=1$, so
+\[ P(\bar A)=1-P(A). \]
+Splitting $A$ into the disjoint parts $A\setminus B$ and $A\cap B$ gives
+$P(A\setminus B)=P(A)-P(A\cap B)$. Finally, $A\cup B$ is the disjoint union of $A\setminus B$,
+$A\cap B$ and $B\setminus A$; adding the three probabilities yields the \textbf{addition rule}\index{addition rule}
+\begin{equation}
+  P(A\cup B)=P(A)+P(B)-P(A\cap B).
+\end{equation}
+The intersection has to be subtracted because it is contained once in $P(A)$ and once in
+$P(B)$ (Figure~\ref{fig:venn}).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+  \draw[haupt,line width=0.8pt,fill=gray!5,rounded corners=3pt] (-3.2,-1.9) rectangle (3.2,1.9);
+  \node[anchor=north west,font=\small] at (-3.15,1.85) {$\Omega$};
+  \begin{scope}
+    \clip (-0.7,0) circle (1.3);
+    \fill[akzent!40] (0.7,0) circle (1.3);
+  \end{scope}
+  \draw[haupt,line width=0.8pt,fill=haupt!12,fill opacity=0.6] (-0.7,0) circle (1.3);
+  \draw[haupt,line width=0.8pt,fill=tuerkis!15,fill opacity=0.6] (0.7,0) circle (1.3);
+  \node at (-1.3,0) {$A\setminus B$};
+  \node at (1.35,0) {$B\setminus A$};
+  \node[font=\small] at (0,0) {$A\cap B$};
+  \node at (-1.7,1.25) {$A$};
+  \node at (1.7,1.25) {$B$};
+\end{tikzpicture}
+\caption{Venn diagram of two events. The intersection $A\cap B$ is counted twice in
+$P(A)+P(B)$.}
+\label{fig:venn}
+\end{figure}
+
+\subsection{Odds}
+
+In statistics and data fusion, probabilities are often stated as \emph{odds}:
+\[ O(A)=\frac{P(A)}{1-P(A)},\qquad P(A)=\frac{O(A)}{1+O(A)}. \]
+$P(A)=0.8$ corresponds to $O(A)=4$, i.e.\ ``4 to 1''. The range is $[0,\infty)$; the
+\textbf{log-odds}\index{log-odds} $\ln O(A)$ cover all of $\R$ and are symmetric about 0 ($P=0.5$). We will see
+that Bayes' theorem is particularly simple in odds form; track management in
+Chapter~\ref{kap:mot} exploits exactly this.
+
+\section{Conditional probability}\index{conditional probability}
+
+During an experiment we often learn something about the outcome, and the probabilities change:
+if we know that $B$ has occurred, only outcomes in $B$ remain possible. The sample space shrinks
+to $B$, and only the part $A\cap B$ of $A$ remains.
+
+\begin{definition}[Conditional probability]
+For $P(B)>0$, the probability of $A$ given $B$ is
+\[ P(A\mid B)=\frac{P(A\cap B)}{P(B)}. \]
+\end{definition}
+
+Dividing by $P(B)$ ensures $P(B\mid B)=1$: the conditional probability is again a probability
+measure, only on the smaller space $B$.
+
+Rearranging the definition gives the \textbf{multiplication rule}\index{multiplication rule}
+$P(A\cap B)=P(B)\,P(A\mid B)$. Applied repeatedly, it yields for $n$ events
+\begin{equation}
+P(A_1\cap\dots\cap A_n)=P(A_1)\,P(A_2\mid A_1)\,P(A_3\mid A_1\cap A_2)\cdots P(A_n\mid A_1\cap\dots\cap A_{n-1}).
+\end{equation}
+This is exactly how to read a \textbf{tree diagram}\index{tree diagram}: multiply the probabilities along a
+path.
+
+\begin{beispiel}[Two cards without replacement]
+Two cards are drawn from a 32-card deck containing 4 aces. How likely are two aces? With
+$A_i$ = ``the $i$-th card is an ace'':
+\[ P(A_1\cap A_2)=P(A_1)\,P(A_2\mid A_1)=\frac{4}{32}\cdot\frac{3}{31}=\frac{12}{992}\approx0.012. \]
+The second probability is conditional because after the first ace only 3 aces remain among
+31 cards.
+\end{beispiel}
+
+\subsection{Total probability and Bayes' theorem}
+
+If the events $B_1,\dots,B_n$ partition the sample space (every outcome lies in exactly one
+$B_i$), every event $A$ can be split into the pieces $A\cap B_i$. The multiplication rule then
+gives the \textbf{law of total probability}\index{law of total probability}
+\begin{equation}\label{eq:totale}
+P(A)=\sum_i P(A\mid B_i)\,P(B_i).
+\end{equation}
+It can be read as a weighted average: the conditional probabilities $P(A\mid B_i)$ are weighted
+by how often the respective ``case'' $B_i$ occurs.
+
+Often one knows $P(A\mid B)$ but is interested in $P(B\mid A)$. The manufacturer of an image
+recognition system, for example, knows its detection rate for images that really show a drone; in use,
+however, the question is how likely it is that a detection really is a drone. Because $P(A\cap B)$ can be
+written in two ways, $P(A\mid B)P(B)=P(B\mid A)P(A)$, the condition can be reversed:
+
+\begin{satz}[Bayes' theorem]
+For a partition $B_1,\dots,B_n$ of $\Omega$ and $P(A)>0$,
+\[ P(B_j\mid A)=\frac{P(A\mid B_j)\,P(B_j)}{\sum_iP(A\mid B_i)\,P(B_i)}. \]
+$P(B_j)$ is called the \emph{prior} probability, $P(A\mid B_j)$ the \emph{likelihood} and
+$P(B_j\mid A)$ the \emph{posterior} probability.
+\end{satz}
+
+The denominator is the total probability \eqref{eq:totale} and only serves for normalization.
+A common shorthand is therefore $\text{posterior}\propto\text{likelihood}\times\text{prior}$.
+
+\begin{beispiel}[Is that the drone we are looking for?]\label{bsp:test}
+The region is divided into 100 cells. The missing drone is flying in exactly one of them, and before
+the search every cell is equally likely. For a single cell, therefore, $P(D)=1\,\%$ ($D$: the drone is
+here). If the drone is in the cell, the image recognition reports it with $P(+\mid D)=95\,\%$ (detection
+rate); if it is not, it falsely reports it with $P(+\mid\bar D)=10\,\%$ (false alarm rate), because
+distant birds look similar. The first cell searched yields a report. How likely is it that the missing drone
+is actually there?
+
+\begin{center}
+\begin{tikzpicture}[grow=right,level distance=3.4cm,sibling distance=1.5cm,
+    every node/.style={font=\small},
+    level 1/.style={sibling distance=2.6cm},level 2/.style={sibling distance=1.2cm},
+    edge from parent/.style={draw=haupt,line width=0.7pt}]
+  \node[zustand,minimum size=6mm] {}
+    child {node[block,minimum width=12mm,minimum height=6mm] {$\bar D$}
+      child {node[anchor=west] {$-$\quad $0.99\cdot0.90=0.891$} edge from parent node[below,font=\scriptsize] {0.90}}
+      child {node[anchor=west] {$+$\quad $0.99\cdot0.10=0.099$} edge from parent node[above,font=\scriptsize] {0.10}}
+      edge from parent node[below,font=\scriptsize] {0.99}}
+    child {node[block,minimum width=12mm,minimum height=6mm] {$D$}
+      child {node[anchor=west] {$-$\quad $0.01\cdot0.05=0.0005$} edge from parent node[below,font=\scriptsize] {0.05}}
+      child {node[anchor=west,text=akzent!80!black] {$+$\quad $0.01\cdot0.95=0.0095$} edge from parent node[above,font=\scriptsize] {0.95}}
+      edge from parent node[above,font=\scriptsize] {0.01}};
+\end{tikzpicture}
+\end{center}
+
+Total probability of a report: $P(+)=0.0095+0.099=0.1085$. Bayes:
+\[ P(D\mid+)=\frac{0.0095}{0.1085}\approx 8.8\,\%. \]
+Despite the good image recognition, not even one in ten reports is due to the missing drone, because
+the many cells without it produce many false reports even at a small false alarm rate. The search is
+therefore not over; the search drone takes a second look at the cell. If the second image, independently
+of the first, yields a report again, the probability rises to
+$\frac{0.01\cdot0.95^2}{0.01\cdot0.95^2+0.99\cdot0.10^2}\approx47.7\,\%$. This phenomenon (``base rate fallacy'')
+occurs in target tracking in exactly the same way: with many false alarms, a single detection
+carries little information.
+\end{beispiel}
+
+\paragraph{Bayes in odds form.} Dividing Bayes' theorem for $B$ by the one for $\bar B$ cancels
+the denominator:
+\[ \underbrace{\frac{P(B\mid A)}{P(\bar B\mid A)}}_{\text{posterior odds}}
+   =\underbrace{\frac{P(A\mid B)}{P(A\mid\bar B)}}_{\text{likelihood ratio}}\cdot
+    \underbrace{\frac{P(B)}{P(\bar B)}}_{\text{prior odds}}. \]
+In the example: prior odds $1/99$, likelihood ratio $0.95/0.10=9.5$, posterior odds $0.096$,
+so $P(D\mid+)=0.096/1.096=8.8\,\%$. In log-odds the product becomes a sum; every new independent
+observation adds its log-likelihood ratio. This is exactly how the track score in
+Section~\ref{sec:sprt} works.
+
+\section{Independence}\index{independence}
+
+Two events are independent if the occurrence of one reveals nothing about the other, i.e.\
+$P(A\mid B)=P(A)$. By the definition of conditional probability, this is equivalent to the
+symmetric form
+\[ P(A\cap B)=P(A)\,P(B), \]
+which also makes sense for $P(B)=0$ and therefore serves as the definition.
+
+For more than two events, the product formula must hold for \emph{every} subselection, i.e.\
+$P(A_i\cap A_j)=P(A_i)P(A_j)$ for all pairs, $P(A_i\cap A_j\cap A_k)=P(A_i)P(A_j)P(A_k)$ for all
+triples, and so on. Pairwise independence is not enough:
+
+\begin{beispiel}[Pairwise but not mutually independent]
+Two fair coins are tossed. $A$: first coin heads; $B$: second coin heads; $C$: both coins show
+the same. Then $P(A)=P(B)=P(C)=\frac12$ and $P(A\cap B)=P(A\cap C)=P(B\cap C)=\frac14$; all pairs
+are independent. But $P(A\cap B\cap C)=P(\text{heads, heads})=\frac14\neq\frac18=P(A)P(B)P(C)$:
+if $A$ and $B$ are known, $C$ is determined.
+\end{beispiel}
+
+\begin{definition}[Conditional independence]
+$A$ and $B$ are called conditionally independent given $C$ if
+$P(A\cap B\mid C)=P(A\mid C)\,P(B\mid C)$.
+\end{definition}
+
+Conditional independence is the key to all recursive filters: two measurements of the same object
+are \emph{not} independent (both depend on the position), but they are conditionally independent
+\emph{given} the position. Only this allows likelihoods to be simply multiplied.
+
+\begin{merke}
+Disjoint is not the same as independent. Disjoint events with $P(A),P(B)>0$ are in fact always
+\emph{dependent}: $P(A\cap B)=0\neq P(A)P(B)$. If $A$ occurs, one knows for sure that $B$ has not
+occurred.
+\end{merke}
+
+% =====================================================================
+\chapter{Univariate Random Variables}
+% =====================================================================
+
+Events alone are awkward to calculate with. In practice we want to form averages, specify spreads and add
+measured quantities. To this end, the outcomes are assigned numbers.
+
+\begin{definition}[Random variable]
+A random variable is a function $X:\Omega\to\R$ that assigns a real number to every outcome. It
+is called \emph{discrete} if it takes at most countably many values, and \emph{continuous} if it
+has a density.
+\end{definition}
+
+\section{Distributions}
+
+A discrete random variable is described by its \textbf{probability mass function}\index{probability mass function} (PMF)
+$p_X(x)=P(X=x)$. For a continuous random variable, every single value has probability zero;
+instead, the \textbf{density}\index{density} (PDF) $f_X(x)\ge0$ describes how the probability is distributed:
+\[ P(a\le X\le b)=\int_a^bf_X(x)\,dx. \]
+A density is therefore not a probability but probability per unit length; it may also be greater
+than 1. For both cases there is the \textbf{cumulative distribution function}\index{cumulative distribution function} (CDF)
+$F_X(x)=P(X\le x)$.
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+& discrete & continuous\\\midrule
+distribution & PMF $p_X(x)=P(X=x)$ & PDF $f_X(x)\ge0$\\
+normalization & $\sum_x p_X(x)=1$ & $\int_{-\infty}^{\infty} f_X(x)\,dx=1$\\
+CDF & $F_X(x)=\sum_{x_i\le x}p_X(x_i)$ & $F_X(x)=\int_{-\infty}^x f_X(t)\,dt$,\; $f_X=F_X'$\\
+$\E(X)$ & $\sum_x x\,p_X(x)$ & $\int x f_X(x)\,dx$\\
+$\E(g(X))$ & $\sum_x g(x)p_X(x)$ & $\int g(x)f_X(x)\,dx$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The CDF is non-decreasing, right-continuous and runs from $F(-\infty)=0$ to $F(\infty)=1$. Every
+interval probability follows from it: $P(a<X\le b)=F(b)-F(a)$. For discrete variables it is a
+step function whose jump heights are the PMF; for continuous ones it is differentiable, and its
+derivative is the density (Figure~\ref{fig:pdfcdf}).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[halb,xlabel={$x$},ymin=0,ymax=1.05,xmin=0,xmax=7,title={\small Die: PMF and CDF},
+    legend pos=north west]
+  \addplot[ycomb,haupt,line width=2pt,mark=*,mark size=1.8pt] coordinates {(1,1/6)(2,1/6)(3,1/6)(4,1/6)(5,1/6)(6,1/6)};
+  \addlegendentry{$p_X$}
+  \addplot[akzent,const plot,line width=1pt] coordinates {(0,0)(1,1/6)(2,2/6)(3,3/6)(4,4/6)(5,5/6)(6,1)(7,1)};
+  \addlegendentry{$F_X$}
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[halb,xlabel={$x$},ymin=0,ymax=1.05,xmin=0,xmax=4,title={\small Exponential, $\lambda=1.5$},
+    legend pos=north east]
+  \addplot[haupt,domain=0:4,samples=100,name path=f] {1.5*exp(-1.5*x)};
+  \addlegendentry{$f_X$}
+  \addplot[akzent,domain=0:4,samples=100] {1-exp(-1.5*x)};
+  \addlegendentry{$F_X$}
+  \path[name path=achse] (axis cs:0.5,0) -- (axis cs:1.2,0);
+  \addplot[haupt!25] fill between[of=f and achse,soft clip={domain=0.5:1.2}];
+\end{axis}
+\end{tikzpicture}
+\caption{Left a discrete, right a continuous distribution. The shaded area on the right is
+$P(0.5\le X\le1.2)=F(1.2)-F(0.5)\approx0.31$.}
+\label{fig:pdfcdf}
+\end{figure}
+
+\section{Expectation and variance}\index{expectation}
+
+The \textbf{expectation}\index{expectation} $\mu=\E(X)$ is the probability-weighted average of all values;
+physically, it is the centre of mass of the distribution. To compute the expectation of a function
+$g(X)$, one does not need the distribution of $g(X)$: it suffices to average $g$ over the
+distribution of $X$ (table above, last row).
+
+The \textbf{variance}\index{variance} measures the spread around the expectation,
+\[ \Var(X)=\E\big((X-\mu)^2\big)=\E(X^2)-\E(X)^2. \]
+The second form (shift theorem) follows by expanding: $\E(X^2-2\mu X+\mu^2)=\E(X^2)-2\mu^2+\mu^2$.
+The square root $\sigma=\sqrt{\Var(X)}$ is the standard deviation and has the same unit as $X$.
+
+For linear functions,
+\[ \E(aX+b)=a\E(X)+b,\qquad \Var(aX+b)=a^2\Var(X). \]
+A shift by $b$ does not change the spread; a scaling by $a$ enters quadratically. In particular,
+the \textbf{standardized}\index{standardized} variable $Z=(X-\mu)/\sigma$ has expectation 0 and variance 1.
+
+\begin{beispiel}[Die]
+$\E(X)=\frac16(1+\dots+6)=3.5$ and $\E(X^2)=\frac16(1+4+\dots+36)=\frac{91}{6}$, so
+$\Var(X)=\frac{91}{6}-3.5^2=\frac{35}{12}\approx2.92$ and $\sigma\approx1.71$.
+\end{beispiel}
+
+\section{Transformation of random variables}
+
+If a sensor measures a quantity $X$ and converts it into $Y=g(X)$, how is $Y$ distributed? For
+strictly increasing $g$, $F_Y(y)=P(g(X)\le y)=P(X\le g^{-1}(y))=F_X(g^{-1}(y))$. Differentiating
+with respect to $y$ gives the density; for decreasing $g$ the inequality flips and a minus sign
+appears. The absolute value covers both cases:
+
+\begin{satz}[Transformation of densities]
+If $g$ is strictly monotone and differentiable, then $Y=g(X)$ has the density
+\[ f_Y(y)=f_X\big(g^{-1}(y)\big)\,\left|\frac{d g^{-1}(y)}{dy}\right|. \]
+\end{satz}
+
+The factor $|dg^{-1}/dy|$ compensates for $g$ stretching or compressing intervals: the
+probability in a small interval is preserved, but its length changes.
+
+\begin{beispiel}[Generating exponentially distributed random numbers]
+Let $U$ be uniformly distributed on $(0,1)$ and $Y=g(U)=-\frac1\lambda\ln U$. The inverse is
+$u=g^{-1}(y)=e^{-\lambda y}$ with $|du/dy|=\lambda e^{-\lambda y}$. Because $f_U=1$,
+\[ f_Y(y)=1\cdot\lambda e^{-\lambda y},\qquad y\ge0. \]
+$Y$ is therefore exponentially distributed. This \emph{inversion method} is used in simulations
+to generate arbitrary distributions from uniform random numbers; multinomial resampling in the
+particle filter (Section~\ref{sec:resampling}) is the same idea for discrete distributions.
+\end{beispiel}
+
+\section{Standard models}
+
+Some distributions appear so often that they have names of their own. For each one, the table also
+gives the \emph{moment generating function} $M_X(s)=\E(e^{sX})$, which is explained in
+Section~\ref{sec:mgf}.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Distribution & PMF / PDF & $\E(X)$ & $\Var(X)$ & $M_X(s)$\\\midrule
+Bernoulli$(p)$ & $p^x(1-p)^{1-x}$, $x\in\{0,1\}$ & $p$ & $p(1-p)$ & $1-p+pe^s$\\
+Binomial$(n,p)$ & $\binom nx p^x(1-p)^{n-x}$ & $np$ & $np(1-p)$ & $(1-p+pe^s)^n$\\
+Geometric$(p)$ & $p(1-p)^{x-1}$, $x\ge1$ & $1/p$ & $(1-p)/p^2$ & $\frac{pe^s}{1-(1-p)e^s}$\\
+Poisson$(\mu)$ & $\frac{\mu^x}{x!}e^{-\mu}$ & $\mu$ & $\mu$ & $e^{\mu(e^s-1)}$\\
+Uniform$(a,b)$ & $\frac{1}{b-a}$ & $\frac{a+b}{2}$ & $\frac{(b-a)^2}{12}$ & $\frac{e^{sb}-e^{sa}}{s(b-a)}$\\
+Exponential$(\lambda)$ & $\lambda e^{-\lambda x}$, $x\ge0$ & $1/\lambda$ & $1/\lambda^2$ & $\frac{\lambda}{\lambda-s}$\\
+Normal$(\mu,\sigma^2)$ & $\frac{1}{\sqrt{2\pi}\sigma}e^{-\frac{(x-\mu)^2}{2\sigma^2}}$ & $\mu$ & $\sigma^2$ & $e^{\mu s+\sigma^2s^2/2}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Bernoulli, binomial, geometric.} A Bernoulli trial has two outcomes, success (1) with
+probability $p$ and failure (0). Repeating it $n$ times independently and counting the successes
+gives the binomial distribution: for exactly $x$ successes there are $\binom nx$ arrangements,
+each with probability $p^x(1-p)^{n-x}$. The geometric distribution, in contrast, counts the
+trials until the first success: $x-1$ failures, then one success.
+
+\paragraph{Poisson.} Letting $n\to\infty$ and $p\to0$ such that $np=\mu$ stays constant turns the
+binomial distribution into the Poisson distribution. It describes the number of rare events in a
+fixed period or region, such as the number of false alarms of a radar per scan
+(Figure~\ref{fig:binpois}). Expectation and variance are both equal to $\mu$.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,ybar,bar width=4pt,xlabel={$x$},ylabel={$P(X=x)$},ymin=0,
+    xtick={0,...,12},enlarge x limits=0.04,legend pos=north east,
+    every axis plot/.append style={line width=0pt}]
+  \addplot[fill=haupt!40,draw=haupt] table[x=k,y=b20]{daten/binpois.dat};
+  \addlegendentry{Binomial$(20,\,0.15)$}
+  \addplot[fill=tuerkis!50,draw=tuerkis] table[x=k,y=b300]{daten/binpois.dat};
+  \addlegendentry{Binomial$(300,\,0.01)$}
+  \addplot[fill=akzent!70,draw=akzent] table[x=k,y=pois]{daten/binpois.dat};
+  \addlegendentry{Poisson$(3)$}
+\end{axis}
+\end{tikzpicture}
+\caption{All three distributions have expectation 3. The larger $n$ for fixed $np$, the closer
+the binomial distribution is to the Poisson distribution.}
+\label{fig:binpois}
+\end{figure}
+
+\paragraph{Uniform and exponential.} The uniform distribution on $[a,b]$ has a constant density;
+it models, for example, quantization errors (variance $\Delta^2/12$ for step size $\Delta$). The
+exponential distribution describes waiting times between Poisson events and is ``memoryless'':
+how long one has already waited does not change the distribution of the remaining waiting time.
+
+\paragraph{Normal distribution.} The Gaussian bell curve is the most important distribution in
+this book. It is completely determined by its expectation $\mu$ and variance $\sigma^2$, and the
+central limit theorem (Chapter~\ref{kap:grenz}) explains why measurement noise is so often
+normally distributed. The CDF of the standard normal distribution is called $\Phi$; it has no
+closed form and is tabulated. Figure~\ref{fig:normal} shows the ``sigma rules''.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,xlabel={$(x-\mu)/\sigma$},ylabel={$\sigma f_X(x)$},ymin=0,ymax=0.45,
+    xmin=-3.6,xmax=3.6,xtick={-3,...,3}]
+  \addplot[name path=g,haupt,domain=-3.6:3.6,samples=150] {exp(-x^2/2)/sqrt(2*pi)};
+  \path[name path=a] (axis cs:-3.6,0) -- (axis cs:3.6,0);
+  \addplot[haupt!12] fill between[of=g and a,soft clip={domain=-3:3}];
+  \addplot[haupt!25] fill between[of=g and a,soft clip={domain=-2:2}];
+  \addplot[haupt!45] fill between[of=g and a,soft clip={domain=-1:1}];
+  \node[font=\small] at (axis cs:0,0.16) {68.3\,\%};
+  \draw[<->,line width=0.6pt] (axis cs:-2,0.07) -- node[fill=white,font=\scriptsize,inner sep=1pt]{95.5\,\%} (axis cs:2,0.07);
+  \draw[<->,line width=0.6pt] (axis cs:-3,0.015) -- node[fill=white,font=\scriptsize,inner sep=1pt,pos=0.85]{99.7\,\%} (axis cs:3,0.015);
+\end{axis}
+\end{tikzpicture}
+\caption{Standard normal distribution. The interval $\mu\pm k\sigma$ contains about 68.3\,\%,
+95.5\,\% and 99.7\,\% of the probability for $k=1,2,3$.}
+\label{fig:normal}
+\end{figure}
+
+% =====================================================================
+\chapter{Multivariate Random Variables}\label{kap:multivariat}
+% =====================================================================
+
+A state vector of position and velocity, the two coordinates of a radar target, the measurements
+of several sensors: in practice several random quantities almost always occur together.
+What matters then is not only the distribution of each one but how they are related.
+
+\section{Joint, marginal and conditional distributions}
+
+The \textbf{joint distribution}\index{joint distribution} of two random variables is $p_{X_1,X_2}(x_1,x_2)=P(X_1=x_1,X_2=x_2)$
+(discrete) or the joint density $f_{X_1,X_2}$ (continuous); the joint CDF is
+$F(x_1,x_2)=P(X_1\le x_1,X_2\le x_2)$.
+
+If only $X_1$ is of interest, $X_2$ is summed (integrated) out. This is called
+\textbf{marginalization}\index{marginalization}:
+\[ p_{X_1}(x_1)=\sum_{x_2}p_{X_1,X_2}(x_1,x_2),\qquad f_{X_1}(x_1)=\int f_{X_1,X_2}(x_1,x_2)\,dx_2. \]
+The name comes from writing the row sums of a table in its margin.
+
+The \textbf{conditional distribution}\index{conditional distribution} carries over the definition from Chapter~\ref{kap:wkeit}:
+\[ p_{X_1\mid X_2}(x_1\mid x_2)=\frac{p_{X_1,X_2}(x_1,x_2)}{p_{X_2}(x_2)},\qquad
+   p_{X_1,X_2}=p_{X_1\mid X_2}\,p_{X_2}\ \text{(chain rule)}. \]
+$X_1$ and $X_2$ are \textbf{independent}\index{independent} if $p_{X_1,X_2}=p_{X_1}p_{X_2}$ for all $(x_1,x_2)$; then
+the conditional distribution equals the marginal distribution.
+
+\begin{beispiel}[Joint distribution as a table]\label{bsp:tabelle}
+A sensor reports $X_2\in\{0,1\}$ (no object / object); $X_1\in\{0,1,2\}$ is the actual number of
+objects in the field of view:
+\begin{center}
+\begin{tabular}{@{}c|ccc|c@{}}
+\toprule
+& $x_1=0$ & $x_1=1$ & $x_1=2$ & $p_{X_2}$\\\midrule
+$x_2=0$ & 0.40 & 0.08 & 0.02 & 0.50\\
+$x_2=1$ & 0.05 & 0.30 & 0.15 & 0.50\\\midrule
+$p_{X_1}$ & 0.45 & 0.38 & 0.17 & 1\\
+\bottomrule
+\end{tabular}
+\end{center}
+The marginals are the row and column sums. Conditioned on the report ``object'',
+$p_{X_1\mid X_2}(\cdot\mid1)=(0.05,0.30,0.15)/0.5=(0.1,0.6,0.3)$. The quantities are not
+independent: $p_{X_1,X_2}(0,0)=0.40\neq0.45\cdot0.5$.
+\end{beispiel}
+
+\section{Conditional expectation}\index{conditional expectation}
+
+The conditional expectation is the expectation of the conditional distribution,
+\[ \E(X_1\mid X_2=x_2)=\sum_{x_1}x_1\,p_{X_1\mid X_2}(x_1\mid x_2). \]
+It depends on $x_2$; inserting the random variable $X_2$ makes $\E(X_1\mid X_2)$ itself a random
+variable. Averaging it again over $X_2$ gives the ordinary expectation:
+
+\begin{satz}[Law of total (iterated) expectation]
+\[ \E(X_1)=\E\big(\E(X_1\mid X_2)\big)=\sum_{x_2}\E(X_1\mid X_2=x_2)\,p_{X_2}(x_2). \]
+\end{satz}
+
+This is the counterpart of total probability: first compute case by case, then take the weighted
+average. In Example~\ref{bsp:tabelle}, $\E(X_1\mid X_2=1)=0.6+2\cdot0.3=1.2$ and
+$\E(X_1\mid X_2=0)=(0.08+0.04)/0.5=0.24$, so $\E(X_1)=0.5\cdot1.2+0.5\cdot0.24=0.72$, which agrees
+with $0.38+2\cdot0.17$.
+
+The conditional expectation is also the best estimator in the mean-square sense: no function
+$h(X_2)$ has a smaller $\E\big((X_1-h(X_2))^2\big)$. This is exactly why the MMSE estimator in
+Part~V is defined as $\E(\x_k\mid\bm Z^k)$.
+
+\section{Covariance and correlation}\index{covariance}
+
+How strongly are two quantities linearly related? The \textbf{covariance}\index{covariance}
+\[ \Cov(X_1,X_2)=\E\big((X_1-\mu_1)(X_2-\mu_2)\big)=\E(X_1X_2)-\E(X_1)\E(X_2) \]
+is positive if large values of $X_1$ typically go along with large values of $X_2$, and negative
+in the opposite case. Because it depends on the units, it is normalized to the
+\textbf{correlation coefficient}\index{correlation coefficient}
+\[ \rho=\frac{\Cov(X_1,X_2)}{\sigma_1\sigma_2}\in[-1,1]. \]
+$|\rho|=1$ means an exactly linear relationship.
+
+If $X_1,X_2$ are independent, $\E(X_1X_2)=\E(X_1)\E(X_2)$ factorizes and the covariance vanishes.
+The converse does not hold in general:
+
+\begin{beispiel}[Uncorrelated but dependent]
+Let $X$ be uniformly distributed on $[-1,1]$ and $Y=X^2$. $Y$ is completely determined by $X$.
+Nevertheless $\Cov(X,Y)=\E(X^3)-\E(X)\E(X^2)=0-0=0$, because the distribution is symmetric. The
+covariance only measures \emph{linear} dependence. Only for jointly normal quantities does
+$\Cov=0$ imply independence.
+\end{beispiel}
+
+For sums,
+\[ \E(X_1+X_2)=\E(X_1)+\E(X_2),\qquad \Var(X_1+X_2)=\Var(X_1)+\Var(X_2)+2\Cov(X_1,X_2). \]
+The expectation is always linear. The variance gains the covariance term; only for uncorrelated
+quantities do the variances simply add.
+
+\section{Transformation of several random variables}
+
+The transformation of densities carries over to vectors. The derivative is replaced by the
+Jacobian determinant, which states how strongly $G$ distorts areas.
+
+\begin{satz}[Multivariate transformation]
+If $(Y_1,Y_2)=G(X_1,X_2)$ is bijective with Jacobian determinant
+$J=\det\frac{\partial(g_1,g_2)}{\partial(x_1,x_2)}\neq0$, then
+\[ f_{Y_1,Y_2}(y_1,y_2)=\frac{f_{X_1,X_2}(x_1,x_2)}{|J|}\bigg|_{\bm x=G^{-1}(\bm y)}. \]
+\end{satz}
+
+\begin{beispiel}[Polar coordinates]
+$X_1,X_2\sim\N(0,1)$ independent, $f=\frac1{2\pi}e^{-(x_1^2+x_2^2)/2}$. With
+$R=\sqrt{X_1^2+X_2^2}$, $\Phi=\operatorname{atan2}(X_2,X_1)$, the inverse transformation is
+$x_1=r\cos\varphi$, $x_2=r\sin\varphi$. The Jacobian determinant of the forward map is $1/r$, so
+\[ f_{R,\Phi}(r,\varphi)=r\cdot\frac{1}{2\pi}e^{-r^2/2}=\underbrace{re^{-r^2/2}}_{f_R(r)}\cdot\underbrace{\tfrac1{2\pi}}_{f_\Phi(\varphi)}. \]
+The distance is Rayleigh distributed, the angle uniformly distributed, and the two are
+independent. This is how, for example, the distribution of the amplitude of complex noise arises.
+\end{beispiel}
+
+\section{Sum of independent random variables}
+
+An adder that superimposes two independent noise sources is a typical element of stochastic
+systems (Figure~\ref{fig:addierer}). The density of the sum is the \textbf{convolution}\index{convolution} of the
+individual densities:
+\[ f_{X_1+X_2}(y)=(f_{X_1}*f_{X_2})(y)=\int f_{X_1}(y-s)\,f_{X_2}(s)\,ds. \]
+Intuitively: for $Y=y$, $X_2$ must take some value $s$ and $X_1$ the remainder $y-s$; the integral collects all possible $s$.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.8cm]
+  \node (x1) {$X_1\sim f_{X_1}$};
+  \node[circle,draw=haupt,line width=0.8pt,inner sep=1pt,right=1.4cm of x1,font=\large] (s) {$+$};
+  \node[below=1.1cm of s] (x2) {$X_2\sim f_{X_2}$};
+  \node[right=1.4cm of s] (y) {$Y\sim f_{X_1}*f_{X_2}$};
+  \draw[pfeil] (x1) -- (s);
+  \draw[pfeil] (x2) -- (s);
+  \draw[pfeil] (s) -- (y);
+\end{tikzpicture}
+\caption{Adder: the sum of independent random variables has the convolution of the densities as
+its density.}
+\label{fig:addierer}
+\end{figure}
+
+Two uniform random numbers on $[0,1]$ thus give a triangular density on $[0,2]$;
+Figure~\ref{fig:zgs} shows what happens with more summands. Some families of distributions are
+closed under addition:
+\begin{itemize}
+\item Bernoulli$(p)$ + Bernoulli$(p)$ $\sim$ Binomial$(2,p)$,
+\item Poisson$(\mu_1)$ + Poisson$(\mu_2)$ $\sim$ Poisson$(\mu_1+\mu_2)$,
+\item $\N(\mu_1,\sigma_1^2)+\N(\mu_2,\sigma_2^2)\sim\N(\mu_1+\mu_2,\sigma_1^2+\sigma_2^2)$.
+\end{itemize}
+This is most easily proved with the moment generating function.
+
+\section{Moment generating function}\label{sec:mgf}\index{moment generating function}
+
+\begin{definition}[Moment generating function]
+$M_X(s)=\E(e^{sX})$. For continuous $X$ this is the Laplace transform of $f_X$ with $-s$ in place
+of $s$.
+\end{definition}
+
+The name is explained by the series expansion $e^{sX}=1+sX+\frac{s^2}{2}X^2+\dots$: the moments
+$\E(X^k)$ appear as its coefficients. The three most important properties follow:
+\[ M_X(0)=1,\qquad \frac{d^k}{ds^k}M_X(s)\Big|_{s=0}=\E(X^k),\qquad
+   M_{X_1+X_2}(s)=M_{X_1}(s)\,M_{X_2}(s)\ \text{(independent)}. \]
+The last rule is the real benefit: convolution in the original domain becomes a product in the
+transform domain, just as with the Laplace and Fourier transforms.
+
+\begin{beispiel}[Sum of two Poisson variables]
+$M_{X_1}(s)M_{X_2}(s)=e^{\mu_1(e^s-1)}e^{\mu_2(e^s-1)}=e^{(\mu_1+\mu_2)(e^s-1)}$. This is the MGF of
+Poisson$(\mu_1+\mu_2)$. Because the MGF uniquely determines the distribution, the sum is Poisson
+distributed. As a check of the moments: $M'(s)=\mu e^s e^{\mu(e^s-1)}$ gives $M'(0)=\mu=\E(X)$.
+\end{beispiel}
+
+\section{The multivariate normal distribution}\index{normal distribution!multivariate}
+
+\subsection{Bivariate case}
+
+Two jointly normal quantities are determined by $\mu_1,\mu_2,\sigma_1,\sigma_2$ and the
+correlation $\rho$. The conditional distribution is again normal:
+\begin{equation}\label{eq:bivbed}
+X_1\mid X_2=x_2\ \sim\ \N\Big(\mu_1+\rho\frac{\sigma_1}{\sigma_2}(x_2-\mu_2),\ \sigma_1^2(1-\rho^2)\Big).
+\end{equation}
+The formula reveals two things. First, the conditional expectation depends linearly on
+$x_2$; this is the regression line. Second, the conditional variance does not depend on $x_2$ and
+is smaller by the factor $1-\rho^2$: the stronger the correlation, the more $X_2$ reveals about
+$X_1$. Formula~\eqref{eq:bivbed} is, at its core, already the Kalman filter update.
+
+\subsection{General case}
+
+A random vector $\bm X\in\R^n$ is normally distributed, $\bm X\sim\N(\bm\mu,\bm\Sigma)$, if
+\[ f(\bm x)=\frac{1}{\sqrt{(2\pi)^n\det\bm\Sigma}}\exp\!\Big(-\tfrac12(\bm x-\bm\mu)^\top\bm\Sigma^{-1}(\bm x-\bm\mu)\Big). \]
+The covariance matrix $\bm\Sigma$ is symmetric and positive definite; the variances are on the
+diagonal and the covariances off it. The contour lines are ellipses (Figure~\ref{fig:kovellipse}
+in Chapter~\ref{kap:statistik}).
+
+Partitioning $\bm X$ into two blocks $\bm X_1,\bm X_2$ and $\bm\mu$, $\bm\Sigma$ accordingly gives:
+\begin{itemize}
+\item marginal distribution: $\bm X_1\sim\N(\bm\mu_1,\bm\Sigma_{11})$ (simply pick out the matching blocks),
+\item conditional distribution: $\bm X_1\mid\bm x_2\sim\N(\bm\mu_{1|2},\bm\Sigma_{1|2})$ with
+\[ \bm\mu_{1|2}=\bm\mu_1+\bm\Sigma_{12}\bm\Sigma_{22}^{-1}(\bm x_2-\bm\mu_2),\qquad
+   \bm\Sigma_{1|2}=\bm\Sigma_{11}-\bm\Sigma_{12}\bm\Sigma_{22}^{-1}\bm\Sigma_{21}. \]
+\end{itemize}
+For $n=2$ this gives exactly \eqref{eq:bivbed}.
+
+\begin{satz}[Linear transformation]
+If $\bm X\sim\N(\bm\mu_X,\bm\Sigma_X)$ and $\bm Y=\bm A\bm X+\bm b$, then $\bm Y$ is normally
+distributed with
+\[ \bm\mu_Y=\bm A\bm\mu_X+\bm b,\qquad \bm\Sigma_Y=\bm A\bm\Sigma_X\bm A^\top. \]
+\end{satz}
+
+The formula for $\bm\Sigma_Y$ even holds for arbitrary distributions (only normality of the result
+is special). It is the basis of the Kalman prediction $\Pm_{k|k-1}=\bm F\Pm\bm F^\top+\bm Q$.
+
+\begin{beispiel}[Difference of two sensors]
+Two sensors measure the same quantity with $\bm\Sigma=\begin{pmatrix}4&1\\1&9\end{pmatrix}$. The
+difference $D=X_1-X_2$ arises with $\bm A=(1,\ -1)$: $\Var(D)=\bm A\bm\Sigma\bm A^\top=4-1-1+9=11$.
+The positive correlation reduces the variance of the difference compared with $4+9=13$.
+\end{beispiel}
+
+% =====================================================================
+\chapter{Inequalities and Limit Theorems}\label{kap:grenz}
+% =====================================================================
+
+Why does an average over many measurements become more accurate? Why is noise so often normally
+distributed? This chapter answers both questions. The starting point is the sample mean of $n$
+independent, identically distributed (i.i.d.) measurements,
+\[ \bar X_n=\frac1n\sum_{i=1}^nX_i,\qquad \E(\bar X_n)=\mu,\qquad \Var(\bar X_n)=\frac{\sigma^2}{n}. \]
+The expectation follows from linearity, the variance from additivity for independent quantities:
+$\Var(\sum X_i)=n\sigma^2$, divided by $n^2$. The standard deviation of the mean therefore falls
+with $1/\sqrt n$: doubling the accuracy requires four times as many measurements.
+
+\section{Inequalities}
+
+Often only the expectation and variance of a distribution are known. The following two
+inequalities nevertheless provide guaranteed bounds.
+
+\begin{satz}[Markov inequality]
+For $X\ge0$ and $a>0$, $\displaystyle P(X\ge a)\le\frac{\E(X)}{a}$.
+\end{satz}
+\emph{Reason:} $\E(X)\ge\E(X\cdot\bm 1_{X\ge a})\ge a\,P(X\ge a)$. A non-negative quantity cannot
+often be large without driving up the mean.
+
+\begin{satz}[Chebyshev inequality]
+For every random variable with variance $\sigma^2$ and $a>0$,
+$\displaystyle P(|X-\mu|\ge a)\le\frac{\sigma^2}{a^2}$.
+\end{satz}
+\emph{Reason:} apply Markov to the non-negative quantity $(X-\mu)^2$ with threshold $a^2$.
+
+\begin{beispiel}[How sharp is Chebyshev?]
+For $a=2\sigma$, Chebyshev gives $P(|X-\mu|\ge2\sigma)\le\frac14$. For a normal distribution the
+true value is $4.5\,\%$. The bound is coarse but holds for \emph{every} distribution, including
+heavy-tailed ones.
+\end{beispiel}
+
+\section{Law of large numbers}\index{law of large numbers}
+
+Applying Chebyshev to the sample mean gives
+
+\begin{satz}[Weak law of large numbers]
+\[ P(|\bar X_n-\mu|\ge a)\le\frac{\sigma^2}{na^2}\xrightarrow{n\to\infty}0\qquad\text{for every }a>0. \]
+\end{satz}
+
+The sample mean therefore converges (in probability) to the expectation. If $X_i$ is chosen as
+the indicator of an event $A$ (1 if $A$ occurs), then $\bar X_n=h_n(A)$ is the relative frequency
+and $\mu=P(A)$. The law of large numbers thus justifies the frequentist interpretation from
+Chapter~\ref{kap:wkeit}. Figure~\ref{fig:ggz} shows this for dice rolls.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,xmode=log,xlabel={number of rolls $n$},ylabel={$\bar X_n$},ymin=1,ymax=6,
+    xmin=1,xmax=5000,log basis x=10]
+  \addplot[gray,line width=0.6pt,forget plot] table[x=n,y=ob]{daten/ggz.dat};
+  \addplot[gray,line width=0.6pt,forget plot] table[x=n,y=un]{daten/ggz.dat};
+  \addplot[haupt,line width=0.8pt] table[x=n,y=m1]{daten/ggz.dat};
+  \addplot[akzent,line width=0.8pt] table[x=n,y=m2]{daten/ggz.dat};
+  \addplot[tuerkis,line width=0.8pt] table[x=n,y=m3]{daten/ggz.dat};
+  \addplot[black,dashed,line width=0.6pt,domain=1:5000] {3.5};
+\end{axis}
+\end{tikzpicture}
+\caption{Running mean of three sequences of dice rolls. The grey curves are
+$\mu\pm2\sigma/\sqrt n$; the band contracts with $1/\sqrt n$.}
+\label{fig:ggz}
+\end{figure}
+
+\section{Central limit theorem}\index{central limit theorem}
+
+The law of large numbers says \emph{that} $\bar X_n$ tends to $\mu$. The central limit theorem
+says \emph{how} the deviations are distributed, independently of the distribution of the $X_i$.
+
+\begin{satz}[Central limit theorem]
+If $X_1,X_2,\dots$ are i.i.d.\ with expectation $\mu$ and variance $\sigma^2<\infty$, then
+\[ \lim_{n\to\infty}P\Big(\frac{\bar X_n-\mu}{\sigma/\sqrt n}\le a\Big)=\Phi(a). \]
+For large $n$, therefore, $\bar X_n\approx\N(\mu,\sigma^2/n)$ and $\sum_iX_i\approx\N(n\mu,n\sigma^2)$.
+\end{satz}
+
+Figure~\ref{fig:zgs} makes the theorem visible. Even the sum of four uniform numbers can hardly
+be distinguished from a normal distribution.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,xlabel={standardized sum $z$},ylabel={density},ymin=0,ymax=0.62,
+    xmin=-3.5,xmax=3.5,legend pos=north east]
+  \addplot[gray,line width=0.9pt] table[x=z,y=n1]{daten/zgs.dat};
+  \addlegendentry{$n=1$}
+  \addplot[tuerkis,line width=0.9pt] table[x=z,y=n2]{daten/zgs.dat};
+  \addlegendentry{$n=2$}
+  \addplot[haupt,line width=0.9pt] table[x=z,y=n4]{daten/zgs.dat};
+  \addlegendentry{$n=4$}
+  \addplot[akzent,line width=0.9pt] table[x=z,y=n8]{daten/zgs.dat};
+  \addlegendentry{$n=8$}
+  \addplot[black,dashed,line width=0.7pt] table[x=z,y=phi]{daten/zgs.dat};
+  \addlegendentry{$\N(0,1)$}
+\end{axis}
+\end{tikzpicture}
+\caption{Density of the standardized sum of $n$ independent Uniform$(0,1)$ variables, computed
+by repeated convolution. The rectangle becomes a triangle and then quickly a bell curve.}
+\label{fig:zgs}
+\end{figure}
+
+\paragraph{Generalization.} The summands need not be identically distributed. If they are
+independent, $n$ is large (rule of thumb $n>30$) and no single summand dominates the total
+variance, then
+\[ S_n=\sum_iX_i\approx\N\Big(\sum_i\mu_i,\ \sum_i\sigma_i^2\Big). \]
+This explains why thermal noise, manufacturing tolerances or measurement errors, which arise from
+many small independent contributions, are normally distributed to a good approximation.
+
+\paragraph{Application to the binomial distribution.} A Binomial$(n,p)$ variable is a sum of $n$
+Bernoulli variables. For large $n$ it is therefore approximately $\N\big(np,np(1-p)\big)$.
+
+\begin{beispiel}[Defective components]
+In a delivery of $n=400$ components, each is defective with $p=0.05$. How likely are more than 30
+defective ones? With $\mu=20$, $\sigma=\sqrt{400\cdot0.05\cdot0.95}=4.36$:
+\[ P(X>30)\approx1-\Phi\Big(\frac{30-20}{4.36}\Big)=1-\Phi(2.29)\approx1.1\,\%. \]
+(With continuity correction, i.e.\ $30.5$ instead of $30$, one obtains $0.8\,\%$, which is closer
+to the exact value.)
+\end{beispiel}
+
+\begin{merke}
+Chebyshev always holds but is coarse. The central limit theorem is accurate but holds only
+approximately for large $n$. For estimates ``on the safe side'' use Chebyshev; for realistic
+numbers use the normal approximation.
+\end{merke}

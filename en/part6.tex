@@ -1,0 +1,575 @@
+% =====================================================================
+\part{Optimal Control}
+% =====================================================================
+
+\chapter{Numerical Foundations}
+
+Optimal control asks a simple question: what is the best thing to do now, given how the system
+responds to our actions? For almost all interesting systems this question can only be answered
+numerically. Two tools are needed again and again: the numerical solution of differential equations
+(to predict what will happen) and the solution of nonlinear equations (to satisfy optimality
+conditions). This chapter covers both. Optimization itself, from the KKT conditions to SQP and interior
+point methods, is the subject of Part~\ref{teil:so}.
+
+\begin{einordnung}{4,5}
+Now the estimate becomes an action. Optimal control asks which sequence of interventions best
+achieves a goal, taking limits such as the maximum thrust into account. The search drone
+is to come to a stop above a point without overshooting and without tilting too far;
+model predictive control replans for this in every cycle, starting from the currently estimated
+state. The decision thus becomes a computation carried out in real time.
+\end{einordnung}
+
+\section{Numerical integration}\index{numerical integration}
+
+Let a dynamic system be given by $\dot\x=\bm f(\x,\bm u)$. An integration method computes from
+$\x_k\approx\x(t_k)$ an approximation $\x_{k+1}\approx\x(t_k+h)$ with step size $h$. This turns the
+continuous-time model into a discrete-time one, $\x_{k+1}=\bm F(\x_k,\bm u_k)$, which is later used
+for optimization.
+
+\paragraph{Explicit Euler method.} The slope at the beginning of the interval is assumed constant:
+\[ \x_{k+1}=\x_k+h\,\bm f(\x_k,\bm u_k). \]
+The error per step is $O(h^2)$, summed over a fixed time interval $O(h)$: the method has
+\textbf{order}\index{order} 1. Halving $h$ halves the error.
+
+\paragraph{Implicit Euler method.} Here the slope at the \emph{end} of the interval is taken,
+\[ \x_{k+1}=\x_k+h\,\bm f(\x_{k+1},\bm u_k). \]
+$\x_{k+1}$ appears on both sides; in every step a (usually nonlinear) equation must be solved,
+typically with Newton's method from the next section. In return the method is very stable.
+
+\paragraph{Fourth-order Runge-Kutta method (RK4).} The slope is evaluated at four points and
+averaged with weights:
+\begin{gather*}
+\bm k_1=\bm f(\x_k),\quad \bm k_2=\bm f(\x_k+\tfrac h2\bm k_1),\quad \bm k_3=\bm f(\x_k+\tfrac h2\bm k_2),\quad \bm k_4=\bm f(\x_k+h\bm k_3),\\
+\x_{k+1}=\x_k+\tfrac h6(\bm k_1+2\bm k_2+2\bm k_3+\bm k_4).
+\end{gather*}
+The global error is $O(h^4)$: halving $h$ reduces it to one sixteenth.
+
+\begin{beispiel}[Stability on the test problem]
+The test equation $\dot x=\lambda x$ with $\lambda=-3$ and $x(0)=1$ has the solution $e^{-3t}$.
+Explicit Euler gives $x_{k+1}=(1+h\lambda)x_k$. The approximation only decays if $|1+h\lambda|<1$,
+i.e.\ $h<2/|\lambda|=0.67$. At $h=0.6$, $1+h\lambda=-0.8$: the solution oscillates with alternating
+sign; at $h=0.7$ ($-1.1$) it explodes, although the true system is stable. Implicit Euler gives
+$x_{k+1}=x_k/(1-h\lambda)$ and is stable for every $h>0$. The right plot shows the orders: in
+log-log representation the error has slope 1 and 4, respectively.
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[halb,xlabel={$t$},ylabel={$x$},xmin=0,xmax=4,ymin=-1.6,ymax=1.6,legende oben=2]
+  \addplot[black,dashed,domain=0:4,samples=100,line width=0.8pt] {exp(-3*x)};
+  \addlegendentry{exact}
+  \addplot[haupt,mark=*,mark size=1.2pt] table[x=t,y=x]{daten/int_euler02.dat};
+  \addlegendentry{Euler $h=0.2$}
+  \addplot[tuerkis,mark=*,mark size=1.2pt] table[x=t,y=x]{daten/int_euler06.dat};
+  \addlegendentry{Euler $h=0.6$}
+  \addplot[rot,mark=*,mark size=1.2pt] table[x=t,y=x]{daten/int_euler07.dat};
+  \addlegendentry{Euler $h=0.7$}
+  \addplot[gruen,mark=square*,mark size=1.2pt] table[x=t,y=x]{daten/int_impl06.dat};
+  \addlegendentry{implicit $h=0.6$}
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[halb,xmode=log,ymode=log,xlabel={$h$},ylabel={error at $t=1$},legend pos=south east,
+    legend style={font=\scriptsize}]
+  \addplot[haupt,mark=*,mark size=1.4pt] table[x=h,y=euler]{daten/int_ordnung.dat};
+  \addlegendentry{Euler (order 1)}
+  \addplot[akzent,mark=*,mark size=1.4pt] table[x=h,y=rk4]{daten/int_ordnung.dat};
+  \addlegendentry{RK4 (order 4)}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+\end{beispiel}
+
+\begin{merke}
+Stiff systems (eigenmotions of very different speeds) force explicit methods to use tiny step
+sizes, because the fastest eigenmotion sets the stability limit. Implicit methods are usually faster
+there, despite solving an equation per step.
+\end{merke}
+
+\section{Root finding with Newton's method}\index{newton's method@Newton's method}
+
+We seek $\x^*$ with $\bm f(\x^*)=\bm0$. The idea of Newton's method: replace $\bm f$ at the current
+point by its tangent (linearization) and jump to its zero:
+\[ \bm f(\x_k)+\frac{\partial\bm f}{\partial\x}(\x_k)\,(\x_{k+1}-\x_k)=\bm0
+   \quad\Rightarrow\quad
+   \x_{k+1}=\x_k-\Big(\frac{\partial\bm f}{\partial\x}(\x_k)\Big)^{-1}\bm f(\x_k). \]
+In the scalar case this is $x_{k+1}=x_k-f(x_k)/f'(x_k)$.
+
+\paragraph{Convergence.} If $\x_0$ is close enough to a root with invertible Jacobian, the method
+converges \textbf{quadratically}\index{quadratically}: $\|\x_{k+1}-\x^*\|\le c\,\|\x_k-\x^*\|^2$. The number of correct
+digits roughly doubles with each step. Far from the solution, in contrast, it can diverge or jump.
+
+\paragraph{Newton-type methods.} Recomputing and factorizing the Jacobian in every step is expensive.
+Newton-type methods replace it by an approximation $\bm M$, e.g.\ the Jacobian at the starting point:
+\[ \x_{k+1}=\x_k-\bm M^{-1}\bm f(\x_k). \]
+The iteration is a fixed-point iteration $\x_{k+1}=\bm g(\x_k)$ with
+$\bm g'(\x^*)=\bm I-\bm M^{-1}\frac{\partial\bm f}{\partial\x}(\x^*)$. It converges locally if the
+spectral radius of this matrix is less than 1, and does so \emph{linearly} with exactly this rate.
+Scalar: $|1-f'(x^*)/M|<1$. The better $\bm M$ matches the true derivative, the faster.
+
+\begin{beispiel}[Exact and simplified Newton method]
+$f(x)=x^3-2x-5$ has the root $x^*\approx2.0946$. Start at $x_0=3$. The exact method uses
+$f'(x_k)=3x_k^2-2$; the simplified one keeps $M=f'(3)=\wNewtonM$ fixed. Contraction rate of the
+simplified method: $|1-f'(x^*)/M|=\wNewtonKontr$.
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,width=9cm,height=5cm,ymode=log,xlabel={iteration $k$},ylabel={$|x_k-x^*|$},xmin=0,xmax=8,
+    ymin=1e-16,ymax=3,legend pos=south west]
+  \addplot[haupt,mark=*,mark size=1.6pt] table[x=k,y=exakt]{daten/newton.dat};
+  \addlegendentry{exact: quadratic}
+  \addplot[akzent,mark=*,mark size=1.6pt] table[x=k,y=typ]{daten/newton.dat};
+  \addlegendentry{$M$ fixed: linear}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+Quadratic convergence shows as an ever more steeply falling curve, linear convergence as a straight
+line in the logarithmic plot.
+\end{beispiel}
+
+% =====================================================================
+\chapter{Optimal Control of Discrete-Time Systems}\index{optimal control!discrete-time}
+% =====================================================================
+
+\section{The optimal control problem}\index{optimal control problem}
+
+A discrete-time system $\x_{k+1}=\bm F(\x_k,\bm u_k)$ is to be controlled over a horizon of $N$ steps
+such that a sum of costs is minimal:
+\begin{gather*}
+\min_{\x_0,\dots,\x_N,\ \bm u_0,\dots,\bm u_{N-1}}\ \sum_{k=0}^{N-1}L(\x_k,\bm u_k)+E(\x_N)\\
+\text{s.\,t.}\quad \x_{k+1}=\bm F(\x_k,\bm u_k),\quad \x_0=\bar\x,\quad \bm h(\x_k,\bm u_k)\le\bm0.
+\end{gather*}
+$L$ is called the \textbf{stage cost}\index{stage cost} (e.g.\ squared distance to the set point plus control effort),
+$E$ the \textbf{terminal cost}\index{terminal cost}, $\bar\x$ is the measured initial state, and $\bm h$ collects
+constraints on states and controls. This is a nonlinear program (NLP) as in Chapter~\ref{kap:sobeschr}, with a special
+structure: the equality constraints chain the time steps together.
+
+The problem is convex if $L$, $E$ are convex, the constraints describe a convex set and the dynamics
+$\bm F$ are \emph{linear} (affine), because only affine equality constraints preserve convexity.
+
+\section{Sequential and simultaneous approach}
+
+There are two ways of formulating the problem for a solver.
+
+\paragraph{Simultaneous approach.} All states and controls are optimization variables; the dynamics
+appear as equality constraints in the problem. With $\x_k\in\R^{n_x}$, $\bm u_k\in\R^{n_u}$ one has
+$(N+1)n_x+Nn_u$ variables (with free $\x_0$); the problem is large but sparse, and the intermediate
+states may be ``infeasible'' during the iteration. This helps with unstable or strongly nonlinear
+systems.
+
+\paragraph{Sequential approach.} Only the controls (and possibly $\x_0$) are variables; the states are
+eliminated by forward simulation, $\x_k=\bm\phi_k(\x_0,\bm u_0,\dots,\bm u_{k-1})$. This gives
+$n_x+Nn_u$ variables, a smaller but denser and often more strongly nonlinear problem. For unstable
+systems, small changes of early controls can cause huge changes of later states.
+
+\begin{beispiel}[Dimensions]
+A planar drone model with $n_x=4$ states (position and velocity) and $n_u=2$ controls, horizon $N=50$: simultaneous
+$51\cdot4+50\cdot2=304$ variables and $200$ equations (plus initial condition), sequential $4+100=104$
+variables without dynamics equations.
+\end{beispiel}
+
+\section{Linear-quadratic regulator (LQR)}\index{lqr@LQR}
+
+The most important special case: linear dynamics $\x_{k+1}=\bm A\x_k+\bm B\bm u_k$, quadratic cost
+$L=\x^\top\bm Q\x+\bm u^\top\bm R\bm u$ with $\bm Q\succeq0$, $\bm R\succ0$, no constraints. The
+solution is linear state feedback
+\[ \bm u_k=-\bm K_k\x_k,\qquad \bm K_k=(\bm R+\bm B^\top\bm P_{k+1}\bm B)^{-1}\bm B^\top\bm P_{k+1}\bm A, \]
+with the backward \textbf{Riccati recursion}\index{riccati recursion@Riccati recursion}
+\[ \bm P_k=\bm Q+\bm A^\top\bm P_{k+1}\bm A-\bm A^\top\bm P_{k+1}\bm B(\bm R+\bm B^\top\bm P_{k+1}\bm B)^{-1}\bm B^\top\bm P_{k+1}\bm A,\qquad \bm P_N=\bm P_E. \]
+For $N\to\infty$, $\bm P_k$ converges to the solution of the discrete algebraic Riccati equation, and
+$\bm K$ becomes constant. The derivation follows in the section on dynamic programming. The
+Kalman filter in Part~V is a close relative: the same Riccati structure, there forward in time for the
+covariance, here backward for the cost (duality of estimation and control).
+
+\section{Dynamic programming}\index{dynamic programming}
+
+\paragraph{Bellman's principle of optimality.} ``Every tail of an optimal trajectory is itself
+optimal.'' If the best route from A to C passes through B, its second half is also the best route from B to
+C; otherwise the whole route could be improved.
+
+This yields a backward recursion for the \textbf{cost-to-go}\index{cost-to-go} $J_k(\x)$, the minimal cost from state
+$\x$ at time $k$ to the end:
+\[ J_N(\x)=E(\x),\qquad J_k(\x)=\min_{\bm u}\Big(L(\x,\bm u)+J_{k+1}\big(\bm F(\x,\bm u)\big)\Big). \]
+The optimal control is the $\arg\min$ in each step, as a function of the state: DP directly yields a
+control law $\bm u_k^*(\x)$, not just a control sequence. The same equation
+reappears in Part~IX as the Bellman optimality equation, there stochastic and with rewards instead of costs.
+
+\begin{beispiel}[Fastest route to the search area]
+The search drone flies in three stages from the launch site S to the search area G; the edges carry
+flight times in minutes, which depend on wind and terrain.
+\begin{center}
+\begin{tikzpicture}[x=2.6cm,y=1.1cm,kn/.style={circle,draw=haupt,line width=0.8pt,minimum size=8mm,font=\small,fill=haupt!6}]
+  \node[kn] (s) at (0,0) {S};
+  \node[kn] (a) at (1,1) {A}; \node[kn] (b) at (1,-1) {B};
+  \node[kn] (c) at (2,1) {C}; \node[kn] (d) at (2,-1) {D};
+  \node[kn,fill=gruen!15,draw=gruen] (z) at (3,0) {G};
+  \foreach \u/\v/\w/\p in {s/a/2/above,s/b/4/below,a/c/7/above,a/d/3/near start,b/c/1/near start,b/d/5/below,c/z/2/above,d/z/4/below}
+    \draw[pfeil] (\u) -- node[\p,font=\scriptsize,fill=white,inner sep=1pt] {\w} (\v);
+  \node[akzent!80!black,font=\scriptsize] at (2,1.55) {$J=2$};
+  \node[akzent!80!black,font=\scriptsize] at (2,-1.55) {$J=4$};
+  \node[akzent!80!black,font=\scriptsize] at (1,1.55) {$J=7$};
+  \node[akzent!80!black,font=\scriptsize] at (1,-1.55) {$J=3$};
+  \node[akzent!80!black,font=\scriptsize] at (0,-0.6) {$J=7$};
+\end{tikzpicture}
+\end{center}
+Backwards: $J(C)=2$, $J(D)=4$. $J(A)=\min(7+2,\ 3+4)=7$ (via D), $J(B)=\min(1+2,\ 5+4)=3$ (via C).
+$J(S)=\min(2+7,\ 4+3)=7$ via B. Optimal is S--B--C--G with flight time 7, although the first stage to A
+would be shorter. As a by-product, the optimal continuation from every node is known.
+\end{beispiel}
+
+\paragraph{LQR as DP.} Assuming $J_{k+1}(\x)=\x^\top\bm P_{k+1}\x$, the expression in brackets is
+quadratic in $\bm u$; setting the derivative to zero gives $\bm u=-\bm K_k\x$, and substituting shows
+that $J_k$ is again quadratic, with $\bm P_k$ from the Riccati recursion. The quadratic form is
+``inherited'' backwards.
+
+\paragraph{Curse of dimensionality.} In the general case, $J_k$ must be tabulated on a grid of the
+state space. With 100 grid points per dimension, $n_x=6$ already means $10^{12}$ points. DP is
+therefore directly applicable only to small state spaces; larger ones need approximations, such as
+those treated in Part~IX with function approximation.
+
+% =====================================================================
+\chapter{Model Predictive Control}\label{kap:mpc}\index{model predictive control}
+% =====================================================================
+
+\section{The receding horizon principle}
+
+Model predictive control (MPC) turns optimal control into feedback control. In every sampling step:
+\begin{enumerate}
+\item Measure or estimate the state $\bar\x$ (e.g.\ with a Kalman filter from Part~V).
+\item Solve the optimal control problem over $N$ steps with $\x_0=\bar\x$.
+\item Apply only the first control $\bm u_0^*$, discard the rest.
+\item One step later, start again (\emph{receding horizon}).
+\end{enumerate}
+Because the current state enters at every step, MPC is \textbf{feedback}\index{feedback} control, not open-loop
+control: disturbances and model errors are corrected continually. The
+implicit control law $\bm u=\kappa(\bar\x)$ is the solution map of the optimization problem.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=0.75cm,y=0.9cm]
+  \draw[-{Stealth},line width=0.6pt] (0,0) -- (14,0) node[right,font=\small] {$t$};
+  \draw[-{Stealth},line width=0.6pt] (0,0) -- (0,3.2);
+  \draw[gray,dashed] (0,2.4) -- (13.5,2.4) node[right,font=\scriptsize] {set point};
+  \draw[haupt,line width=1.2pt] plot[smooth] coordinates {(0,0.3)(1,0.5)(2,0.8)(3,1.0)(4,1.3)(5,1.45)};
+  \fill[haupt] (5,1.45) circle (2.2pt) node[above left,font=\scriptsize] {$\bar\x$};
+  \draw[akzent,line width=1.2pt,dashed] plot[smooth] coordinates {(5,1.45)(6,1.8)(7,2.05)(8,2.2)(9,2.3)(10,2.35)(11,2.38)};
+  \draw[akzent,line width=1pt] (5,-0.6) -- (6,-0.6) -- (6,-0.9) -- (7,-0.9) -- (7,-1.1) -- (8,-1.1) -- (8,-1.2) -- (11,-1.2);
+  \fill[akzent!40] (5,-0.6) rectangle (6,-1.4);
+  \draw[akzent,line width=1pt] (5,-0.6) -- (6,-0.6);
+  \draw[gray,dotted] (5,3) -- (5,-1.5);
+  \draw[decorate,decoration={brace,amplitude=4pt},line width=0.6pt] (5,3.0) -- node[above=3pt,font=\scriptsize] {prediction horizon $N$} (11,3.0);
+  \node[font=\scriptsize,anchor=east] at (4.8,-1.0) {planned $\bm u_k$};
+  \node[font=\scriptsize,anchor=north,akzent!80!black] at (5.5,-1.45) {applied};
+  \node[font=\scriptsize,haupt] at (2,1.2) {past};
+  \node[font=\scriptsize,akzent!80!black] at (9,1.7) {prediction};
+\end{tikzpicture}
+\caption{Receding horizon: planning covers $N$ steps, only the first one is applied.}
+\label{fig:mpc}
+\end{figure}
+
+\section{Linear MPC}\index{mpc@MPC!linear}
+
+With linear dynamics, quadratic cost and linear constraints (e.g.\ $\bm u_{\min}\le\bm u_k\le\bm u_{\max}$)
+the problem is a convex \textbf{QP}\index{qp@QP}, for which very fast and reliable solvers exist. Without
+constraints, MPC with terminal cost $\bm P_\infty$ is identical to the LQR. The strength of MPC lies in
+the constraints: it plans with the actuator limits from the outset instead of clipping the control
+afterwards.
+
+\paragraph{Stability.} A finite horizon does not automatically guarantee stability, because the
+controller is blind ``beyond the horizon''. Common remedies are a terminal cost $E(\x)=\x^\top\bm P\x$
+with the Riccati solution, a terminal constraint $\x_N\in\mathcal X_f$ or a sufficiently long horizon.
+
+\begin{beispiel}[MPC versus saturated LQR]
+Double integrator ($T=0.1$\,s), control $|u|\le1$, start at $x=-4$ at rest. An LQR with
+$\bm K=(\wLqrKa,\ \wLqrKb)$ is clipped to $\pm1$ afterwards; an MPC with horizon $N=30$ and the same
+weights knows the limit. The saturated LQR accelerates for too long and overshoots because it does
+not plan for the limit when braking. The MPC brakes in time.
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[halb,xlabel={$t$ in s},ylabel={position $x$},xmin=0,xmax=8,legend pos=south east,legend style={font=\scriptsize}]
+  \addplot[haupt,line width=1.1pt] table[x=t,y=x1m]{daten/mpc.dat};
+  \addlegendentry{MPC}
+  \addplot[rot,line width=1.1pt,dashed] table[x=t,y=x1l]{daten/mpc.dat};
+  \addlegendentry{LQR, saturated}
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[halb,xlabel={$t$ in s},ylabel={control $u$},xmin=0,xmax=8,ymin=-1.2,ymax=1.2,legende oben=2]
+  \addplot[haupt,line width=1.1pt,const plot] table[x=t,y=um]{daten/mpc.dat};
+  \addlegendentry{MPC}
+  \addplot[rot,line width=1.1pt,dashed,const plot] table[x=t,y=ul]{daten/mpc.dat};
+  \addlegendentry{LQR, saturated}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+\end{beispiel}
+
+\section{Nonlinear MPC}\index{mpc@MPC!nonlinear}
+
+With nonlinear dynamics an NLP must be solved in every sampling step (NMPC). Computation time is the
+central problem. Common remedies:
+\begin{itemize}
+\item \textbf{Warm start:}\index{warm start@Warm start} the solution of the last step, shifted by one step, is a very good
+  initial guess.
+\item \textbf{Real-time iteration:}\index{real-time iteration@Real-time iteration} only a single SQP iteration per sampling step; the solution
+  improves over time while the system runs.
+\item Efficient derivatives by algorithmic differentiation (Chapter~\ref{kap:ad}) and
+  structure-exploiting QP solvers.
+\end{itemize}
+
+\section{Sampling-based NMPC}\index{mppi@MPPI}
+
+The optimization problem can also be solved without derivatives, by trying things out.
+\textbf{Model predictive path integral control}\index{model predictive path integral control@Model predictive path integral control} (MPPI) works like this:
+\begin{enumerate}
+\item Around a nominal control sequence $\bm U$, generate $K$ randomly perturbed sequences
+  $\bm U+\bm\varepsilon^{(i)}$.
+\item Simulate each sequence with the model and compute its cost $J^{(i)}$ (trivially parallelizable,
+  e.g.\ on a GPU).
+\item Form weights $w^{(i)}\propto\exp(-J^{(i)}/\lambda)$ and normalize; $\lambda$ is called the
+  temperature.
+\item New nominal sequence as a weighted mean: $\bm U\leftarrow\bm U+\sum_iw^{(i)}\bm\varepsilon^{(i)}$.
+\item Apply the first control, shift the sequence, repeat.
+\end{enumerate}
+The weighting is the same idea as importance sampling in the particle filter (Part~V) and the
+softmax policy (Part~IX): good samples count exponentially more.
+
+\paragraph{Pros and cons.} No derivatives are needed; costs and models may be discontinuous
+(collisions, switching), and the simulations can be run in parallel. In return many samples are
+needed, the solution is noisy, constraints can only be included softly via penalty costs, and in
+high dimensions the sampling search becomes inefficient.
+
+\begin{beispiel}[One MPPI iteration]
+Double integrator, target $x=1$, horizon 1.5\,s, 64 samples with noise around the zero sequence. Grey:
+the simulated position trajectories of the samples; green: the result of the weighted averaging after
+just one iteration.
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[buch,width=9cm,height=5cm,xlabel={$t$ in s},ylabel={$x$},xmin=0,xmax=1.5,legend pos=north west]
+  \addplot[gray!45,line width=0.4pt] table[x=t,y=x]{daten/mppi_proben.dat};
+  \addlegendentry{samples}
+  \addplot[akzent,line width=1.6pt] table[x=t,y=x]{daten/mppi_mittel.dat};
+  \addlegendentry{weighted mean}
+  \addplot[gruen,dashed,line width=0.8pt] coordinates {(0,1)(1.5,1)};
+  \addlegendentry{target}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+\end{beispiel}
+
+% =====================================================================
+\chapter{Optimal Control of Continuous-Time Systems}\label{kap:kont}\index{optimal control!continuous-time}
+% =====================================================================
+
+\section{Problem statement}
+
+In the continuous-time case, state and control are functions of time:
+\[ \min_{\x(\cdot),\bm u(\cdot)}\ \int_0^TL\big(\x(t),\bm u(t)\big)\,dt+E\big(\x(T)\big)\qquad
+   \text{s.\,t.}\quad\dot\x(t)=\bm f\big(\x(t),\bm u(t)\big),\quad\x(0)=\bar\x. \]
+The integral is called the \emph{Lagrange term}, $E$ the \emph{Mayer term}; together they form a
+Bolza problem. Because the unknowns are functions, the problem is infinite-dimensional. There are
+three solution approaches, each leading to a different mathematical task:
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Approach & leads to & typical for\\\midrule
+Hamilton-Jacobi-Bellman & partial DE for the cost-to-go & small systems, LQR\\
+Pontryagin (indirect) & two-point boundary value problem & analytical insight, bang-bang\\
+direct (transcription) & finite-dimensional NLP & practical applications, MPC\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{The Hamilton-Jacobi-Bellman equation}\index{hamilton-jacobi-bellman equation@Hamilton-Jacobi-Bellman equation}
+
+Transferring the DP recursion to infinitesimally small time steps turns it into a partial
+differential equation for the cost-to-go $J(\x,t)$:
+\[ -\frac{\partial J}{\partial t}(\x,t)=\min_{\bm u}\Big(L(\x,\bm u)+\nabla_{\x}J(\x,t)^\top\bm f(\x,\bm u)\Big),\qquad J(\x,T)=E(\x). \]
+The derivation: $J(\x,t)=\min_{\bm u}\big(L\,\Delta t+J(\x+\bm f\Delta t,t+\Delta t)\big)$, Taylor
+expansion of $J$ around $(\x,t)$, divide by $\Delta t$, $\Delta t\to0$. As with DP, the solution
+yields a control law; as with DP, it can in general only be computed in small dimensions. For an
+infinite horizon and a time-invariant system, the time derivative vanishes.
+
+\paragraph{LQR as a solution of the HJB equation.} For $\dot\x=\bm A\x+\bm B\bm u$ and
+$L=\x^\top\bm Q\x+\bm u^\top\bm R\bm u$ with $T\to\infty$, one makes the ansatz $J(\x)=\x^\top\bm P\x$.
+Minimizing over $\bm u$ gives $\bm u^*=-\bm R^{-1}\bm B^\top\bm P\x$, and substituting yields the
+\textbf{algebraic Riccati equation}\index{algebraic riccati equation@algebraic Riccati equation}
+\[ \bm A^\top\bm P+\bm P\bm A-\bm P\bm B\bm R^{-1}\bm B^\top\bm P+\bm Q=\bm0. \]
+
+\begin{beispiel}[Scalar LQR]
+$\dot x=2x+u$, cost $\int_0^\infty(3x^2+u^2)\,dt$. Riccati: $4P-P^2+3=0$, so $P=2+\sqrt7\approx4.65$
+(the positive solution). Cost-to-go $J(x)=4.65\,x^2$, control law $u=-Px=-4.65\,x$. The closed loop
+$\dot x=(2-4.65)x=-\sqrt7\,x$ is stable, although the plant is unstable. A larger weight $Q$ on the
+state makes the control faster and more expensive in control energy.
+\end{beispiel}
+
+\section{Pontryagin's minimum principle}\index{pontryagin's minimum principle@Pontryagin's minimum principle}
+
+Pontryagin's principle gives necessary conditions for an optimal trajectory, similar to the KKT
+conditions for an NLP. One defines the \textbf{Hamiltonian}\index{hamiltonian@Hamiltonian} with the \textbf{costate}\index{costate} (adjoint)
+$\bm\lambda(t)$:
+\[ H(\x,\bm u,\bm\lambda)=L(\x,\bm u)+\bm\lambda^\top\bm f(\x,\bm u). \]
+
+\begin{satz}[Minimum principle]
+Along an optimal solution,
+\begin{align*}
+\dot\x&=\nabla_{\bm\lambda}H=\bm f(\x,\bm u), & \x(0)&=\bar\x,\\
+\dot{\bm\lambda}&=-\nabla_{\x}H, & \bm\lambda(T)&=\nabla E\big(\x(T)\big),\\
+\bm u^*(t)&=\arg\min_{\bm u\in\mathcal U}H\big(\x(t),\bm u,\bm\lambda(t)\big).
+\end{align*}
+\end{satz}
+
+The state is fixed at the beginning, the costate at the end: this is a \textbf{two-point boundary
+value problem}. It is solved e.g.\ by ``shooting'': guess an initial value $\bm\lambda(0)$, integrate
+forward, check the terminal condition and correct with Newton. The costate is the gradient of the
+cost-to-go, $\bm\lambda(t)=\nabla_{\x}J(\x(t),t)$; Pontryagin and HJB describe the same thing, once
+along one trajectory, once in the entire state space.
+
+\begin{beispiel}[Soft terminal condition]
+$\dot x=u$, $x(0)=1$, $T=1$, cost $\int_0^1\frac12u^2\,dt+5\,x(1)^2$: one wants to bring $x$ close to
+0 with little effort. Hamiltonian $H=\frac12u^2+\lambda u$.
+\begin{itemize}
+\item $\partial H/\partial u=u+\lambda=0\Rightarrow u=-\lambda$.
+\item $\dot\lambda=-\partial H/\partial x=0\Rightarrow\lambda$ constant.
+\item Terminal condition $\lambda=\partial E/\partial x=10\,x(1)$.
+\end{itemize}
+With constant $u=-\lambda$, $x(1)=1-\lambda$, so $\lambda=10(1-\lambda)$ and $\lambda=\frac{10}{11}$.
+The optimal control is constant $u=-\frac{10}{11}$, the final state $x(1)=\frac1{11}$. With a larger
+terminal weight $c$ instead of 5, $x(1)=1/(1+2c)$ tends to 0: the soft terminal condition becomes a
+hard one.
+\end{beispiel}
+
+\paragraph{Bounded controls.} If $\bm u$ is bounded and $H$ is linear in $\bm u$ (e.g.\ in time-optimal
+problems), the minimum of $H$ always lies on the boundary: the optimal control jumps between the limits
+(\textbf{bang-bang}\index{bang-bang}). The sign of the \emph{switching function} $\partial H/\partial\bm u$ determines
+which limit is active. For the time-optimal double integrator this gives exactly the two-point control
+with the switching curve from Example~\ref{bsp:zeitoptimal}.
+
+\section{Direct methods}
+
+The direct methods follow the motto ``first discretize, then optimize'': the infinite-dimensional
+problem is turned into an NLP and passed to a solver.
+
+\paragraph{Single shooting.} The control is parametrized piecewise constant; the states are eliminated
+by integration over the whole horizon (sequential approach). Few variables, but poorly conditioned
+for unstable systems.
+
+\paragraph{Multiple shooting.} The horizon is divided into intervals, each integrated from its own
+initial state $\bm s_k$. \textbf{Continuity conditions}\index{continuity conditions@Continuity conditions} $\bm s_{k+1}=\bm\phi(\bm s_k,\bm u_k)$ connect
+the pieces (simultaneous approach). More variables, but sparse, well conditioned, and the integration
+can be parallelized.
+
+\paragraph{Collocation.} The state trajectory is also parametrized, e.g.\ by polynomials on each
+interval, and the differential equation only has to be satisfied exactly at a few \emph{collocation
+points}. A separate simulation is no longer needed; the integration is part of the NLP in the form of equations.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1.1cm,y=1cm]
+  \begin{scope}
+  \node[font=\small] at (2,2.3) {Single shooting};
+  \draw[-{Stealth}] (0,0) -- (4.3,0); \draw[-{Stealth}] (0,0) -- (0,2);
+  \draw[haupt,line width=1pt] plot[smooth] coordinates {(0,0.4)(1,0.9)(2,1.1)(3,1.5)(4,1.3)};
+  \fill[haupt] (0,0.4) circle (2pt);
+  \end{scope}
+  \begin{scope}[xshift=5.3cm]
+  \node[font=\small] at (2,2.3) {Multiple shooting};
+  \draw[-{Stealth}] (0,0) -- (4.3,0); \draw[-{Stealth}] (0,0) -- (0,2);
+  \foreach \a/\b/\c in {0/0.4/0.9,1/1.0/1.2,2/1.1/1.6,3/1.45/1.3} {
+    \draw[haupt,line width=1pt] (\a,\b) .. controls (\a+0.4,\b+0.2) and (\a+0.7,\c-0.1) .. (\a+1,\c);
+    \fill[haupt] (\a,\b) circle (2pt);
+  }
+  \foreach \x/\y/\z in {1/0.9/1.0,2/1.2/1.1,3/1.6/1.45} \draw[akzent,line width=1pt] (\x,\y) -- (\x,\z);
+  \node[akzent!80!black,font=\scriptsize] at (2,-0.4) {gaps $\to$ continuity conditions};
+  \end{scope}
+\end{tikzpicture}
+\caption{Single shooting integrates once over the whole horizon. Multiple shooting restarts on each
+interval; the gaps (green) are closed by equality constraints.}
+\label{fig:shooting}
+\end{figure}
+
+Direct methods handle constraints on states and controls without difficulty and need no derivation of
+the optimality conditions. They are therefore the basis of almost all practical NMPC implementations.
+
+% =====================================================================
+\chapter{Algorithmic Differentiation}\label{kap:ad}\index{algorithmic differentiation}
+% =====================================================================
+
+All gradient-based methods need derivatives, often a great many in very little time. There are
+three ways to compute them.
+
+\paragraph{Symbolic.} Differentiate formulas by hand or with a computer algebra system. Exact, but the
+expressions grow quickly (``expression swell''), and for programs with loops and branches it is hardly
+practicable.
+
+\paragraph{Finite differences.}
+\[ \frac{\partial f}{\partial x_i}\approx\frac{f(\x+t\bm e_i)-f(\x)}{t}. \]
+Simple but inaccurate: the truncation error is $O(t)$, the rounding error $O(\epsilon/t)$ with the
+machine precision $\epsilon$. The best $t\approx\sqrt\epsilon\approx10^{-8}$ gives only about eight
+correct digits. A gradient in $n$ dimensions requires $n+1$ function evaluations.
+
+\paragraph{Algorithmic differentiation (AD).} Every program is a composition of simple operations
+($+$, $\times$, $\sin$, $\exp$, \dots) whose derivatives are known. AD applies the chain rule to these
+elementary operations and delivers derivatives to machine precision without building formulas.
+
+\section{Forward mode}\index{algorithmic differentiation!forward mode}
+
+For each intermediate quantity $v_i$ one carries along its directional derivative $\dot v_i$ and
+computes both forward simultaneously. One evaluation yields one directional derivative
+$\nabla f^\top\dot\x$; the full gradient needs $n$ passes. The forward mode is favourable when there
+are few inputs and many outputs.
+
+\begin{beispiel}[Forward mode by hand]
+$f(x_1,x_2)=\sin(x_1x_2)+x_1^2$ at $(1,\ 2)$, direction $\dot\x=(1,0)$, i.e.\ $\partial f/\partial x_1$:
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Operation & Value & Derivative\\\midrule
+$v_1=x_1$ & $1$ & $\dot v_1=1$\\
+$v_2=x_2$ & $2$ & $\dot v_2=0$\\
+$v_3=v_1v_2$ & $2$ & $\dot v_3=\dot v_1v_2+v_1\dot v_2=2$\\
+$v_4=\sin v_3$ & $0.909$ & $\dot v_4=\cos(v_3)\,\dot v_3=-0.832$\\
+$v_5=v_1^2$ & $1$ & $\dot v_5=2v_1\dot v_1=2$\\
+$f=v_4+v_5$ & $1.909$ & $\dot f=\dot v_4+\dot v_5=1.168$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Check: $\partial f/\partial x_1=x_2\cos(x_1x_2)+2x_1=2\cos2+2=1.168$.
+\end{beispiel}
+
+\section{Reverse mode}\index{algorithmic differentiation!reverse mode}
+
+In the reverse mode the function is first evaluated forward and all intermediate values are stored.
+Then one runs backwards through the computational graph and computes the \emph{adjoint} quantities
+$\bar v_i=\partial f/\partial v_i$, starting with $\bar f=1$: each node passes its adjoint, multiplied
+by the local derivative, on to its inputs. A single reverse pass delivers the \emph{complete}
+gradient, no matter how many inputs there are, at no more than a small multiple (about 3 to 5) of the
+cost of one function evaluation. The price is the memory for the intermediate values.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.3cm and 1.8cm,kn/.style={circle,draw=haupt,line width=0.8pt,minimum size=9mm,font=\small,fill=haupt!6}]
+  \node[kn] (x1) {$x_1$};
+  \node[kn,below=of x1] (x2) {$x_2$};
+  \node[kn,right=of x1,yshift=-0.9cm] (v3) {$\times$};
+  \node[kn,right=of v3] (v4) {$\sin$};
+  \node[kn,above=0.6cm of v4] (v5) {$(\cdot)^2$};
+  \node[kn,right=of v4,yshift=0.9cm,fill=gruen!15,draw=gruen] (f) {$+$};
+  \draw[pfeil] (x1) -- (v3); \draw[pfeil] (x2) -- (v3); \draw[pfeil] (v3) -- (v4);
+  \draw[pfeil] (x1) -- (v5); \draw[pfeil] (v4) -- (f); \draw[pfeil] (v5) -- (f);
+  \draw[akzent,-{Stealth},line width=0.9pt,dashed] ($(f.south)+(0.2,-0.2)$) to[out=-90,in=-10] ($(x2.east)+(0.1,-0.25)$);
+  \node[akzent!80!black,font=\scriptsize,anchor=north] at ($(v4.south)+(0,-1.55)$) {backwards: $\bar v_i=\partial f/\partial v_i$};
+\end{tikzpicture}
+\caption{Computational graph of $f=\sin(x_1x_2)+x_1^2$. Values are computed forwards, adjoints
+backwards.}
+\label{fig:ad}
+\end{figure}
+
+For optimization this is ideal: a scalar cost function with thousands of variables gets its gradient
+for the price of a few function evaluations. Backpropagation in neural networks (Part~IX) is exactly
+the reverse mode. Tools such as CasADi build the computational graph from the model and automatically
+supply gradients, Jacobians and Hessians to the NLP solvers.
+
+\begin{merke}
+Rule of thumb: forward mode for $f:\R^n\to\R^m$ with $n\ll m$, reverse mode for $n\gg m$, in
+particular for gradients of scalar cost functions.
+\end{merke}

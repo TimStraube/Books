@@ -1,0 +1,30 @@
+% Titelseite: ein Motiv auf nachtblauem Grund (titelbild.tex): Verrauschte Bahnen aus einer Wolke
+% unsicherer Messungen münden in einen einzigen Grenzzyklus
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+  % Hintergrund
+  \shade[top color=nacht,bottom color=haupt!85!black]
+    (current page.south west) rectangle (current page.north east);
+  % feines Raster
+  \begin{scope}[shift={(current page.south west)}]
+    \draw[white,opacity=0.05,line width=0.3pt,step=7mm] (0,0) grid (21,29.7);
+  \end{scope}
+  \input{titelbild}
+  % Akzentlinie und Titel
+  \fill[akzent] ($(current page.north west)+(2.2,-17.2)$) rectangle ++(1.6,0.14);
+  \node[anchor=north west,text=white,font=\sffamily\bfseries\fontsize{36}{42}\selectfont,align=left]
+    at ($(current page.north west)+(2.1,-17.6)$) {Vom unsicheren Signal\\[2pt]zum sicheren Handeln};
+  \node[anchor=north west,text=white!80!haupt,font=\sffamily\normalsize,align=left,text width=15cm]
+    at ($(current page.north west)+(2.2,-21.6)$)
+    {Stochastische Systeme \textperiodcentered{} Lineare Systeme \textperiodcentered{} Nichtlineare Systeme\\[2pt]
+     Systemoptimierung \textperiodcentered{} Multi Sensor Data Fusion\\[2pt]
+     Adaptive Signalverarbeitung \textperiodcentered{} Optimale Regelung\\[2pt]
+     Adaptive Regelung \textperiodcentered{} Reinforcement Learning};
+  \node[anchor=south west,text=white,font=\sffamily\bfseries\LARGE,align=left]
+    at ($(current page.south west)+(2.2,2.2)$) {Tim Straube};
+  \node[anchor=south east,text=white!65!haupt,font=\sffamily\small]
+    at ($(current page.south east)+(-2.2,2.2)$) {Dezember 2026};
+\end{tikzpicture}
+\end{titlepage}
+\cleardoublepage
