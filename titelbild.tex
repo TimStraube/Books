@@ -1,0 +1,12 @@
+% Titelbild beider Ausgaben (Daten: daten.py, Abschnitt Titelbild): Aus einer Wolke unsicherer
+% Messpunkte laufen verrauschte Bahnen nach außen, werden ruhiger und münden alle in denselben
+% Grenzzyklus. Eine Bahn ist hervorgehoben: die Entscheidung.
+\begin{axis}[at={($(current page.north west)+(10.9cm,-8.7cm)$)},anchor=origin,hide axis,clip=false,
+    x=3.05cm,y=3.05cm,xmin=-4.5,xmax=4.5,ymin=-4.5,ymax=4.5,unbounded coords=jump,no markers]
+  \addplot[tuerkis!55!white,line width=0.6pt,opacity=0.3] table[x=x,y=y]{daten/titel_aussen.dat};
+  \addplot[tuerkis!45!white,line width=0.5pt,opacity=0.38] table[x=x,y=y]{daten/titel_bahnen.dat};
+  \addplot[only marks,mark=*,mark size=1.8pt,mark options={draw=none,fill=white},opacity=0.8]
+    table[x=x,y=y]{daten/titel_punkte.dat};
+  \addplot[akzent,line width=1.8pt,line cap=round] table[x=x,y=y]{daten/titel_wahl.dat};
+  \addplot[akzent,line width=3.8pt,line join=round] table[x=x,y=y]{daten/titel_zyklus.dat} -- cycle;
+\end{axis}

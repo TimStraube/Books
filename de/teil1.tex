@@ -1,0 +1,1544 @@
+% =====================================================================
+\part{Stochastische Systeme}
+% =====================================================================
+
+\chapter{Wahrscheinlichkeit}\label{kap:wkeit}\index{wahrscheinlichkeit@Wahrscheinlichkeit}
+
+Technische Systeme arbeiten nie mit exakt bekannten Größen. Sensoren rauschen,
+Bauteile streuen, Umgebungen ändern sich unvorhersehbar. Die Wahrscheinlichkeitsrechnung
+gibt uns eine Sprache, in der sich diese Unsicherheit präzise beschreiben und
+berechnen lässt. Dieses Kapitel legt die Grundbegriffe fest, auf denen der Rest des Buchs
+aufbaut: Ereignisse, Wahrscheinlichkeiten, bedingte Wahrscheinlichkeiten und den Satz von
+Bayes.
+
+\begin{einordnung}{1}
+Am Anfang jeder Entscheidung steht ein Signal, und jedes gemessene Signal ist unsicher: Der
+Höhenmesser der Suchdrohne, die uns durch dieses Buch begleitet, rauscht, ihre Bilderkennung
+irrt sich gelegentlich, der Wind ist nicht vorhersehbar. Dieser Teil liefert die Sprache, in der man
+diese Unsicherheit beschreibt. Mit dem Satz von Bayes enthält er schon die kürzeste vollständige
+Kette: Aus einer unsicheren Messung wird eine Wahrscheinlichkeit und aus ihr eine begründete
+Entscheidung, etwa ob die Suche nach einer Meldung beendet ist oder weitergeht.
+\end{einordnung}
+
+\section{Das Wahrscheinlichkeitsmodell}
+
+Ein Zufallsexperiment ist ein Vorgang, dessen Ausgang wir vorher nicht kennen, etwa der
+Wurf eines Würfels oder die Messung einer verrauschten Spannung. Um damit rechnen zu
+können, beschreiben wir es durch drei Bestandteile.
+
+\begin{definition}[Wahrscheinlichkeitsmodell]
+\begin{itemize}
+\item Der \textbf{Ergebnisraum}\index{ergebnisraum@Ergebnisraum} $\Omega$ enthält alle möglichen Ausgänge des Experiments.
+\item Ein \textbf{Ereignis}\index{ereignis@Ereignis} $A\subseteq\Omega$ ist eine Teilmenge von Ergebnissen.
+  Ein Ereignis \glqq tritt ein\grqq, wenn das Ergebnis in $A$ liegt.
+\item Das \textbf{Wahrscheinlichkeitsmaß}\index{wahrscheinlichkeitsmass@Wahrscheinlichkeitsmaß} $P$ ordnet jedem Ereignis eine Zahl $P(A)$ zu.
+\end{itemize}
+\end{definition}
+
+Beim Würfel ist $\Omega=\{1,2,3,4,5,6\}$, das Ereignis \glqq gerade Augenzahl\grqq{} ist
+$A=\{2,4,6\}$. Bei einer Spannungsmessung ist $\Omega=\R$, und ein Ereignis könnte
+\glqq die Messung liegt zwischen 4.9 und 5.1\,V\grqq{} sein.
+
+Welche Funktionen $P$ sind als Wahrscheinlichkeitsmaß zulässig? Kolmogorov hat 1933 drei
+Forderungen aufgestellt, aus denen sich die gesamte Theorie ableiten lässt.
+
+\begin{definition}[Axiome nach Kolmogorov]
+\begin{enumerate}
+\item Nichtnegativität: $P(A)\ge0$ für jedes Ereignis $A$.
+\item Normierung: $P(\Omega)=1$.
+\item Additivität: Sind $A$ und $B$ disjunkt ($A\cap B=\emptyset$), so gilt
+  $P(A\cup B)=P(A)+P(B)$.
+\end{enumerate}
+\end{definition}
+
+Die Axiome sagen nicht, \emph{welchen} Wert $P(A)$ hat, sondern nur, wie die Werte
+zusammenpassen müssen. Woher die Zahlen kommen, ist eine Frage der Interpretation.
+
+\subsection{Drei Interpretationen}
+
+\begin{description}[font=\bfseries\color{haupt}]
+\item[Klassisch (Laplace).] Sind alle $|\Omega|$ Ergebnisse gleich wahrscheinlich, so ist
+  \[ P(A)=\frac{|A|}{|\Omega|}=\frac{\text{Anzahl günstiger Ergebnisse}}{\text{Anzahl möglicher Ergebnisse}}. \]
+  Für den fairen Würfel ist $P(\text{gerade})=3/6=1/2$. Die Definition setzt Symmetrie
+  voraus und funktioniert nur bei endlich vielen Ergebnissen.
+\item[Frequentistisch.] Wiederholt man das Experiment $n$-mal und tritt $A$ dabei
+  $n_A$-mal ein, so ist $h_n(A)=n_A/n$ die relative Häufigkeit. Die Wahrscheinlichkeit
+  ist ihr Grenzwert $P(A)=\lim_{n\to\infty}h_n(A)$. Dass dieser Grenzwert existiert,
+  begründet das Gesetz der großen Zahlen (Kapitel~\ref{kap:grenz}).
+\item[Subjektiv (Bayes'sch).] $P(A)$ ist der Grad der Überzeugung, dass $A$ wahr ist,
+  gegeben das vorhandene Wissen. Diese Sicht erlaubt Wahrscheinlichkeiten auch für
+  einmalige Ereignisse (\glqq das Objekt vor dem Radar ist eine Drohne\grqq) und ist
+  die Grundlage der Filter in Teil~V.
+\end{description}
+
+\subsection{Rechenregeln}
+
+Aus den drei Axiomen folgen sofort weitere Regeln. Weil $A$ und sein Komplement $\bar A$
+disjunkt sind und zusammen $\Omega$ ergeben, gilt $P(A)+P(\bar A)=P(\Omega)=1$, also
+\[ P(\bar A)=1-P(A). \]
+Zerlegt man $A$ in die disjunkten Teile $A\setminus B$ und $A\cap B$, folgt
+$P(A\setminus B)=P(A)-P(A\cap B)$. Schließlich ist $A\cup B$ die disjunkte Vereinigung von
+$A\setminus B$, $A\cap B$ und $B\setminus A$; addiert man die drei Wahrscheinlichkeiten,
+erhält man den \textbf{Additionssatz}\index{additionssatz@Additionssatz}
+\begin{equation}
+  P(A\cup B)=P(A)+P(B)-P(A\cap B).
+\end{equation}
+Die Schnittmenge muss abgezogen werden, weil sie in $P(A)$ und in $P(B)$ jeweils einmal
+enthalten ist (Abbildung~\ref{fig:venn}).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+  \draw[haupt,line width=0.8pt,fill=gray!5,rounded corners=3pt] (-3.2,-1.9) rectangle (3.2,1.9);
+  \node[anchor=north west,font=\small] at (-3.15,1.85) {$\Omega$};
+  \begin{scope}
+    \clip (-0.7,0) circle (1.3);
+    \fill[akzent!40] (0.7,0) circle (1.3);
+  \end{scope}
+  \draw[haupt,line width=0.8pt,fill=haupt!12,fill opacity=0.6] (-0.7,0) circle (1.3);
+  \draw[haupt,line width=0.8pt,fill=tuerkis!15,fill opacity=0.6] (0.7,0) circle (1.3);
+  \node at (-1.3,0) {$A\setminus B$};
+  \node at (1.35,0) {$B\setminus A$};
+  \node[font=\small] at (0,0) {$A\cap B$};
+  \node at (-1.7,1.25) {$A$};
+  \node at (1.7,1.25) {$B$};
+\end{tikzpicture}
+\caption{Venn-Diagramm zweier Ereignisse. Die Schnittmenge $A\cap B$ wird bei
+$P(A)+P(B)$ doppelt gezählt.}
+\label{fig:venn}
+\end{figure}
+
+\subsection{Odds}
+
+In Statistik und Datenfusion gibt man Wahrscheinlichkeiten oft als \emph{Chancen} (Odds)
+an:
+\[ O(A)=\frac{P(A)}{1-P(A)},\qquad P(A)=\frac{O(A)}{1+O(A)}. \]
+$P(A)=0.8$ entspricht $O(A)=4$, also \glqq 4 zu 1\grqq. Der Wertebereich ist
+$[0,\infty)$; die \textbf{Log-Odds}\index{log-odds@Log-Odds} $\ln O(A)$ liegen auf ganz $\R$ und sind symmetrisch
+um 0 ($P=0.5$). Wir werden sehen, dass sich der Satz von Bayes in Odds-Form besonders
+einfach schreibt; beim Track-Management in Kapitel~\ref{kap:mot} wird genau das
+ausgenutzt.
+
+\section{Bedingte Wahrscheinlichkeit}\index{bedingte wahrscheinlichkeit@Bedingte Wahrscheinlichkeit}
+
+Oft erfahren wir während eines Experiments etwas über den Ausgang. Dann ändern sich die
+Wahrscheinlichkeiten: Weiß man, dass $B$ eingetreten ist, kommen nur noch Ergebnisse in
+$B$ in Frage. Der Ergebnisraum schrumpft auf $B$, und von $A$ bleibt nur der Teil
+$A\cap B$ übrig.
+
+\begin{definition}[Bedingte Wahrscheinlichkeit]
+Für $P(B)>0$ ist die Wahrscheinlichkeit von $A$ unter der Bedingung $B$
+\[ P(A\mid B)=\frac{P(A\cap B)}{P(B)}. \]
+\end{definition}
+
+Die Division durch $P(B)$ sorgt dafür, dass $P(B\mid B)=1$ gilt: Die bedingte
+Wahrscheinlichkeit ist wieder ein Wahrscheinlichkeitsmaß, nur auf dem kleineren Raum $B$.
+
+Stellt man die Definition um, erhält man die \textbf{Multiplikationsregel}\index{multiplikationsregel@Multiplikationsregel}
+$P(A\cap B)=P(B)\,P(A\mid B)$. Wiederholt angewandt ergibt sie für $n$ Ereignisse
+\begin{equation}
+P(A_1\cap\dots\cap A_n)=P(A_1)\,P(A_2\mid A_1)\,P(A_3\mid A_1\cap A_2)\cdots P(A_n\mid A_1\cap\dots\cap A_{n-1}).
+\end{equation}
+Das ist genau das, was man in einem \textbf{Baumdiagramm}\index{baumdiagramm@Baumdiagramm} tut: Man multipliziert die
+Wahrscheinlichkeiten entlang eines Pfades.
+
+\begin{beispiel}[Zwei Karten ohne Zurücklegen]
+Aus einem Skatblatt (32 Karten, 4 Asse) werden zwei Karten gezogen. Wie wahrscheinlich
+sind zwei Asse? Mit $A_i$ = \glqq $i$-te Karte ist ein Ass\grqq:
+\[ P(A_1\cap A_2)=P(A_1)\,P(A_2\mid A_1)=\frac{4}{32}\cdot\frac{3}{31}=\frac{12}{992}\approx0.012. \]
+Die zweite Wahrscheinlichkeit ist bedingt, weil nach dem ersten Ass nur noch 3 Asse unter
+31 Karten liegen.
+\end{beispiel}
+
+\subsection{Totale Wahrscheinlichkeit und Satz von Bayes}
+
+Zerlegen die Ereignisse $B_1,\dots,B_n$ den Ergebnisraum disjunkt (jedes Ergebnis liegt in
+genau einem $B_i$), so lässt sich jedes Ereignis $A$ in die Stücke $A\cap B_i$ zerlegen.
+Mit der Multiplikationsregel folgt der \textbf{Satz von der totalen Wahrscheinlichkeit}\index{satz von der totalen wahrscheinlichkeit@Satz von der totalen Wahrscheinlichkeit}
+\begin{equation}\label{eq:totale}
+P(A)=\sum_i P(A\mid B_i)\,P(B_i).
+\end{equation}
+Man kann ihn als gewichteten Mittelwert lesen: Die bedingten Wahrscheinlichkeiten
+$P(A\mid B_i)$ werden mit der Häufigkeit $P(B_i)$ der jeweiligen \glqq Fälle\grqq{}
+gewichtet.
+
+Häufig kennt man $P(A\mid B)$, interessiert sich aber für $P(B\mid A)$. Der Hersteller
+einer Bilderkennung kennt etwa deren Trefferquote bei Bildern, die wirklich eine Drohne zeigen; im
+Einsatz will man aber wissen, wie wahrscheinlich hinter einer Meldung tatsächlich eine Drohne steckt. Weil $P(A\cap B)$ sich auf zwei Arten schreiben
+lässt, $P(A\mid B)P(B)=P(B\mid A)P(A)$, kann man die Bedingung umdrehen:
+
+\begin{satz}[Satz von Bayes]
+Für eine disjunkte Zerlegung $B_1,\dots,B_n$ von $\Omega$ und $P(A)>0$ gilt
+\[ P(B_j\mid A)=\frac{P(A\mid B_j)\,P(B_j)}{\sum_iP(A\mid B_i)\,P(B_i)}. \]
+$P(B_j)$ heißt \emph{a-priori-Wahrscheinlichkeit} (Prior), $P(A\mid B_j)$
+\emph{Likelihood} und $P(B_j\mid A)$ \emph{a-posteriori-Wahrscheinlichkeit} (Posterior).
+\end{satz}
+
+Der Nenner ist die totale Wahrscheinlichkeit \eqref{eq:totale} und dient nur der
+Normierung. Man schreibt deshalb oft kurz $\text{Posterior}\propto\text{Likelihood}\times\text{Prior}$.
+
+\begin{beispiel}[Ist das die gesuchte Drohne?]\label{bsp:test}
+Die Region ist in 100 Felder eingeteilt. In genau einem davon fliegt die gesuchte Drohne, und vor der
+Suche ist jedes Feld gleich wahrscheinlich. Für ein einzelnes Feld gilt also $P(D)=1\,\%$ ($D$: die
+Drohne ist hier). Die Bilderkennung meldet die Drohne, wenn sie im Feld ist, mit $P(+\mid D)=95\,\%$
+(Erkennungsrate), und wenn sie nicht dort ist, fälschlich mit $P(+\mid\bar D)=10\,\%$
+(Fehlalarmrate), weil Vögel in der Ferne ähnlich aussehen. Im ersten abgesuchten Feld kommt eine
+Meldung. Wie wahrscheinlich ist die gesuchte Drohne tatsächlich dort?
+
+\begin{center}
+\begin{tikzpicture}[grow=right,level distance=3.4cm,sibling distance=1.5cm,
+    every node/.style={font=\small},
+    level 1/.style={sibling distance=2.6cm},level 2/.style={sibling distance=1.2cm},
+    edge from parent/.style={draw=haupt,line width=0.7pt}]
+  \node[zustand,minimum size=6mm] {}
+    child {node[block,minimum width=12mm,minimum height=6mm] {$\bar D$}
+      child {node[anchor=west] {$-$\quad $0.99\cdot0.90=0.891$} edge from parent node[below,font=\scriptsize] {0.90}}
+      child {node[anchor=west] {$+$\quad $0.99\cdot0.10=0.099$} edge from parent node[above,font=\scriptsize] {0.10}}
+      edge from parent node[below,font=\scriptsize] {0.99}}
+    child {node[block,minimum width=12mm,minimum height=6mm] {$D$}
+      child {node[anchor=west] {$-$\quad $0.01\cdot0.05=0.0005$} edge from parent node[below,font=\scriptsize] {0.05}}
+      child {node[anchor=west,text=akzent!80!black] {$+$\quad $0.01\cdot0.95=0.0095$} edge from parent node[above,font=\scriptsize] {0.95}}
+      edge from parent node[above,font=\scriptsize] {0.01}};
+\end{tikzpicture}
+\end{center}
+
+Totale Wahrscheinlichkeit einer Meldung: $P(+)=0.0095+0.099=0.1085$. Bayes:
+\[ P(D\mid+)=\frac{0.0095}{0.1085}\approx 8.8\,\%. \]
+Trotz der guten Bilderkennung steckt nicht einmal hinter jeder zehnten Meldung die gesuchte Drohne, weil
+die vielen Felder ohne Drohne auch bei kleiner Fehlalarmrate viele falsche Meldungen
+liefern. Die Suche ist also nicht beendet; die Suchdrohne sieht sich das Feld noch einmal an. Liefert
+das zweite Bild unabhängig vom ersten wieder eine Meldung, steigt die
+Wahrscheinlichkeit auf $\frac{0.01\cdot0.95^2}{0.01\cdot0.95^2+0.99\cdot0.10^2}\approx47.7\,\%$.
+Dieses Phänomen (\glqq Base Rate Fallacy\grqq) tritt in der Zielverfolgung genauso auf:
+Bei vielen Fehlalarmen ist eine einzelne Detektion wenig aussagekräftig.
+\end{beispiel}
+
+\paragraph{Bayes in Odds-Form.} Teilt man den Satz von Bayes für $B$ durch den für
+$\bar B$, kürzt sich der Nenner heraus:
+\[ \underbrace{\frac{P(B\mid A)}{P(\bar B\mid A)}}_{\text{Posterior-Odds}}
+   =\underbrace{\frac{P(A\mid B)}{P(A\mid\bar B)}}_{\text{Likelihood-Quotient}}\cdot
+    \underbrace{\frac{P(B)}{P(\bar B)}}_{\text{Prior-Odds}}. \]
+Im Beispiel: Prior-Odds $1/99$, Likelihood-Quotient $0.95/0.10=9.5$, Posterior-Odds
+$0.096$, also $P(D\mid+)=0.096/1.096=8.8\,\%$. In Log-Odds wird aus dem Produkt eine
+Summe; jede neue unabhängige Beobachtung addiert ihren Log-Likelihood-Quotienten. Genau so
+arbeitet der Track-Score in Abschnitt~\ref{sec:sprt}.
+
+\section{Unabhängigkeit}\index{unabhaengigkeit@Unabhängigkeit}
+
+Zwei Ereignisse sind unabhängig, wenn das Eintreten des einen nichts über das andere
+verrät, also $P(A\mid B)=P(A)$. Mit der Definition der bedingten Wahrscheinlichkeit ist
+das gleichbedeutend mit der symmetrischen Form
+\[ P(A\cap B)=P(A)\,P(B), \]
+die auch für $P(B)=0$ sinnvoll ist und deshalb als Definition dient.
+
+Bei mehr als zwei Ereignissen muss die Produktformel für \emph{jede} Teilauswahl gelten,
+also $P(A_i\cap A_j)=P(A_i)P(A_j)$ für alle Paare, $P(A_i\cap A_j\cap A_k)=P(A_i)P(A_j)P(A_k)$
+für alle Tripel usw. Paarweise Unabhängigkeit reicht nicht aus:
+
+\begin{beispiel}[Paarweise, aber nicht gemeinsam unabhängig]
+Zwei faire Münzen werden geworfen. $A$: erste Münze Kopf; $B$: zweite Münze Kopf; $C$:
+beide Münzen zeigen dasselbe. Es gilt $P(A)=P(B)=P(C)=\frac12$ und
+$P(A\cap B)=P(A\cap C)=P(B\cap C)=\frac14$; alle Paare sind unabhängig. Aber
+$P(A\cap B\cap C)=P(\text{Kopf, Kopf})=\frac14\neq\frac18=P(A)P(B)P(C)$: Kennt man $A$ und
+$B$, ist $C$ sicher bestimmt.
+\end{beispiel}
+
+\begin{definition}[Bedingte Unabhängigkeit]
+$A$ und $B$ heißen bedingt unabhängig gegeben $C$, wenn
+$P(A\cap B\mid C)=P(A\mid C)\,P(B\mid C)$.
+\end{definition}
+
+Bedingte Unabhängigkeit ist der Schlüssel zu allen rekursiven Filtern: Zwei Messungen
+desselben Objekts sind \emph{nicht} unabhängig (beide hängen von der Position ab), wohl
+aber bedingt unabhängig, \emph{gegeben} die Position. Erst dadurch lassen sich
+Likelihoods einfach multiplizieren.
+
+Unabhängig darf man nicht mit disjunkt verwechseln. Disjunkte Ereignisse mit $P(A),P(B)>0$ sind
+sogar immer \emph{abhängig}: $P(A\cap B)=0\neq P(A)P(B)$. Tritt $A$ ein, weiß man sicher,
+dass $B$ nicht eingetreten ist.
+
+% =====================================================================
+\chapter{Univariate Zufallsvariablen}
+% =====================================================================
+
+Mit Ereignissen allein lässt sich schlecht rechnen. Man möchte Mittelwerte bilden,
+Streuungen angeben und Messgrößen addieren. Dazu ordnet man den Ergebnissen Zahlen zu.
+
+% Enger gesetzt, damit Abbildung~\ref{fig:pdfcdf} noch auf die erste Kapitelseite passt.
+\begin{engersatz}[1]
+\begin{definition}[Zufallsvariable]
+Eine Zufallsvariable ist eine Funktion $X:\Omega\to\R$, die jedem Ergebnis eine reelle
+Zahl zuordnet. Sie heißt \emph{diskret} bei höchstens abzählbar vielen Werten
+und \emph{stetig}, wenn sie eine Dichte hat.
+\end{definition}
+
+\section{Verteilungen}
+
+Eine diskrete Zufallsvariable wird durch ihre \textbf{Wahrscheinlichkeitsfunktion}\index{wahrscheinlichkeitsfunktion@Wahrscheinlichkeitsfunktion} (PMF,
+probability mass function) $p_X(x)=P(X=x)$ beschrieben. Bei einer stetigen
+Zufallsvariable hat jeder einzelne Wert die Wahrscheinlichkeit null; stattdessen gibt
+die \textbf{Dichte}\index{dichte@Dichte} (PDF) $f_X(x)\ge0$ an, wie sie sich verteilt:
+\[ P(a\le X\le b)=\int_a^bf_X(x)\,dx. \]
+Eine Dichte ist also keine Wahrscheinlichkeit, sondern Wahrscheinlichkeit pro Längeneinheit;
+sie darf größer als 1 sein. Für beide gibt es die
+\textbf{Verteilungsfunktion}\index{verteilungsfunktion@Verteilungsfunktion} (CDF) $F_X(x)=P(X\le x)$.
+
+\begin{center}
+\begin{minipage}{\linewidth}\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+& diskret & stetig\\\midrule
+Verteilung & PMF $p_X(x)=P(X=x)$ & PDF $f_X(x)\ge0$\\
+Normierung & $\sum_x p_X(x)=1$ & $\int_{-\infty}^{\infty} f_X(x)\,dx=1$\\
+CDF & $F_X(x)=\sum_{x_i\le x}p_X(x_i)$ & $F_X(x)=\int_{-\infty}^x f_X(t)\,dt$,\; $f_X=F_X'$\\
+$\E(X)$ & $\sum_x x\,p_X(x)$ & $\int x f_X(x)\,dx$\\
+$\E(g(X))$ & $\sum_x g(x)p_X(x)$ & $\int g(x)f_X(x)\,dx$\\
+\bottomrule
+\end{tabular}
+\captionof{table}{Diskrete und stetige Zufallsvariablen im Vergleich.}\label{tab:verteilungen}
+\end{minipage}
+\end{center}
+
+Die CDF ist monoton steigend, rechtsstetig und läuft von $F(-\infty)=0$ nach
+$F(\infty)=1$. Aus ihr folgt jede Intervallwahrscheinlichkeit:
+$P(a<X\le b)=F(b)-F(a)$. Bei diskreten Variablen ist sie eine Treppenfunktion, deren
+Sprunghöhen die PMF sind; bei stetigen ist sie differenzierbar, und die Ableitung ist die
+Dichte (Abbildung~\ref{fig:pdfcdf}).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[halb,height=4.0cm,xlabel={$x$},ymin=0,ymax=1.05,xmin=0,xmax=7,title={\small Würfel: PMF und CDF},
+    legend pos=north west]
+  \addplot[ycomb,haupt,line width=2pt,mark=*,mark size=1.8pt] coordinates {(1,1/6)(2,1/6)(3,1/6)(4,1/6)(5,1/6)(6,1/6)};
+  \addlegendentry{$p_X$}
+  \addplot[akzent,const plot,line width=1pt] coordinates {(0,0)(1,1/6)(2,2/6)(3,3/6)(4,4/6)(5,5/6)(6,1)(7,1)};
+  \addlegendentry{$F_X$}
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[halb,height=4.0cm,xlabel={$x$},ymin=0,ymax=1.6,xmin=0,xmax=4,title={\small Exponential, $\lambda=1.5$},
+    legend pos=north east]
+  \addplot[haupt,domain=0:4,samples=100,name path=f] {1.5*exp(-1.5*x)};
+  \addlegendentry{$f_X$}
+  \addplot[akzent,domain=0:4,samples=100] {1-exp(-1.5*x)};
+  \addlegendentry{$F_X$}
+  \path[name path=achse] (axis cs:0.5,0) -- (axis cs:1.2,0);
+  \addplot[haupt!25] fill between[of=f and achse,soft clip={domain=0.5:1.2}];
+\end{axis}
+\end{tikzpicture}
+\caption{Links eine diskrete, rechts eine stetige Verteilung. Die schraffierte Fläche
+rechts ist $P(0.5\le X\le1.2)=F(1.2)-F(0.5)\approx0.31$.}
+\label{fig:pdfcdf}
+\end{figure}
+\end{engersatz}
+
+\section{Erwartungswert und Varianz}\index{erwartungswert@Erwartungswert}
+
+Der \textbf{Erwartungswert}\index{erwartungswert@Erwartungswert} $\mu=\E(X)$ ist der mit den Wahrscheinlichkeiten gewichtete
+Mittelwert aller Werte, physikalisch der Schwerpunkt der Verteilung. Um den Erwartungswert
+einer Funktion $g(X)$ zu berechnen, braucht man die Verteilung von $g(X)$ nicht: Es reicht,
+$g$ über die Verteilung von $X$ zu mitteln (Tabelle~\ref{tab:verteilungen}, letzte Zeile).
+
+Die \textbf{Varianz}\index{varianz@Varianz} misst die Streuung um den Erwartungswert,
+\[ \Var(X)=\E\big((X-\mu)^2\big)=\E(X^2)-\E(X)^2. \]
+Die zweite Form (Verschiebungssatz) folgt durch Ausmultiplizieren:
+$\E(X^2-2\mu X+\mu^2)=\E(X^2)-2\mu^2+\mu^2$. Die Wurzel $\sigma=\sqrt{\Var(X)}$ ist die
+Standardabweichung mit der Einheit von $X$.
+
+Für lineare Funktionen gilt
+\[ \E(aX+b)=a\E(X)+b,\qquad \Var(aX+b)=a^2\Var(X). \]
+Eine Verschiebung um $b$ ändert die Streuung nicht, eine Skalierung um $a$ geht quadratisch
+ein. Insbesondere hat die \textbf{standardisierte} Variable $Z=(X-\mu)/\sigma$ den
+Erwartungswert 0 und die Varianz 1.
+
+\begin{beispiel}[Würfel]
+Jede Augenzahl hat die Wahrscheinlichkeit $\frac16$:
+\begin{align*}
+\E(X)&=1\cdot\tfrac16+2\cdot\tfrac16+3\cdot\tfrac16+4\cdot\tfrac16+5\cdot\tfrac16+6\cdot\tfrac16=\tfrac{21}6=3.5,\\
+\E(X^2)&=1^2\cdot\tfrac16+2^2\cdot\tfrac16+3^2\cdot\tfrac16+4^2\cdot\tfrac16+5^2\cdot\tfrac16+6^2\cdot\tfrac16
+  =\tfrac{1+4+9+16+25+36}6=\tfrac{91}6,\\
+\Var(X)&=\E(X^2)-\E(X)^2=\tfrac{91}{6}-3.5^2=\tfrac{35}{12}\approx2.92,\qquad\sigma=\sqrt{2.92}\approx1.71.
+\end{align*}
+\end{beispiel}
+
+\section{Transformation von Zufallsvariablen}\index{transformation von zufallsvariablen@Transformation von Zufallsvariablen}\label{sec:trafo}
+
+Misst ein Sensor eine Größe $X$ und rechnet sie in $Y=g(X)$ um, wie ist dann $Y$
+verteilt? Für streng monoton steigendes $g$ gilt
+$F_Y(y)=P(g(X)\le y)=P(X\le g^{-1}(y))=F_X(g^{-1}(y))$. Ableiten nach $y$ liefert die
+Dichte; bei fallendem $g$ dreht sich die Ungleichung um, und es entsteht ein Minuszeichen.
+Beide Fälle fasst der Betrag zusammen:
+
+\begin{satz}[Dichtetransformation]
+Ist $g$ streng monoton und differenzierbar, so hat $Y=g(X)$ die Dichte
+\[ f_Y(y)=f_X\big(g^{-1}(y)\big)\,\left|\frac{d g^{-1}(y)}{dy}\right|. \]
+\end{satz}
+
+Der Faktor $|dg^{-1}/dy|$ gleicht aus, dass $g$ Intervalle streckt oder staucht: Die
+Wahrscheinlichkeit in einem kleinen Intervall bleibt erhalten, seine Länge ändert sich.
+
+\begin{beispiel}[Exponentialverteilte Zufallszahlen erzeugen]
+Sei $U$ gleichverteilt auf $(0,1)$ und $Y=g(U)=-\frac1\lambda\ln U$. Die Umkehrfunktion
+ist $u=g^{-1}(y)=e^{-\lambda y}$ mit $|du/dy|=\lambda e^{-\lambda y}$. Wegen $f_U=1$ folgt
+\[ f_Y(y)=1\cdot\lambda e^{-\lambda y},\qquad y\ge0. \]
+$Y$ ist also exponentialverteilt. Diese \emph{Inversionsmethode} benutzt man in
+Simulationen, um aus gleichverteilten Zufallszahlen beliebige Verteilungen zu erzeugen;
+das multinomiale Resampling im Partikelfilter (Abschnitt~\ref{sec:resampling}) ist
+dieselbe Idee für diskrete Verteilungen.
+\end{beispiel}
+
+\section{Standardmodelle}\index{standardmodelle@Standardmodelle}
+
+Einige Verteilungen tauchen so oft auf, dass man sie mit Namen kennt. Tabelle~\ref{tab:standardmodelle} nennt
+zu jeder auch die \emph{momenterzeugende Funktion} $M_X(s)=\E(e^{sX})$, die in
+Abschnitt~\ref{sec:mgf} erklärt wird.
+
+\begin{center}
+\begin{minipage}{\linewidth}\centering
+\small
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Verteilung & PMF / PDF & $\E(X)$ & $\Var(X)$ & $M_X(s)$\\\midrule
+Bernoulli$(p)$ & $p^x(1-p)^{1-x}$, $x\in\{0,1\}$ & $p$ & $p(1-p)$ & $1-p+pe^s$\\
+Binomial$(n,p)$ & $\binom nx p^x(1-p)^{n-x}$ & $np$ & $np(1-p)$ & $(1-p+pe^s)^n$\\
+Geometrisch$(p)$ & $p(1-p)^{x-1}$, $x\ge1$ & $1/p$ & $(1-p)/p^2$ & $\frac{pe^s}{1-(1-p)e^s}$\\
+Poisson$(\mu)$ & $\frac{\mu^x}{x!}e^{-\mu}$ & $\mu$ & $\mu$ & $e^{\mu(e^s-1)}$\\
+Uniform$(a,b)$ & $\frac{1}{b-a}$ & $\frac{a+b}{2}$ & $\frac{(b-a)^2}{12}$ & $\frac{e^{sb}-e^{sa}}{s(b-a)}$\\
+Exponential$(\lambda)$ & $\lambda e^{-\lambda x}$, $x\ge0$ & $1/\lambda$ & $1/\lambda^2$ & $\frac{\lambda}{\lambda-s}$\\
+Normal$(\mu,\sigma^2)$ & $\frac{1}{\sqrt{2\pi}\sigma}e^{-\frac{(x-\mu)^2}{2\sigma^2}}$ & $\mu$ & $\sigma^2$ & $e^{\mu s+\sigma^2s^2/2}$\\
+\bottomrule
+\end{tabular}
+\captionof{table}{Standardmodelle mit Erwartungswert, Varianz und momenterzeugender Funktion.}\label{tab:standardmodelle}
+\end{minipage}
+\end{center}
+
+\paragraph{Bernoulli, Binomial, Geometrisch.} Ein Bernoulli-Versuch hat zwei Ausgänge,
+Erfolg (1) mit Wahrscheinlichkeit $p$ und Misserfolg (0). Wiederholt man ihn $n$-mal
+unabhängig und zählt die Erfolge, erhält man die Binomialverteilung: Für genau $x$
+Erfolge gibt es $\binom nx$ Anordnungen, jede mit Wahrscheinlichkeit $p^x(1-p)^{n-x}$.
+Die geometrische Verteilung zählt dagegen die Versuche bis zum ersten Erfolg: $x-1$
+Misserfolge, dann ein Erfolg.
+
+\paragraph{Poisson.} Lässt man $n\to\infty$ und $p\to0$ gehen, sodass $np=\mu$ konstant
+bleibt, wird die Binomialverteilung zur Poisson-Verteilung. Sie beschreibt die Anzahl
+seltener Ereignisse in einem festen Zeitraum oder Gebiet, etwa die Zahl der Fehlalarme
+eines Radars pro Scan (Abbildung~\ref{fig:binpois}). Erwartungswert und Varianz sind beide
+gleich $\mu$.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,ybar,bar width=4pt,xlabel={$x$},ylabel={$P(X=x)$},ymin=0,
+    xtick={0,...,12},enlarge x limits=0.04,legend pos=north east,
+    every axis plot/.append style={line width=0pt}]
+  \addplot[fill=haupt!40,draw=haupt] table[x=k,y=b20]{daten/binpois.dat};
+  \addlegendentry{Binomial$(20,\,0.15)$}
+  \addplot[fill=tuerkis!50,draw=tuerkis] table[x=k,y=b300]{daten/binpois.dat};
+  \addlegendentry{Binomial$(300,\,0.01)$}
+  \addplot[fill=akzent!70,draw=akzent] table[x=k,y=pois]{daten/binpois.dat};
+  \addlegendentry{Poisson$(3)$}
+\end{axis}
+\end{tikzpicture}
+\caption{Alle drei Verteilungen haben den Erwartungswert 3. Je größer $n$ bei festem
+$np$, desto näher liegt die Binomial- an der Poisson-Verteilung.}
+\label{fig:binpois}
+\end{figure}
+
+\begin{herleitung}{Von der Binomial- zur Poisson-Verteilung}
+Mit $p=\mu/n$ ordnet man die Binomialwahrscheinlichkeit so um, dass sich jeder Faktor einzeln betrachten lässt:
+\[ \binom nx\Big(\frac\mu n\Big)^x\Big(1-\frac\mu n\Big)^{n-x}
+   =\frac{\mu^x}{x!}\cdot\underbrace{\frac{n(n-1)\cdots(n-x+1)}{n^x}}_{\to\,1}\cdot
+    \underbrace{\Big(1-\frac\mu n\Big)^n}_{\to\,e^{-\mu}}\cdot\underbrace{\Big(1-\frac\mu n\Big)^{-x}}_{\to\,1}. \]
+Der erste Bruch hat oben und unten $x$ Faktoren, die für $n\to\infty$ alle gleich werden; der zweite Faktor ist die
+bekannte Grenzwertdarstellung der Exponentialfunktion. Übrig bleibt $\frac{\mu^x}{x!}e^{-\mu}$. Auch die Momente
+gehen mit: $\E(X)=np=\mu$ und $\Var(X)=np(1-p)\to\mu$.
+\end{herleitung}
+
+\paragraph{Uniform und Exponential.} Die Gleichverteilung auf $[a,b]$ hat eine konstante
+Dichte; sie modelliert z.\,B.\ Quantisierungsfehler (Varianz $\Delta^2/12$ bei
+Stufenbreite $\Delta$). Die Exponentialverteilung beschreibt Wartezeiten zwischen
+Poisson-Ereignissen und ist \glqq gedächtnislos\grqq: Wie lange man schon gewartet hat,
+ändert die Verteilung der Restwartezeit nicht.
+
+\paragraph{Normalverteilung.} Die Gaußsche Glockenkurve ist die wichtigste Verteilung des
+Buchs. Sie ist durch Erwartungswert $\mu$ und Varianz $\sigma^2$ vollständig bestimmt, und
+der Zentrale Grenzwertsatz (Kapitel~\ref{kap:grenz}) erklärt, warum Messrauschen so oft
+normalverteilt ist. Die CDF der Standardnormalverteilung heißt $\Phi$; sie hat keine
+geschlossene Form und wird tabelliert. Abbildung~\ref{fig:normal} zeigt die
+\glqq Sigma-Regeln\grqq.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,height=4.7cm,xlabel={$(x-\mu)/\sigma$},ylabel={$\sigma f_X(x)$},ymin=0,ymax=0.6,
+    xmin=-3.6,xmax=3.6,xtick={-3,...,3},ytick={0,0.1,...,0.4}]
+  \addplot[name path=g,haupt,domain=-3.6:3.6,samples=150] {exp(-x^2/2)/sqrt(2*pi)};
+  \path[name path=a] (axis cs:-3.6,0) -- (axis cs:3.6,0);
+  \addplot[haupt!12] fill between[of=g and a,soft clip={domain=-3:3}];
+  \addplot[haupt!25] fill between[of=g and a,soft clip={domain=-2:2}];
+  \addplot[haupt!45] fill between[of=g and a,soft clip={domain=-1:1}];
+  \draw[gray!70,densely dashed,line width=0.4pt] (axis cs:-1,0.2420) -- (axis cs:-1,0.457)
+    (axis cs:1,0.2420) -- (axis cs:1,0.457);
+  \draw[{Stealth[length=1.8mm]}-{Stealth[length=1.8mm]},line width=0.6pt,haupt!80!black] (axis cs:-1,0.445) --
+    node[fill=white,font=\scriptsize,inner sep=1.5pt]{68.3\,\%} (axis cs:1,0.445);
+  \draw[gray!70,densely dashed,line width=0.4pt] (axis cs:-2,0.0540) -- (axis cs:-2,0.517)
+    (axis cs:2,0.0540) -- (axis cs:2,0.517);
+  \draw[{Stealth[length=1.8mm]}-{Stealth[length=1.8mm]},line width=0.6pt,haupt!80!black] (axis cs:-2,0.505) --
+    node[fill=white,font=\scriptsize,inner sep=1.5pt]{95.5\,\%} (axis cs:2,0.505);
+  \draw[gray!70,densely dashed,line width=0.4pt] (axis cs:-3,0.0044) -- (axis cs:-3,0.577)
+    (axis cs:3,0.0044) -- (axis cs:3,0.577);
+  \draw[{Stealth[length=1.8mm]}-{Stealth[length=1.8mm]},line width=0.6pt,haupt!80!black] (axis cs:-3,0.565) --
+    node[fill=white,font=\scriptsize,inner sep=1.5pt]{99.7\,\%} (axis cs:3,0.565);
+\end{axis}
+\end{tikzpicture}
+\caption{Standardnormalverteilung. Im Intervall $\mu\pm k\sigma$ liegen für $k=1,2,3$ etwa
+68.3\,\%, 95.5\,\% und 99.7\,\% der Wahrscheinlichkeit.}
+\label{fig:normal}
+\end{figure}
+
+% =====================================================================
+\chapter{Multivariate Zufallsvariablen}\label{kap:multivariat}
+% =====================================================================
+\begin{engersatz}
+
+Ein Zustandsvektor aus Position und Geschwindigkeit, die beiden Koordinaten eines
+Radarziels, die Messungen mehrerer Sensoren: In der Praxis betrachtet man fast immer mehrere
+Zufallsgrößen gleichzeitig. Entscheidend ist dann nicht nur die Verteilung jeder einzelnen,
+sondern ihr Zusammenhang.
+
+\section{Gemeinsame, Rand- und bedingte Verteilungen}
+
+Die \textbf{gemeinsame Verteilung}\index{gemeinsame verteilung@gemeinsame Verteilung} zweier Zufallsvariablen ist
+$p_{X_1,X_2}(x_1,x_2)=P(X_1=x_1,X_2=x_2)$ (diskret) bzw.\ die gemeinsame Dichte
+$f_{X_1,X_2}$ (stetig); die gemeinsame CDF ist $F(x_1,x_2)=P(X_1\le x_1,X_2\le x_2)$.
+
+Interessiert nur $X_1$, summiert (integriert) man $X_2$ heraus. Das heißt
+\textbf{Marginalisierung}\index{marginalisierung@Marginalisierung}:
+\[ p_{X_1}(x_1)=\sum_{x_2}p_{X_1,X_2}(x_1,x_2),\qquad f_{X_1}(x_1)=\int f_{X_1,X_2}(x_1,x_2)\,dx_2. \]
+Der Name kommt daher, dass man bei einer Tabelle die Zeilensummen an den Rand schreibt.
+
+Die \textbf{bedingte Verteilung}\index{bedingte verteilung@bedingte Verteilung} überträgt die Definition aus Kapitel~\ref{kap:wkeit}:
+\[ p_{X_1\mid X_2}(x_1\mid x_2)=\frac{p_{X_1,X_2}(x_1,x_2)}{p_{X_2}(x_2)},\qquad
+   p_{X_1,X_2}=p_{X_1\mid X_2}\,p_{X_2}\ \text{(Kettenregel)}. \]
+$X_1$ und $X_2$ sind \textbf{unabhängig}, wenn $p_{X_1,X_2}=p_{X_1}p_{X_2}$ für alle
+$(x_1,x_2)$ gilt; dann ist die bedingte Verteilung gleich der Randverteilung.
+
+\begin{beispiel}[Gemeinsame Verteilung als Tabelle]\label{bsp:tabelle}
+Ein Sensor meldet $X_2\in\{0,1\}$ (kein Objekt / Objekt), $X_1\in\{0,1,2\}$ ist die
+tatsächliche Anzahl Objekte im Sichtbereich:
+\begin{center}
+\begin{tabular}{@{}c|ccc|c@{}}
+\toprule
+& $x_1=0$ & $x_1=1$ & $x_1=2$ & $p_{X_2}$\\\midrule
+$x_2=0$ & 0.40 & 0.08 & 0.02 & 0.50\\
+$x_2=1$ & 0.05 & 0.30 & 0.15 & 0.50\\\midrule
+$p_{X_1}$ & 0.45 & 0.38 & 0.17 & 1\\
+\bottomrule
+\end{tabular}
+\end{center}
+Die Ränder entstehen durch Zeilen- bzw.\ Spaltensummen. Bedingt auf die Meldung
+\glqq Objekt\grqq{} ist $p_{X_1\mid X_2}(\cdot\mid1)=(0.05,0.30,0.15)/0.5=(0.1,0.6,0.3)$.
+Unabhängig sind die Größen nicht: $p_{X_1,X_2}(0,0)=0.40\neq0.45\cdot0.5$.
+\end{beispiel}
+
+\section{Bedingter Erwartungswert}
+
+Der bedingte Erwartungswert ist der Erwartungswert der bedingten Verteilung,
+\[ \E(X_1\mid X_2=x_2)=\sum_{x_1}x_1\,p_{X_1\mid X_2}(x_1\mid x_2). \]
+Er hängt von $x_2$ ab; setzt man die Zufallsvariable $X_2$ ein, ist $\E(X_1\mid X_2)$
+selbst eine Zufallsvariable. Mittelt man sie wieder über $X_2$, erhält man den
+gewöhnlichen Erwartungswert:
+
+\begin{satz}[Totaler (iterierter) Erwartungswert]
+\[ \E(X_1)=\E\big(\E(X_1\mid X_2)\big)=\sum_{x_2}\E(X_1\mid X_2=x_2)\,p_{X_2}(x_2). \]
+\end{satz}
+
+Das ist das Gegenstück zur totalen Wahrscheinlichkeit: erst fallweise rechnen, dann
+gewichtet mitteln. In Beispiel~\ref{bsp:tabelle} ist
+$p_{X_1\mid X_2}(\cdot\mid0)=(0.40,0.08,0.02)/0.5=(0.8,0.16,0.04)$ und
+$p_{X_1\mid X_2}(\cdot\mid1)=(0.1,0.6,0.3)$, also
+\begin{align*}
+\E(X_1\mid X_2=0)&=0\cdot0.8+1\cdot0.16+2\cdot0.04=0.24,\\
+\E(X_1\mid X_2=1)&=0\cdot0.1+1\cdot0.6+2\cdot0.3=1.2,\\
+\E(X_1)&=0.24\cdot0.5+1.2\cdot0.5=0.72.
+\end{align*}
+Das stimmt mit der direkten Rechnung über die Randverteilung überein:
+$\E(X_1)=0\cdot0.45+1\cdot0.38+2\cdot0.17=0.72$.
+
+Der bedingte Erwartungswert ist außerdem der beste Schätzer im Sinne des mittleren
+quadratischen Fehlers: Keine Funktion $h(X_2)$ hat ein kleineres $\E\big((X_1-h(X_2))^2\big)$.
+Genau deshalb ist der MMSE-Schätzer in Teil~V als $\E(\x_k\mid\bm Z^k)$ definiert.
+
+\begin{herleitung}{Der bedingte Erwartungswert ist der beste Schätzer}
+Sei $m(X_2)=\E(X_1\mid X_2)$ und $h(X_2)$ irgendein anderer Schätzer. Man fügt $m$ ein und multipliziert aus:
+\[ \E\big((X_1-h)^2\big)=\E\big((X_1-m)^2\big)+2\,\E\big((X_1-m)(m-h)\big)+\E\big((m-h)^2\big). \]
+Der mittlere Term verschwindet. Bei gegebenem $X_2$ ist nämlich $m-h$ eine feste Zahl, und nach dem Satz vom
+iterierten Erwartungswert gilt
+\[ \E\big((X_1-m)(m-h)\big)=\E\big((m-h)\,\underbrace{\E(X_1-m\mid X_2)}_{=\,m-m\,=\,0}\big)=0. \]
+Es bleibt $\E((X_1-h)^2)=\E((X_1-m)^2)+\E((m-h)^2)$. Der erste Term hängt nicht von $h$ ab, der zweite ist nie negativ
+und wird genau für $h=m$ null. Für Vektoren gilt dieselbe Rechnung komponentenweise.
+\end{herleitung}
+
+\section{Kovarianz und Korrelation}\index{kovarianz@Kovarianz}
+
+Wie stark hängen zwei Größen linear zusammen? Die \textbf{Kovarianz}\index{kovarianz@Kovarianz}
+\[ \Cov(X_1,X_2)=\E\big((X_1-\mu_1)(X_2-\mu_2)\big)=\E(X_1X_2)-\E(X_1)\E(X_2) \]
+ist positiv, wenn große Werte von $X_1$ typischerweise mit großen Werten von $X_2$
+einhergehen, und negativ im umgekehrten Fall. Weil sie von den Einheiten abhängt,
+normiert man sie zum \textbf{Korrelationskoeffizienten}\index{korrelationskoeffizient@Korrelationskoeffizient}
+\[ \rho=\frac{\Cov(X_1,X_2)}{\sigma_1\sigma_2}\in[-1,1]. \]
+$|\rho|=1$ bedeutet einen exakt linearen Zusammenhang.
+
+Sind $X_1,X_2$ unabhängig, faktorisiert $\E(X_1X_2)=\E(X_1)\E(X_2)$, und die Kovarianz
+verschwindet. Die Umkehrung gilt im Allgemeinen nicht:
+
+\begin{beispiel}[Unkorreliert, aber abhängig]
+Sei $X$ gleichverteilt auf $[-1,1]$ und $Y=X^2$. $Y$ ist durch $X$ vollständig bestimmt.
+Trotzdem ist $\Cov(X,Y)=\E(X^3)-\E(X)\E(X^2)=0-0\cdot\frac13=0$, weil die Verteilung symmetrisch ist.
+Die Kovarianz misst nur \emph{lineare} Abhängigkeit. Nur bei gemeinsam normalverteilten
+Größen folgt aus $\Cov=0$ die Unabhängigkeit.
+\end{beispiel}
+
+Für Summen gilt
+\[ \E(X_1+X_2)=\E(X_1)+\E(X_2),\qquad \Var(X_1+X_2)=\Var(X_1)+\Var(X_2)+2\Cov(X_1,X_2). \]
+Der Erwartungswert ist immer linear. Bei der Varianz kommt der Kovarianzterm hinzu;
+nur für unkorrelierte Größen addieren sich die Varianzen einfach.
+
+\section{Transformation mehrerer Zufallsvariablen}\label{sec:trafomehr}
+
+Die Dichtetransformation lässt sich auf Vektoren übertragen. An die Stelle der
+Ableitung tritt die Jacobi-Determinante, die angibt, wie stark $G$ Flächen verzerrt.
+
+\begin{satz}[Mehrdimensionale Transformation]
+Ist $(Y_1,Y_2)=G(X_1,X_2)$ bijektiv mit Jacobi-Determinante
+$J=\det\frac{\partial(g_1,g_2)}{\partial(x_1,x_2)}\neq0$, so gilt
+\[ f_{Y_1,Y_2}(y_1,y_2)=\frac{f_{X_1,X_2}(x_1,x_2)}{|J|}\bigg|_{\bm x=G^{-1}(\bm y)}. \]
+\end{satz}
+
+\begin{beispiel}[Polarkoordinaten]
+$X_1,X_2\sim\N(0,1)$ unabhängig, $f=\frac1{2\pi}e^{-(x_1^2+x_2^2)/2}$. Mit
+$R=\sqrt{X_1^2+X_2^2}$, $\Phi=\operatorname{atan2}(X_2,X_1)$ ist die Rücktransformation
+$x_1=r\cos\varphi$, $x_2=r\sin\varphi$. Die Jacobi-Determinante der Hinrichtung ist
+$1/r$, also
+\[ f_{R,\Phi}(r,\varphi)=r\cdot\frac{1}{2\pi}e^{-r^2/2}=\underbrace{re^{-r^2/2}}_{f_R(r)}\cdot\underbrace{\tfrac1{2\pi}}_{f_\Phi(\varphi)}. \]
+Der Abstand ist Rayleigh-verteilt, der Winkel gleichverteilt, und beide sind unabhängig.
+So entsteht etwa die Verteilung der Amplitude von komplexem Rauschen.
+\end{beispiel}
+
+\section{Summe unabhängiger Zufallsvariablen}\label{sec:summe}
+
+Ein Addierer, der zwei unabhängige Rauschquellen überlagert, ist ein typisches Element
+stochastischer Systeme (Abbildung~\ref{fig:addierer}). Die Dichte der Summe ist die
+\textbf{Faltung}\index{faltung@Faltung} der Einzeldichten:
+\[ f_{X_1+X_2}(y)=(f_{X_1}*f_{X_2})(y)=\int f_{X_1}(y-s)\,f_{X_2}(s)\,ds. \]
+Anschaulich: Für $Y=y$ muss $X_2$ irgendeinen Wert $s$ annehmen und $X_1$ den Rest $y-s$;
+über alle $s$ wird summiert.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.8cm]
+  \node (x1) {$X_1\sim f_{X_1}$};
+  \node[circle,draw=haupt,line width=0.8pt,inner sep=1pt,right=1.4cm of x1,font=\large] (s) {$+$};
+  \node[below=1.1cm of s] (x2) {$X_2\sim f_{X_2}$};
+  \node[right=1.4cm of s] (y) {$Y\sim f_{X_1}*f_{X_2}$};
+  \draw[pfeil] (x1) -- (s);
+  \draw[pfeil] (x2) -- (s);
+  \draw[pfeil] (s) -- (y);
+\end{tikzpicture}
+\caption{Addierer: Die Summe unabhängiger Zufallsvariablen hat die Faltung der Dichten als Dichte.}
+\label{fig:addierer}
+\end{figure}
+
+Zwei gleichverteilte Zufallszahlen auf $[0,1]$ ergeben so eine Dreiecksdichte auf $[0,2]$;
+wie es mit mehr Summanden weitergeht, zeigt Abbildung~\ref{fig:zgs}. Einige
+Verteilungsfamilien sind unter Addition abgeschlossen:
+\begin{itemize}
+\item Bernoulli$(p)$ + Bernoulli$(p)$ $\sim$ Binomial$(2,p)$,
+\item Poisson$(\mu_1)$ + Poisson$(\mu_2)$ $\sim$ Poisson$(\mu_1+\mu_2)$,
+\item $\N(\mu_1,\sigma_1^2)+\N(\mu_2,\sigma_2^2)\sim\N(\mu_1+\mu_2,\sigma_1^2+\sigma_2^2)$.
+\end{itemize}
+Am einfachsten beweist man das mit der momenterzeugenden Funktion.
+
+\section{Momenterzeugende Funktion}\label{sec:mgf}\index{momenterzeugende funktion@Momenterzeugende Funktion}
+
+\begin{definition}[Momenterzeugende Funktion]
+$M_X(s)=\E(e^{sX})$. Für stetige $X$ ist das die Laplace-Transformation von $f_X$ mit
+$-s$ statt $s$.
+\end{definition}
+
+Ihr Name erklärt sich aus der Reihenentwicklung
+$e^{sX}=1+sX+\frac{s^2}{2}X^2+\dots$: Die Momente $\E(X^k)$ stehen als Koeffizienten
+darin. Daraus folgen die drei wichtigsten Eigenschaften:
+\[ M_X(0)=1,\qquad \frac{d^k}{ds^k}M_X(s)\Big|_{s=0}=\E(X^k),\qquad
+   M_{X_1+X_2}(s)=M_{X_1}(s)\,M_{X_2}(s)\ \text{(unabhängig)}. \]
+Die letzte Regel ist der eigentliche Nutzen: Aus der Faltung im Original wird ein Produkt
+im Bildbereich, genau wie bei Laplace- und Fourier-Transformation.
+
+\begin{beispiel}[Summe zweier Poisson-Variablen]
+$M_{X_1}(s)M_{X_2}(s)=e^{\mu_1(e^s-1)}e^{\mu_2(e^s-1)}=e^{(\mu_1+\mu_2)(e^s-1)}$. Das ist die
+MGF von Poisson$(\mu_1+\mu_2)$. Weil die MGF die Verteilung eindeutig bestimmt, ist die
+Summe Poisson-verteilt. Zur Kontrolle der Momente: $M'(s)=\mu e^s e^{\mu(e^s-1)}$ gibt
+$M'(0)=\mu=\E(X)$.
+\end{beispiel}
+
+\section{Die multivariate Normalverteilung}\index{multivariate normalverteilung@multivariate Normalverteilung}\label{sec:mvnormal}
+
+\subsection{Bivariater Fall}
+
+Zwei gemeinsam normalverteilte Größen sind durch $\mu_1,\mu_2,\sigma_1,\sigma_2$ und die
+Korrelation $\rho$ bestimmt. Die bedingte Verteilung ist wieder normal:
+\begin{equation}\label{eq:bivbed}
+X_1\mid X_2=x_2\ \sim\ \N\Big(\mu_1+\rho\frac{\sigma_1}{\sigma_2}(x_2-\mu_2),\ \sigma_1^2(1-\rho^2)\Big).
+\end{equation}
+Daran lässt sich zweierlei ablesen. Erstens hängt der bedingte Erwartungswert linear von
+$x_2$ ab; das ist die Regressionsgerade. Zweitens hängt die bedingte Varianz nicht von
+$x_2$ ab und ist um den Faktor $1-\rho^2$ kleiner: Je stärker die Korrelation, desto
+mehr verrät $X_2$ über $X_1$. Formel~\eqref{eq:bivbed} ist im Kern schon das
+Kalman-Filter-Update.
+
+\subsection{Allgemeiner Fall}
+
+Ein Zufallsvektor $\bm X\in\R^n$ ist normalverteilt, $\bm X\sim\N(\bm\mu,\bm\Sigma)$, wenn
+\[ f(\bm x)=\frac{1}{\sqrt{(2\pi)^n\det\bm\Sigma}}\exp\!\Big(-\tfrac12(\bm x-\bm\mu)^\top\bm\Sigma^{-1}(\bm x-\bm\mu)\Big). \]
+Die Kovarianzmatrix $\bm\Sigma$ ist symmetrisch und positiv definit; auf der Diagonale
+stehen die Varianzen, daneben die Kovarianzen. Die Höhenlinien sind Ellipsen
+(Abbildung~\ref{fig:kovellipse} in Kapitel~\ref{kap:statistik}).
+
+Teilt man $\bm X$ in zwei Blöcke $\bm X_1,\bm X_2$ und $\bm\mu$, $\bm\Sigma$ entsprechend,
+so gilt:
+\begin{itemize}
+\item Randverteilung: $\bm X_1\sim\N(\bm\mu_1,\bm\Sigma_{11})$ (einfach die passenden Blöcke herausgreifen),
+\item bedingte Verteilung: $\bm X_1\mid\bm x_2\sim\N(\bm\mu_{1|2},\bm\Sigma_{1|2})$ mit
+\[ \bm\mu_{1|2}=\bm\mu_1+\bm\Sigma_{12}\bm\Sigma_{22}^{-1}(\bm x_2-\bm\mu_2),\qquad
+   \bm\Sigma_{1|2}=\bm\Sigma_{11}-\bm\Sigma_{12}\bm\Sigma_{22}^{-1}\bm\Sigma_{21}. \]
+\end{itemize}
+Für $n=2$ ergibt das genau \eqref{eq:bivbed}.
+
+\begin{satz}[Lineare Transformation]
+Ist $\bm X\sim\N(\bm\mu_X,\bm\Sigma_X)$ und $\bm Y=\bm A\bm X+\bm b$, dann ist
+$\bm Y$ normalverteilt mit
+\[ \bm\mu_Y=\bm A\bm\mu_X+\bm b,\qquad \bm\Sigma_Y=\bm A\bm\Sigma_X\bm A^\top. \]
+\end{satz}
+
+Die Formel für $\bm\Sigma_Y$ gilt sogar für beliebige Verteilungen (nur die
+Normalverteilungseigenschaft ist speziell). Sie ist die Grundlage der
+Kalman-Prädiktion $\Pm_{k|k-1}=\bm F\Pm\bm F^\top+\bm Q$.
+
+\begin{herleitung}{Die bedingte Normalverteilung}
+\schritt{Kovarianz unter linearen Abbildungen} Aus $\bm Y-\bm\mu_Y=\bm A(\bm X-\bm\mu_X)$ folgt
+\[ \bm\Sigma_Y=\E\big(\bm A(\bm X-\bm\mu_X)(\bm X-\bm\mu_X)^\top\bm A^\top\big)=\bm A\bm\Sigma_X\bm A^\top, \]
+und ebenso $\Cov(\bm A\bm X_1,\bm X_2)=\bm A\bm\Sigma_{12}$.
+
+\schritt{Den gemeinsamen Anteil abziehen} Man sucht eine Größe, die mit $\bm X_2$ nichts mehr zu tun hat. Der Ansatz
+$\bm Z=\bm X_1-\bm M\bm X_2$ ergibt
+\[ \Cov(\bm Z,\bm X_2)=\bm\Sigma_{12}-\bm M\bm\Sigma_{22}=\bm0\quad\Rightarrow\quad\bm M=\bm\Sigma_{12}\bm\Sigma_{22}^{-1}. \]
+$(\bm Z,\bm X_2)$ ist eine lineare Transformation von $\bm X$, also gemeinsam normalverteilt. Weil beide Teile
+unkorreliert sind, sind sie deshalb sogar unabhängig.
+
+\schritt{Momente von $\bm Z$} Der Erwartungswert ist $\bm\mu_1-\bm M\bm\mu_2$. Wegen $\Cov(\bm Z,\bm X_2)=\bm0$ ist die
+Kovarianz
+\[ \Cov(\bm Z,\bm Z)=\Cov(\bm Z,\bm X_1)=\bm\Sigma_{11}-\bm M\bm\Sigma_{21}=\bm\Sigma_{11}-\bm\Sigma_{12}\bm\Sigma_{22}^{-1}\bm\Sigma_{21}. \]
+
+\schritt{Bedingen} Es ist $\bm X_1=\bm Z+\bm M\bm X_2$. Kennt man $\bm X_2=\bm x_2$, ist der zweite Summand eine Konstante, und
+die Verteilung von $\bm Z$ ändert sich wegen der Unabhängigkeit nicht. Also ist $\bm X_1\mid\bm x_2$ normalverteilt mit
+\[ \bm\mu_{1|2}=\bm\mu_1-\bm M\bm\mu_2+\bm M\bm x_2=\bm\mu_1+\bm\Sigma_{12}\bm\Sigma_{22}^{-1}(\bm x_2-\bm\mu_2) \]
+und der Kovarianz von $\bm Z$. Das sind die beiden Formeln von oben. Die Matrix $\bm M$ wird im Kalman-Filter zum Gain.
+\end{herleitung}
+
+\begin{beispiel}[Differenz zweier Sensoren]
+Zwei Sensoren messen dieselbe Größe mit $\bm\Sigma=\begin{pmatrix}4&1\\1&9\end{pmatrix}$.
+Die Differenz $D=X_1-X_2$ entsteht mit $\bm A=(1,\ -1)$:
+\[ \Var(D)=\bm A\bm\Sigma\bm A^\top=1\cdot4\cdot1+1\cdot1\cdot(-1)+(-1)\cdot1\cdot1+(-1)\cdot9\cdot(-1)=4-1-1+9=11. \]
+Die positive Korrelation verringert die
+Varianz der Differenz gegenüber $4+9=13$.
+\end{beispiel}
+\end{engersatz}
+
+% =====================================================================
+\chapter{Ungleichungen und Grenzwertsätze}\label{kap:grenz}
+% =====================================================================
+\begin{engersatz}
+
+Warum wird ein Mittelwert aus vielen Messungen genauer? Warum ist Rauschen so oft
+normalverteilt? Dieses Kapitel geht beiden Fragen nach. Ausgangspunkt ist das
+Stichprobenmittel von $n$ unabhängigen, identisch verteilten (i.i.d.) Messungen,
+\[ \bar X_n=\frac1n\sum_{i=1}^nX_i,\qquad \E(\bar X_n)=\mu,\qquad \Var(\bar X_n)=\frac{\sigma^2}{n}. \]
+Der Erwartungswert folgt aus der Linearität, die Varianz aus der Additivität für
+unabhängige Größen: $\Var(\sum X_i)=n\sigma^2$, geteilt durch $n^2$. Die
+Standardabweichung des Mittels fällt also mit $1/\sqrt n$: Für die doppelte Genauigkeit
+braucht man viermal so viele Messungen.
+
+\section{Ungleichungen}
+
+Oft kennt man von einer Verteilung nur den Erwartungswert und die Varianz. Die beiden
+folgenden Ungleichungen liefern dann trotzdem garantierte Schranken.
+
+\begin{satz}[Markov-Ungleichung]
+Für $X\ge0$ und $a>0$ gilt $\displaystyle P(X\ge a)\le\frac{\E(X)}{a}$.
+\end{satz}
+\emph{Begründung:} $\E(X)\ge\E(X\cdot\bm 1_{X\ge a})\ge a\,P(X\ge a)$. Eine nichtnegative
+Größe kann nicht oft groß sein, ohne den Mittelwert in die Höhe zu treiben.
+
+\begin{satz}[Tschebyschow-Ungleichung]
+Für jede Zufallsvariable mit Varianz $\sigma^2$ und $a>0$ gilt
+$\displaystyle P(|X-\mu|\ge a)\le\frac{\sigma^2}{a^2}$.
+\end{satz}
+\emph{Begründung:} Markov auf die nichtnegative Größe $(X-\mu)^2$ mit Schwelle $a^2$
+anwenden.
+
+\begin{beispiel}[Wie scharf ist Tschebyschow?]
+Für $a=2\sigma$ liefert Tschebyschow $P(|X-\mu|\ge2\sigma)\le\frac14$. Bei einer
+Normalverteilung ist der wahre Wert $4.5\,\%$. Die Schranke ist grob, gilt aber für
+\emph{jede} Verteilung, auch für solche mit schweren Rändern.
+\end{beispiel}
+
+\section{Gesetz der großen Zahlen}\index{gesetz der grossen zahlen@Gesetz der großen Zahlen}
+
+Wendet man Tschebyschow auf das Stichprobenmittel an, erhält man
+
+\begin{satz}[Schwaches Gesetz der großen Zahlen]
+\[ P(|\bar X_n-\mu|\ge a)\le\frac{\sigma^2}{na^2}\xrightarrow{n\to\infty}0\qquad\text{für jedes }a>0. \]
+\end{satz}
+
+Das Stichprobenmittel konvergiert also (in Wahrscheinlichkeit) gegen den Erwartungswert.
+Wählt man $X_i$ als Indikator eines Ereignisses $A$ (1, wenn $A$ eintritt), dann ist
+$\bar X_n=h_n(A)$ die relative Häufigkeit und $\mu=P(A)$. Das Gesetz der großen Zahlen
+begründet damit die frequentistische Interpretation aus Kapitel~\ref{kap:wkeit}.
+Abbildung~\ref{fig:ggz} zeigt das an Würfelwürfen.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,xmode=log,xlabel={Anzahl Würfe $n$},ylabel={$\bar X_n$},ymin=1,ymax=6,
+    xmin=1,xmax=5000,log basis x=10]
+  \addplot[gray,line width=0.6pt,forget plot] table[x=n,y=ob]{daten/ggz.dat};
+  \addplot[gray,line width=0.6pt,forget plot] table[x=n,y=un]{daten/ggz.dat};
+  \addplot[haupt,line width=0.8pt] table[x=n,y=m1]{daten/ggz.dat};
+  \addplot[akzent,line width=0.8pt] table[x=n,y=m2]{daten/ggz.dat};
+  \addplot[tuerkis,line width=0.8pt] table[x=n,y=m3]{daten/ggz.dat};
+  \addplot[black,dashed,line width=0.6pt,domain=1:5000] {3.5};
+\end{axis}
+\end{tikzpicture}
+\caption{Laufender Mittelwert dreier Folgen von Würfelwürfen. Die grauen Kurven sind
+$\mu\pm2\sigma/\sqrt n$; das Band zwischen ihnen zieht sich mit $1/\sqrt n$ zusammen.}
+\label{fig:ggz}
+\end{figure}
+
+\section{Zentraler Grenzwertsatz}\index{zentraler grenzwertsatz@Zentraler Grenzwertsatz}
+
+Das Gesetz der großen Zahlen sagt, \emph{dass} $\bar X_n$ gegen $\mu$ geht. Der Zentrale
+Grenzwertsatz sagt, \emph{wie} die Abweichungen verteilt sind, und zwar unabhängig von der
+Verteilung der $X_i$.
+
+\begin{satz}[Zentraler Grenzwertsatz]
+Sind $X_1,X_2,\dots$ i.i.d.\ mit Erwartungswert $\mu$ und Varianz $\sigma^2<\infty$, so gilt
+\[ \lim_{n\to\infty}P\Big(\frac{\bar X_n-\mu}{\sigma/\sqrt n}\le a\Big)=\Phi(a). \]
+Für große $n$ ist also $\bar X_n\approx\N(\mu,\sigma^2/n)$ und $\sum_iX_i\approx\N(n\mu,n\sigma^2)$.
+\end{satz}
+
+\begin{herleitung}{Warum am Ende immer eine Glockenkurve steht}
+Die Rechnung setzt voraus, dass die momenterzeugende Funktion existiert; im allgemeinen Fall geht sie genauso mit der
+charakteristischen Funktion $\E(e^{j\omega X})$.
+
+\schritt{Standardisieren} Mit $Z_i=(X_i-\mu)/\sigma$, also $\E(Z_i)=0$ und $\E(Z_i^2)=1$, ist
+$\dfrac{\bar X_n-\mu}{\sigma/\sqrt n}=\dfrac1{\sqrt n}\displaystyle\sum_{i=1}^nZ_i$.
+
+\schritt{Summe wird Produkt} Weil die $Z_i$ unabhängig und gleich verteilt sind, hat diese Summe die MGF $\big[M_Z(s/\sqrt n)\big]^n$.
+
+\schritt{Taylor-Entwicklung} Die Momente stehen als Koeffizienten in der Reihe, $M_Z(t)=1+0\cdot t+\frac12t^2+o(t^2)$. Damit ist
+\[ \Big[M_Z\Big(\frac s{\sqrt n}\Big)\Big]^n=\Big[1+\frac{s^2}{2n}+o\Big(\frac1n\Big)\Big]^n\ \xrightarrow{n\to\infty}\ e^{s^2/2}. \]
+
+\schritt{Vergleich mit der Normalverteilung} Für $X\sim\N(0,1)$ liefert quadratische Ergänzung im Exponenten
+\[ M_X(s)=\int\frac1{\sqrt{2\pi}}e^{sx-x^2/2}\,dx=e^{s^2/2}\int\frac1{\sqrt{2\pi}}e^{-(x-s)^2/2}\,dx=e^{s^2/2}. \]
+Beide MGFs stimmen überein, also auch die Verteilungen. Von der Verteilung der $X_i$ gehen nur $\mu$ und $\sigma$ ein;
+alle höheren Momente stecken im Restglied und verschwinden.
+\end{herleitung}
+
+Abbildung~\ref{fig:zgs} macht den Satz sichtbar. Schon die Summe von vier
+gleichverteilten Zahlen ist von einer Normalverteilung kaum noch zu unterscheiden.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,xlabel={standardisierte Summe $z$},ylabel={Dichte},ymin=0,ymax=0.62,
+    xmin=-3.5,xmax=3.5,legend pos=north east]
+  \addplot[gray,line width=0.9pt] table[x=z,y=n1]{daten/zgs.dat};
+  \addlegendentry{$n=1$}
+  \addplot[tuerkis,line width=0.9pt] table[x=z,y=n2]{daten/zgs.dat};
+  \addlegendentry{$n=2$}
+  \addplot[haupt,line width=0.9pt] table[x=z,y=n4]{daten/zgs.dat};
+  \addlegendentry{$n=4$}
+  \addplot[akzent,line width=0.9pt] table[x=z,y=n8]{daten/zgs.dat};
+  \addlegendentry{$n=8$}
+  \addplot[black,dashed,line width=0.7pt] table[x=z,y=phi]{daten/zgs.dat};
+  \addlegendentry{$\N(0,1)$}
+\end{axis}
+\end{tikzpicture}
+\caption{Dichte der standardisierten Summe von $n$ unabhängigen Uniform$(0,1)$-Variablen,
+berechnet durch wiederholte Faltung. Aus dem Rechteck wird ein Dreieck und dann rasch eine
+Glockenkurve.}
+\label{fig:zgs}
+\end{figure}
+
+\paragraph{Verallgemeinerung.} Die Summanden müssen nicht identisch verteilt sein. Sind sie
+unabhängig, $n$ groß (Faustregel $n>30$) und dominiert kein einzelner Summand die
+Gesamtvarianz, so gilt
+\[ S_n=\sum_iX_i\approx\N\Big(\sum_i\mu_i,\ \sum_i\sigma_i^2\Big). \]
+Das erklärt, warum thermisches Rauschen, Fertigungstoleranzen oder Messfehler, die aus
+vielen kleinen unabhängigen Beiträgen entstehen, in guter Näherung normalverteilt sind.
+
+\paragraph{Anwendung auf die Binomialverteilung.} Eine Binomial$(n,p)$-Variable ist eine
+Summe von $n$ Bernoulli-Variablen. Für große $n$ ist sie daher näherungsweise
+$\N\big(np,np(1-p)\big)$.
+
+\begin{beispiel}[Fehlerhafte Bauteile]
+In einer Lieferung von $n=400$ Bauteilen ist jedes mit $p=0.05$ defekt. Wie
+wahrscheinlich sind mehr als 30 defekte? Mit $\mu=np=400\cdot0.05=20$ und $\sigma=\sqrt{np(1-p)}=\sqrt{400\cdot0.05\cdot0.95}=4.36$:
+\[ P(X>30)\approx1-\Phi\Big(\frac{30-20}{4.36}\Big)=1-\Phi(2.29)\approx1.1\,\%. \]
+(Mit Stetigkeitskorrektur, also $30.5$ statt $30$, erhält man $0.8\,\%$, was dem exakten
+Wert näher kommt.)
+\end{beispiel}
+
+Die Ungleichung von Tschebyschow gilt also immer, ist aber grob. Der Zentrale Grenzwertsatz ist genau, gilt aber
+nur näherungsweise für große $n$. Für Abschätzungen \glqq auf der sicheren Seite\grqq{}
+nimmt man Tschebyschow, für realistische Zahlenwerte die Normalnäherung.
+\end{engersatz}
+
+% =====================================================================
+\chapter{Simulation}\label{kap:simulation}\index{simulation@Simulation}
+% =====================================================================
+
+Wie erzeugt ein Computer, eine deterministische Maschine, etwas, das wie eine zufällige
+Messung aussieht? Und was fängt man mit solchem künstlichen Zufall an? Dieses Kapitel
+sucht Antworten auf beide Fragen. Zuerst zeigt es, wie man aus gleichverteilten Zufallszahlen Stichproben fast jeder
+Verteilung macht: durch Inversion, durch Transformation, durch Verwerfen und durch bekannte
+Beziehungen zwischen Verteilungen. Dann nutzt es diese Stichproben für die
+\emph{Monte-Carlo-Simulation}, die schwierige Rechnungen durch Mittelwerte ersetzt. Das
+Partikelfilter (Kapitel~\ref{kap:partikel}), die Bewertung von Schätzern mit dem NEES
+(Kapitel~\ref{kap:bewertung}), die stichprobenbasierte modellprädiktive Regelung
+(Kapitel~\ref{kap:mpc}) und die Monte-Carlo-Verfahren des Reinforcement Learning beruhen
+alle auf dieser Idee.
+
+\section{Pseudozufallszahlen}\index{pseudozufallszahlen@Pseudozufallszahlen}
+
+Ein Computer erzeugt Zufallszahlen mit einem deterministischen Algorithmus, einem
+\textbf{Zufallszahlengenerator}\index{zufallszahlengenerator@Zufallszahlengenerator}. Seine
+Ausgabe $u_0,u_1,u_2,\dots$ ist überhaupt nicht zufällig, soll sich aber so
+\emph{verhalten}: jedes $u_i$ gleichverteilt auf $[0,1]$ und alle $u_i$ unabhängig. Solche
+Zahlen heißen \textbf{Pseudozufallszahlen}\index{pseudozufallszahlen@Pseudozufallszahlen}. Ob ein Generator diese Forderung erfüllt, prüft
+man mit statistischen Tests auf Gleichverteilung und Unabhängigkeit. Alles Folgende setzt
+einen solchen Generator voraus und baut auf Stichproben von $U\sim\mathcal U(0,1)$ auf.
+
+\paragraph{Linearer Kongruenzgenerator.} Der einfachste
+Generator\index{linearer kongruenzgenerator@Linearer Kongruenzgenerator} rechnet
+\[ z_i=(a\,z_{i-1}+b)\bmod m,\qquad u_i=\frac{z_i}{m},\qquad i=1,2,\dots \]
+mit Modul $m\ge2$, Faktor $a\in\{1,\dots,m-1\}$, Inkrement $b\in\{0,\dots,m-1\}$ und einem
+Startwert (\emph{Seed}) $z_0$. Derselbe Seed liefert immer dieselbe Folge; das macht
+Simulationen reproduzierbar.
+
+\begin{beispiel}[Ein kleiner Generator]
+Mit $a=6$, $b=0$, $m=13$, $z_0=1$ erhält man
+\[ z_i=1,\ 6,\ 10,\ 8,\ 9,\ 2,\ 12,\ 7,\ 3,\ 5,\ 4,\ 11,\ 1,\ 6,\ \dots \]
+Auf den ersten Blick sieht das zufällig aus. Nach 12 Schritten wiederholt sich die Folge
+aber (Periode 12), und $u_i$ kann nur die Werte $1/13,\dots,12/13$ annehmen. Echte
+Generatoren verwenden deshalb einen sehr großen Modul, etwa $m=2^{32}$ oder mehr.
+\end{beispiel}
+
+Eine lange Periode genügt nicht. Der berüchtigte Generator RANDU, in den 1960er-Jahren weit
+verbreitet, hat $a=65539$, $b=0$, $m=2^{31}$. Sein Histogramm ist flach, und Paare
+$(u_i,u_{i+1})$ füllen das Einheitsquadrat gleichmäßig. Wegen $a=2^{16}+3$ gilt aber
+$a^2\equiv6a-9\pmod{2^{31}}$ und damit
+\[ u_{i+2}-6u_{i+1}+9u_i\in\mathbb Z. \]
+Alle Tripel $(u_i,u_{i+1},u_{i+2})$ liegen auf nur \wRanduEbenen\ parallelen Ebenen im
+Einheitswürfel (Abbildung~\ref{fig:randu}); jede Simulation, die drei aufeinanderfolgende
+Zahlen verwendet, etwa für einen zufälligen Punkt im Raum, erbt diese Struktur. Moderne
+Generatoren wie der \emph{Mersenne-Twister}\index{mersenne-twister@Mersenne-Twister}, der
+Standardgenerator in MATLAB und im Python-Modul \texttt{random}, zeigen diese Schwäche nicht.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[halb,xlabel={$\bm e^\top\bm p_i$},ylabel={$\bm n^\top\bm p_i$},title={\small RANDU},
+    xticklabels={},yticklabels={},grid=none]
+  \addplot[only marks,mark=*,mark size=0.35pt,haupt] table[x=a,y=b]{daten/sim_randu.dat};
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[halb,xlabel={$\bm e^\top\bm p_i$},ylabel={$\bm n^\top\bm p_i$},title={\small Mersenne-Twister},
+    xticklabels={},yticklabels={},grid=none]
+  \addplot[only marks,mark=*,mark size=0.35pt,haupt] table[x=a,y=b]{daten/sim_gut.dat};
+\end{axis}
+\end{tikzpicture}
+\caption{3000 Tripel $\bm p_i=(u_i,u_{i+1},u_{i+2})$, betrachtet entlang einer Richtung, die
+in den RANDU-Ebenen liegt ($\bm n$ ist die normierte Ebenennormale $(9,-6,1)$). Links:
+Die Ebenen von RANDU erscheinen als Linien. Rechts: Ein guter Generator zeigt keine
+Struktur.}
+\label{fig:randu}
+\end{figure}
+
+\section{Die Inversionsmethode}\index{inversionsmethode@Inversionsmethode}
+
+Die Idee ist aus Abschnitt~\ref{sec:trafo} bekannt: Eine monotone Transformation von $U$
+erzeugt eine neue Verteilung. Die richtige Transformation ist die Umkehrfunktion der
+gewünschten CDF (Abbildung~\ref{fig:inversion}, links).
+
+\begin{satz}[Inversionsmethode]
+Sei $F_X$ stetig und streng monoton steigend und $U\sim\mathcal U(0,1)$. Dann hat
+$X=F_X^{-1}(U)$ die CDF $F_X$.
+\end{satz}
+\emph{Begründung:} $P(X\le x)=P\big(F_X^{-1}(U)\le x\big)=P\big(U\le F_X(x)\big)=F_X(x)$,
+denn $F_U(u)=u$ auf $[0,1]$.
+
+\begin{algorithmus}{Inversionsmethode}
+1.\ $u$ aus $\mathcal U(0,1)$ ziehen. \quad 2.\ $x=F_X^{-1}(u)$ zurückgeben.
+\end{algorithmus}
+
+\begin{beispiel}[Eine Dreiecksdichte]\label{bsp:dreieck}
+Sei $f_X(x)=2x$ auf $[0,1]$. Dann ist $F_X(x)=x^2$ und $F_X^{-1}(u)=\sqrt u$: Die Wurzel aus
+einer gleichverteilten Zufallszahl hat die gewünschte Dichte. Für die Exponentialverteilung
+liefert $u=1-e^{-\lambda x}$ den Wert $x=-\frac1\lambda\ln(1-u)$; da $1-U$ wieder
+gleichverteilt ist, kann man ebenso $x=-\frac1\lambda\ln u$ nehmen, wie im Beispiel von
+Abschnitt~\ref{sec:trafo}.
+\end{beispiel}
+
+\paragraph{Diskrete Zufallsvariablen.} Eine Treppenfunktion hat keine Umkehrfunktion.
+Stattdessen verwendet man die \textbf{verallgemeinerte
+Inverse}\index{verallgemeinerte inverse@Verallgemeinerte Inverse}
+\[ F_X^{-1}(u)=\min\{x\in\R:F_X(x)\ge u\}, \]
+also das kleinste $x$, bei dem die CDF das Niveau $u$ erreicht
+(Abbildung~\ref{fig:inversion}, rechts). Für Werte $x_1<x_2<\dots$ mit Wahrscheinlichkeiten
+$p_1,p_2,\dots$ heißt das: Gib $x_i$ zurück, falls
+\[ \sum_{j<i}p_j<u\le\sum_{j\le i}p_j. \]
+Das Intervall $(0,1]$ wird in Stücke der Längen $p_1,p_2,\dots$ zerlegt, und $u$ fällt mit
+Wahrscheinlichkeit genau $p_i$ in Stück $i$. Genau das ist das multinomiale Resampling im
+Partikelfilter (Abschnitt~\ref{sec:resampling}), wo die $x_i$ Partikel und die $p_i$ ihre
+Gewichte sind.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[halb,xlabel={$x$},ylabel={$F_X(x)$},xmin=0,xmax=1.05,ymin=0,ymax=1.05,
+    title={\small stetig: $F_X(x)=x^2$}]
+  \addplot[haupt,domain=0:1,samples=60] {x^2};
+  \draw[-{Stealth[length=2mm]},akzent!80!black,line width=0.8pt] (axis cs:0,0.49) -- (axis cs:0.7,0.49);
+  \draw[-{Stealth[length=2mm]},akzent!80!black,line width=0.8pt] (axis cs:0.7,0.49) -- (axis cs:0.7,0);
+  \node[font=\scriptsize,anchor=south west,akzent!80!black] at (axis cs:0,0.49) {$u=0.49$};
+  \node[font=\scriptsize,anchor=south west,akzent!80!black] at (axis cs:0.7,0.03) {$x=\sqrt u=0.7$};
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[halb,xlabel={$x$},ylabel={$F_X(x)$},xmin=0,xmax=4,ymin=0,ymax=1.05,xtick={1,2,3},
+    title={\small diskret: $p=(0.2,\,0.5,\,0.3)$}]
+  \addplot[haupt,const plot,line width=1pt] coordinates {(0,0)(1,0.2)(2,0.7)(3,1)(4,1)};
+  \addplot[only marks,mark=*,mark size=1.6pt,haupt] coordinates {(1,0.2)(2,0.7)(3,1)};
+  \draw[-{Stealth[length=2mm]},akzent!80!black,line width=0.8pt] (axis cs:0,0.55) -- (axis cs:2,0.55);
+  \draw[-{Stealth[length=2mm]},akzent!80!black,line width=0.8pt] (axis cs:2,0.55) -- (axis cs:2,0);
+  \node[font=\scriptsize,anchor=south west,akzent!80!black] at (axis cs:0,0.55) {$u=0.55$};
+  \node[font=\scriptsize,anchor=south west,akzent!80!black] at (axis cs:2,0.03) {$x=2$};
+\end{axis}
+\end{tikzpicture}
+\caption{Inversionsmethode. Eine gleichverteilte Zufallszahl $u$ wird auf der senkrechten
+Achse abgetragen und über die CDF auf $x$ abgebildet. Rechts: Jedes $u\in(0.2,\,0.7]$
+liefert $x=2$, also mit Wahrscheinlichkeit 0.5.}
+\label{fig:inversion}
+\end{figure}
+
+\section{Normalverteilte Zufallszahlen}\index{normalverteilte zufallszahlen@Normalverteilte Zufallszahlen}
+
+Die Inversionsmethode braucht $F_X^{-1}$. Für die Normalverteilung hat $\Phi^{-1}$ keine
+geschlossene Form und muss numerisch genähert werden. Es gibt mehrere Alternativen: die
+\textbf{Box-Muller-Methode}\index{box-muller-methode@Box-Muller-Methode} (einfach, braucht
+$\ln$, $\sqrt{\ }$ und Winkelfunktionen), die Polarmethode von Marsaglia (kommt ohne
+Winkelfunktionen aus) und die sehr schnelle Ziggurat-Methode moderner Bibliotheken. Eine
+grobe Näherung ist die Summe von zwölf gleichverteilten Zahlen minus 6, die nach dem
+Zentralen Grenzwertsatz fast $\N(0,1)$ ist, aber nie Werte jenseits von $\pm6$ liefert.
+
+\begin{algorithmus}{Box-Muller}
+Unabhängige $u_1,u_2\sim\mathcal U(0,1)$ ziehen und zurückgeben:
+\[ x_1=\sqrt{-2\ln u_1}\,\cos(2\pi u_2),\qquad x_2=\sqrt{-2\ln u_1}\,\sin(2\pi u_2). \]
+\end{algorithmus}
+
+\emph{Warum funktioniert das?} Die Formeln sind Polarkoordinaten mit Radius
+$r=\sqrt{-2\ln u_1}$ und Winkel $\varphi=2\pi u_2$. Die Umkehrabbildung ist
+$u_1=e^{-(x_1^2+x_2^2)/2}$, und die Jacobi-Matrix von $(u_1,u_2)\mapsto(x_1,x_2)$ hat
+$|\det\bm J|=2\pi/u_1$. Mit der Transformationsregel aus Abschnitt~\ref{sec:trafomehr} und
+$f_{U_1U_2}=1$:
+\[ f_{X_1X_2}(x_1,x_2)=\frac{1}{|\det\bm J|}=\frac{u_1}{2\pi}
+   =\frac{1}{\sqrt{2\pi}}e^{-x_1^2/2}\cdot\frac{1}{\sqrt{2\pi}}e^{-x_2^2/2}. \]
+Die gemeinsame Dichte zerfällt in ein Produkt: $X_1$ und $X_2$ sind \emph{unabhängige}
+standardnormalverteilte Größen. Jedes Paar gleichverteilter Zahlen liefert also zwei
+normalverteilte.
+
+\paragraph{Multivariate Normalverteilung.} Nach dem Satz über lineare Transformationen
+(Abschnitt~\ref{sec:mvnormal}) ist $\bm Y=\bm A\bm X+\bm b$ mit $\bm X\sim\N(\bm0,\bm I)$
+verteilt wie $\N(\bm b,\bm A\bm A^\top)$. Um Stichproben mit vorgegebener Kovarianz
+$\bm\Sigma$ zu erzeugen, braucht man also eine \glqq Wurzel\grqq{} $\bm A$ mit
+$\bm A\bm A^\top=\bm\Sigma$. Die
+\textbf{Cholesky-Zerlegung}\index{cholesky-zerlegung@Cholesky-Zerlegung} liefert sie: eine
+untere Dreiecksmatrix mit positiver Diagonale, die für jedes positiv definite $\bm\Sigma$
+existiert.
+
+\begin{algorithmus}{Multivariat normalverteilte Zufallszahlen}
+1.\ Einmalig $\bm\Sigma=\bm A\bm A^\top$ berechnen (Cholesky). \quad
+2.\ $x_1,\dots,x_n\sim\N(0,1)$ unabhängig ziehen. \quad
+3.\ $\bm y=\bm A\bm x+\bm\mu$ zurückgeben.
+\end{algorithmus}
+
+\begin{beispiel}[Simulierte Radarmessungen]\label{bsp:radar}
+Ein Radar misst die Position eines stehenden Ziels. Aus echten Messungen wurden
+\[ \bm\mu=\begin{pmatrix}20\\1\end{pmatrix}\text{ m},\qquad
+   \bm\Sigma=\begin{pmatrix}0.04&0.06\\0.06&0.25\end{pmatrix}\text{ m}^2 \]
+geschätzt (Längs- und Querposition). Der Vergleich von
+$\bm A\bm A^\top=\begin{pmatrix}a_{11}^2&a_{11}a_{21}\\a_{11}a_{21}&a_{21}^2+a_{22}^2\end{pmatrix}$
+mit $\bm\Sigma$ ergibt $a_{11}=0.2$, $a_{21}=0.06/0.2=0.3$, $a_{22}=\sqrt{0.25-0.09}=0.4$. Eine
+simulierte Messung ist dann
+\[ \bm y=\begin{pmatrix}0.2&0\\0.3&0.4\end{pmatrix}\bm x+\begin{pmatrix}20\\1\end{pmatrix}. \]
+Mit diesem Modell lässt sich ein Tracking-Algorithmus am Rechner testen, ohne eine weitere
+Testfahrt. Von 1000 simulierten Messungen liegen \wRadarAnteil\,\% in der 95\,\%-Ellipse
+(Abbildung~\ref{fig:radarsim}).
+\end{beispiel}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,width=0.6\linewidth,height=6cm,xlabel={Längsposition $y_1$ in m},ylabel={Querposition $y_2$ in m},
+    legend pos=north west]
+  \addplot[only marks,mark=*,mark size=0.6pt,haupt!60] table[x=y1,y=y2]{daten/sim_radar.dat};
+  \addlegendentry{simuliert}
+  \addplot[akzent,line width=1pt] table[x=y1,y=y2]{daten/sim_radar_ell.dat};
+  \addlegendentry{95\,\%-Ellipse}
+  \addplot[only marks,mark=+,mark size=4pt,black,line width=1pt] coordinates {(20,1)};
+  \addlegendentry{$\bm\mu$}
+\end{axis}
+\end{tikzpicture}
+\caption{1000 simulierte Radarmessungen aus Beispiel~\ref{bsp:radar}. Die positive
+Korrelation kippt die Wolke; die Ellipse ist die aus Abschnitt~\ref{sec:kovellipse}.}
+\label{fig:radarsim}
+\end{figure}
+
+\section{Die Verwerfungsmethode}\index{verwerfungsmethode@Verwerfungsmethode}
+
+Was, wenn sich $F_X$ nicht invertieren lässt und keine Transformation bekannt ist? Die
+\textbf{Verwerfungsmethode}\index{verwerfungsmethode@Verwerfungsmethode} (Rejection Sampling) braucht nur die Dichte $f_X$, sogar
+unnormiert. Man wählt eine \textbf{Vorschlagsdichte}\index{vorschlagsdichte@Vorschlagsdichte}
+$f_Z$, aus der sich leicht ziehen lässt, und eine Konstante $c\ge1$ mit
+\[ f_X(x)\le c\,f_Z(x)\qquad\text{für alle }x. \]
+Die Kurve $cf_Z$ ist ein \glqq Dach\grqq{} über $f_X$. Ein Punkt $\big(z,\,u\,cf_Z(z)\big)$
+mit $z\sim f_Z$ und $u\sim\mathcal U(0,1)$ ist unter dem Dach gleichverteilt. Behält man nur
+die Punkte unter $f_X$, bleiben unter $f_X$ gleichverteilte Punkte übrig, und deren
+$z$-Koordinaten haben die Dichte $f_X$.
+
+\begin{algorithmus}{Verwerfungsmethode}
+1.\ $z\sim f_Z$ und $u\sim\mathcal U(0,1)$ ziehen. \quad
+2.\ Falls $u\le\dfrac{f_X(z)}{c\,f_Z(z)}$, $x=z$ zurückgeben (annehmen); sonst zurück zu 1
+(verwerfen).
+\end{algorithmus}
+
+\emph{Warum funktioniert das?} Sei $A$ das Ereignis \glqq annehmen\grqq. Da $U$
+gleichverteilt ist, gilt $P(A\mid Z=z)=f_X(z)/(cf_Z(z))$ und damit
+\[ P(Z\le x,\,A)=\int_{-\infty}^x\frac{f_X(z)}{c f_Z(z)}\,f_Z(z)\,dz=\frac{F_X(x)}{c},\qquad
+   P(A)=\frac1c. \]
+Division ergibt $P(Z\le x\mid A)=F_X(x)$: Die angenommenen Werte haben genau die gewünschte
+Verteilung. Die Annahmewahrscheinlichkeit ist $1/c$; im Mittel braucht man also $c$
+Versuche pro Stichprobe (die Zahl der Versuche ist geometrisch verteilt). Eine gute
+Vorschlagsdichte schmiegt sich eng an $f_X$ an, sodass $c$ nahe bei 1 bleibt.
+
+\begin{beispiel}[Dreiecksdichte durch Verwerfen]
+Nimm wieder $f_X(x)=2x$ aus Beispiel~\ref{bsp:dreieck}, die Vorschlagsdichte $f_Z=1$ auf
+$[0,1]$ und das kleinstmögliche Dach $c=\max f_X=2$. Der Annahmetest wird zu $u\le2z/2=z$.
+Die Hälfte aller Versuche wird angenommen; in Abbildung~\ref{fig:verwerfung}
+\wVerwAngenommen\ von \wVerwAnzahl\ Punkten. Hier wäre die Inversionsmethode $x=\sqrt u$
+besser, weil sie nichts verwirft; die Verwerfungsmethode lohnt sich, wenn keine Inverse
+verfügbar ist.
+\end{beispiel}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,width=0.6\linewidth,height=5.6cm,xlabel={$x$},ylabel={$f_X(x)$,\ $cf_Z(x)$},xmin=0,xmax=1,
+    ymin=0,ymax=2.5,legend style={at={(0.5,1.03)},anchor=south},legend columns=4]
+  \addplot[only marks,mark=*,mark size=0.9pt,akzent] table[x=x,y=y]{daten/sim_verw_ja.dat};
+  \addlegendentry{angenommen}
+  \addplot[only marks,mark=x,mark size=1.4pt,rot!70,line width=0.5pt] table[x=x,y=y]{daten/sim_verw_nein.dat};
+  \addlegendentry{verworfen}
+  \addplot[haupt,domain=0:1] {2*x};
+  \addlegendentry{$f_X$}
+  \addplot[black,dashed,domain=0:1] {2};
+  \addlegendentry{$cf_Z$}
+\end{axis}
+\end{tikzpicture}
+\caption{Verwerfungsmethode für $f_X(x)=2x$. Die Punkte $(z,\,c\,u)$ füllen das Rechteck
+gleichmäßig; die $x$-Werte der Punkte unter $f_X$ sind die Stichproben.}
+\label{fig:verwerfung}
+\end{figure}
+
+\paragraph{Beziehungen zwischen Verteilungen.} Oft ist eine bekannte Beziehung der
+einfachste Weg (Abschnitt~\ref{sec:summe} und Tabelle~\ref{tab:standardmodelle}). Für
+unabhängige $X_i$ gilt:
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Gegeben & Ergebnis\\\midrule
+$X_i\sim$ Bernoulli$(p)$ & $X_1+\dots+X_n\sim$ Binomial$(n,p)$\\
+$X_i\sim$ Exponential$(\lambda)$ & $X_1+\dots+X_n\sim$ Erlang$(n,\lambda)$\\
+$X\sim\N(0,1)$ & $\mu+\sigma X\sim\N(\mu,\sigma^2)$\\
+$X_i\sim\N(0,1)$ & $X_1^2+\dots+X_n^2\sim\chi^2_n$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Eine binomialverteilte Zufallszahl ist zum Beispiel einfach die Zahl der Erfolge in $n$
+simulierten Münzwürfen. Bibliotheken bieten fertige Generatoren für alle gängigen
+Verteilungen; die Verfahren dieses Kapitels erklären, was in ihnen geschieht, und helfen,
+wenn eine Verteilung nicht auf der Liste steht.
+
+\section{Monte-Carlo-Simulation}\index{monte-carlo-simulation@Monte-Carlo-Simulation}
+
+Wofür braucht man diese Stichproben? Viele Größen lassen sich als Erwartungswert
+schreiben, der sich aber kaum geschlossen berechnen lässt: ein hochdimensionales Integral, die Ausfallwahrscheinlichkeit eines
+komplexen Systems, die Bitfehlerrate eines Empfängers. Die
+\textbf{Monte-Carlo-Simulation}\index{monte-carlo-simulation@Monte-Carlo-Simulation} ersetzt die Rechnung durch ein Experiment, das am Rechner
+viele Male wiederholt wird:
+\begin{enumerate}[leftmargin=1.5em]
+\item \emph{Modellieren:} die unbekannte Größe als Erwartungswert $\mu=\E\big(g(X)\big)$ schreiben.
+\item \emph{Simulieren:} unabhängige Stichproben $x_1,\dots,x_N$ von $X$ erzeugen.
+\item \emph{Mitteln:} $\displaystyle\hat\mu_N=\frac1N\sum_{i=1}^Ng(x_i)$ schätzen.
+\end{enumerate}
+Nach dem Gesetz der großen Zahlen gilt $\hat\mu_N\to\mu$. Der Zentrale Grenzwertsatz sagt,
+wie schnell: $\hat\mu_N$ ist näherungsweise $\N(\mu,\sigma_g^2/N)$ mit
+$\sigma_g^2=\Var\big(g(X)\big)$. Der Fehler fällt also wie
+\[ \sigma_g/\sqrt N, \]
+und $\sigma_g$ lässt sich aus denselben Stichproben schätzen; das liefert ohne
+Zusatzaufwand ein Konfidenzintervall $\hat\mu_N\pm2\hat\sigma_g/\sqrt N$. Bemerkenswert: Die Rate $1/\sqrt N$
+hängt nicht von der Dimension von $X$ ab. Ein Gitter mit 10 Punkten pro Achse braucht in
+$d$ Dimensionen $10^d$ Auswertungen; Monte Carlo ist in einer Dimension langsam, in vielen
+aber oft das einzige praktikable Verfahren.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[buch,xmode=log,xlabel={Anzahl der Stichproben $N$},ylabel={$\hat I_N$},ymin=0.45,ymax=1.05,
+    xmin=1,xmax=10000,log basis x=10]
+  \addplot[gray,line width=0.6pt,forget plot] table[x=n,y=ob]{daten/sim_mc.dat};
+  \addplot[gray,line width=0.6pt,forget plot] table[x=n,y=un]{daten/sim_mc.dat};
+  \addplot[haupt,line width=0.8pt] table[x=n,y=m1]{daten/sim_mc.dat};
+  \addplot[akzent,line width=0.8pt] table[x=n,y=m2]{daten/sim_mc.dat};
+  \addplot[tuerkis,line width=0.8pt] table[x=n,y=m3]{daten/sim_mc.dat};
+  \addplot[black,dashed,line width=0.6pt,domain=1:10000] {0.746824};
+\end{axis}
+\end{tikzpicture}
+\caption{Monte-Carlo-Schätzung von $\int_0^1e^{-x^2}dx$ für drei Läufe. Die grauen Kurven
+sind $I\pm2\sigma_g/\sqrt N$, genau wie bei den Würfeln in Abbildung~\ref{fig:ggz}.}
+\label{fig:mc}
+\end{figure}
+
+\begin{beispiel}[Integrieren mit Zufallszahlen]
+Für $X\sim\mathcal U(a,b)$ ist $\E\big(g(X)\big)=\frac{1}{b-a}\int_a^bg(x)\,dx$; jedes
+bestimmte Integral ist also ein Erwartungswert. Für $I=\int_0^1e^{-x^2}\,dx=0.7468$ (keine
+Stammfunktion in geschlossener Form) zieht man $x_i\sim\mathcal U(0,1)$ und mittelt
+$e^{-x_i^2}$. Hier ist $\sigma_g=\wMcSigma$; mit $N=10\,000$ liefert ein Lauf
+$\hat I=\wMcSchaetz$ mit einer Unsicherheit von $\pm2\sigma_g/\sqrt N=\pm\wMcFehler$
+(Abbildung~\ref{fig:mc}). Für eine weitere Dezimalstelle bräuchte man 100-mal so viele Stichproben.
+\end{beispiel}
+
+\paragraph{Anwendungen.} Dieselben drei Schritte begegnen einem überall in der Technik: die
+Ausbeute einer Schaltung mit toleranzbehafteten Bauteilen (Bauteilwerte zufällig, Frage:
+Wie viele Schaltungen funktionieren?), die Bitfehlerrate einer Übertragung (Rauschen
+normalverteilt), die Zuverlässigkeit eines Systems (Lebensdauern exponential- oder
+Weibull-verteilt), Wartezeiten in einer Warteschlange (Zwischenankunftszeiten
+exponentialverteilt). In diesem Buch: der Vergleich von EKF und UKF mit der \glqq
+wahren\grqq{} Verteilung (Kapitel~\ref{kap:ukf}), das Partikelfilter, das eine ganze Dichte
+durch Stichproben darstellt und eine schlechte Vorschlagsdichte durch Gewichte korrigiert
+(\emph{Importance Sampling}), NEES-Tests, gemittelt über viele Läufe, die
+Monte-Carlo-Prädiktion im Reinforcement Learning, die einen Wert als Mittel beobachteter
+Returns schätzt, und MPPI, das zufällige Stellgrößenfolgen mittelt. Auch generative KI zieht
+Stichproben: Ein Bildgenerator startet von normalverteiltem Rauschen, und ein Sprachmodell
+zieht das nächste Wort aus einer diskreten Verteilung, genau mit der oben beschriebenen
+verallgemeinerten Inversen.
+
+% =====================================================================
+\chapter{Informationstheorie}\label{kap:information}\index{informationstheorie@Informationstheorie}
+% =====================================================================
+\begin{engersatz}
+
+Die bisherigen Kapitel haben Unsicherheit durch Verteilungen beschrieben. Die
+Informationstheorie fasst sie in einer einzigen Zahl zusammen und gibt damit Werkzeuge an
+die Hand für zwei Fragen, die im ganzen Buch wiederkehren: \emph{Wie unsicher ist eine Zufallsvariable?} Und \emph{wie weit
+liegt ein Modell von der Wirklichkeit entfernt?} Der Weg führt vom Informationsgehalt über
+die Entropie und die Kreuzentropie zur Kullback-Leibler-Divergenz. In diesem Kapitel ist
+$X$ diskret mit Wertebereich $R_X$, seine wahre PMF heißt $p$ statt $p_X$, und $q$
+bezeichnet ein Modell davon.
+
+\section{Informationsgehalt}\index{informationsgehalt@Informationsgehalt}
+
+Welche Beobachtung überrascht mehr: \glqq Sonne\grqq{} in einer Gegend, in der an 95\,\%
+der Tage die Sonne scheint, oder \glqq Regen\grqq? Sonne war zu erwarten und sagt kaum
+etwas Neues; Regen ist selten und deshalb informativ. Ein Maß $I(x)=h\big(p(x)\big)$ für
+die Information in der Beobachtung $X=x$ sollte drei Forderungen erfüllen:
+\begin{enumerate}[label=\alph*),leftmargin=1.5em]
+\item Ein sicheres Ereignis trägt keine Information: $h(1)=0$.
+\item Seltenere Ereignisse tragen mehr Information: $h$ ist fallend.
+\item Die Information unabhängiger Ereignisse addiert sich: $h(ab)=h(a)+h(b)$.
+\end{enumerate}
+Forderung c) sagt, dass $h$ Produkte in Summen verwandelt, die kennzeichnende Eigenschaft
+des Logarithmus. Man kann zeigen, dass jede monotone Lösung die Form $h(a)=k\log a$ hat; b)
+verlangt $k<0$, und a) gilt dann von selbst. Die Konstante lässt sich in die Basis des
+Logarithmus aufnehmen, also:
+
+\begin{definition}[Informationsgehalt]
+Der Informationsgehalt des Ereignisses $X=x$ ist $I(x)=-\log p(x)$.
+\end{definition}
+
+Mit $\log_2$ ist die Einheit das \textbf{Bit}\index{bit@Bit}, mit $\ln$ das
+\textbf{Nat}\index{nat@Nat}; $1\text{ Nat}=1/\ln2\approx1.443$ Bit. Ein Ereignis mit
+Wahrscheinlichkeit $2^{-k}$ trägt genau $k$ Bit; jede Halbierung der Wahrscheinlichkeit
+fügt ein Bit hinzu (Abbildung~\ref{fig:entropie}, links). Ein fairer Münzwurf liefert
+1 Bit, \glqq Sonne\grqq{} mit $p=0.95$ nur 0.074 Bit, \glqq Regen\grqq{} mit $p=0.05$
+4.32 Bit und ein Ereignis mit $p=0.01$ 6.64 Bit.
+
+\section{Entropie}\index{entropie@Entropie}
+
+Der Informationsgehalt bezieht sich auf einen Wert. Wie viel Information liefert eine
+Beobachtung von $X$ \emph{im Mittel}?
+
+\begin{definition}[Entropie]
+Die (Shannon-)Entropie von $X$ ist der erwartete Informationsgehalt
+\[ H(X)=\E\big(I(X)\big)=-\sum_{x\in R_X}p(x)\log p(x), \]
+mit der Konvention $0\log0=0$ (begründet durch $\lim_{u\to0}u\log u=0$).
+\end{definition}
+
+Für eine binäre Variable mit $p(1)=\theta$ ist
+$H=-\theta\log_2\theta-(1-\theta)\log_2(1-\theta)$ (Abbildung~\ref{fig:entropie}, rechts).
+Eine faire Münze hat $H=1$ Bit, das Maximum: Ihr Ergebnis ist völlig ungewiss. Das
+Wetterbeispiel hat nur $0.286$ Bit; Sonne ist fast sicher. Ein deterministisches $X$
+($\theta=0$ oder $1$) hat $H=0$. Allgemein gilt:
+
+\begin{satz}[Eigenschaften der Entropie]
+Für ein diskretes $X$ mit $M$ Werten gilt:
+\begin{enumerate}[leftmargin=1.5em]
+\item $H(X)\ge0$, und $H(X)=0$ genau dann, wenn $X$ deterministisch ist,
+\item $H(X)\le\log M$, mit Gleichheit genau für die Gleichverteilung,
+\item $H(X,Y)=H(X)+H(Y)$ für unabhängige $X$, $Y$,
+\item $H\big(g(X)\big)=H(X)$ für jedes bijektive $g$.
+\end{enumerate}
+\end{satz}
+
+Die Entropie ist also ein Maß für die \emph{Unsicherheit}: null, wenn der Wert bekannt ist,
+maximal, wenn alle Werte gleich wahrscheinlich sind. Eigenschaft 4 zeigt, dass sie nur von
+den Wahrscheinlichkeiten abhängt, nicht von den Werten: Umbenennen der Ergebnisse ändert sie
+nicht.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[halb,xlabel={$p(x)$},ylabel={$I(x)$ in Bit},xmin=0,xmax=1,ymin=0,ymax=7,
+    title={\small Informationsgehalt}]
+  \addplot[haupt,domain=0.008:1,samples=200] {-ln(x)/ln(2)};
+  \addplot[gray,densely dashed,line width=0.5pt] coordinates {(0.25,0)(0.25,2)(0,2)};
+  \addplot[gray,densely dashed,line width=0.5pt] coordinates {(0.5,0)(0.5,1)(0,1)};
+  \addplot[only marks,mark=*,mark size=1.8pt,akzent] coordinates {(0.95,0.074)(0.5,1)(0.05,4.322)(0.01,6.644)};
+  \node[font=\scriptsize,anchor=south] at (axis cs:0.92,0.15) {Sonne};
+  \node[font=\scriptsize,anchor=south west] at (axis cs:0.5,1.05) {Münze};
+  \node[font=\scriptsize,anchor=west] at (axis cs:0.07,4.3) {Regen};
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[halb,xlabel={$\theta=p(1)$},ylabel={$H(X)$ in Bit},xmin=0,xmax=1,ymin=0,ymax=1.15,
+    title={\small Entropie einer binären Variable}]
+  \addplot[haupt,domain=0.001:0.999,samples=200] {-x*ln(x)/ln(2)-(1-x)*ln(1-x)/ln(2)};
+  \addplot[only marks,mark=*,mark size=1.8pt,akzent] coordinates {(0.5,1)(0.9,0.469)(0.95,0.286)};
+  \node[font=\scriptsize,anchor=south] at (axis cs:0.5,1.02) {faire Münze};
+  \node[font=\scriptsize,anchor=east] at (axis cs:0.88,0.48) {unfaire Münze};
+  \node[font=\scriptsize,anchor=east] at (axis cs:0.93,0.25) {Wetter};
+\end{axis}
+\end{tikzpicture}
+\caption{Links: Seltene Ereignisse tragen viel Information; eine Halbierung der
+Wahrscheinlichkeit fügt ein Bit hinzu (gestrichelt). Rechts: Die Entropie ist maximal bei
+gleich wahrscheinlichen und null bei sicheren Ergebnissen.}
+\label{fig:entropie}
+\end{figure}
+
+\paragraph{Entropie als Länge einer Beschreibung.} Die Entropie hat auch eine
+anschauliche Bedeutung: Sie ist die kleinste mittlere Anzahl von Ja/Nein-Fragen, also von Bits
+in einem Code, die man braucht, um den Wert von $X$ mitzuteilen. Für vier Symbole mit den
+Wahrscheinlichkeiten $\frac12,\frac14,\frac18,\frac18$ ist
+$H=\frac12\cdot1+\frac14\cdot2+2\cdot\frac18\cdot3=1.75$ Bit. Der Code \texttt{0},
+\texttt{10}, \texttt{110}, \texttt{111} erreicht genau das: Häufige Symbole bekommen kurze
+Codewörter, seltene lange der Länge $-\log_2p(x)$. Ein fester Code mit 2 Bit pro Symbol
+verschwendete 0.25 Bit pro Symbol.
+
+\section{Kreuzentropie}\index{kreuzentropie@Kreuzentropie}
+
+Bisher war $p$ bekannt. In der Praxis ist es das nicht, und man arbeitet mit einem Modell
+$q$. Wie gut ist es?
+
+\begin{beispiel}[Zwei Modelle]\label{bsp:zweimodelle}
+Ein binäres $X$ hat die wahre PMF $p(0)=0.2$, $p(1)=0.8$. Modell $q_1$ nimmt $(0.5,\,0.5)$
+an, Modell $q_2$ nimmt $(0.1,\,0.9)$ an. Intuitiv ist $q_2$ besser. Die Entropie kann das
+nicht entscheiden:
+\begin{align*}
+H(p)&=-0.2\log_20.2-0.8\log_20.8=0.464+0.258=0.722\text{ Bit},\\
+H(q_1)&=-0.5\log_20.5-0.5\log_20.5=0.5+0.5=1\text{ Bit},\\
+H(q_2)&=-0.1\log_20.1-0.9\log_20.9=0.332+0.137=0.469\text{ Bit}.
+\end{align*}
+$H(p)$ hängt nicht vom Modell ab, und $H(q_1)$ und
+$H(q_2)$ beschreiben nur die Modelle selbst. Gebraucht wird eine Größe, die $p$
+und $q$ zugleich enthält.
+\end{beispiel}
+
+Die Daten treten gemäß $p$ auf, werden aber mit dem Modell \emph{bewertet}, also jeder Wert
+mit dem Informationsgehalt $-\log q(x)$, den das Modell ihm zuschreibt:
+
+\begin{definition}[Kreuzentropie]
+Die Kreuzentropie des Modells $q$ bezüglich der wahren PMF $p$ ist
+\[ H(p,q)=\E_{X\sim p}\big(-\log q(X)\big)=-\sum_{x\in R_X}p(x)\log q(x). \]
+\end{definition}
+
+Im Beispiel ist $H(p,q_1)=-0.2\log_20.5-0.8\log_20.5=1$ Bit und
+$H(p,q_2)=-0.2\log_20.1-0.8\log_20.9=0.786$ Bit. Das Modell $q_2$ hat die kleinere
+Kreuzentropie und ist besser. Variiert man das Modell $q(1)=a$, wird die Kreuzentropie für
+$a=0.8$ minimal, also für $q=p$, und ist dort gleich $H(p)$ (Abbildung~\ref{fig:kl},
+links). Allgemein gilt:
+\begin{itemize}
+\item $H(p,q)\ge H(p)$, mit Gleichheit genau für $q=p$: Kein Modell beschreibt die Daten
+  besser als die Wahrheit.
+\item $H(p,q)=\infty$, falls $q(x)=0$ für einen Wert mit $p(x)>0$: Ein Modell darf nie
+  Mögliches für unmöglich erklären.
+\item Im Allgemeinen ist $H(p,q)\neq H(q,p)$.
+\end{itemize}
+
+\paragraph{Kreuzentropie als Verlustfunktion.} Ist $p$ unbekannt, liegen aber Daten
+$x_1,\dots,x_N$ vor, wird der Erwartungswert über $p$ zum Mittelwert über die Daten:
+\[ H(p,q_\theta)\approx-\frac1N\sum_{i=1}^N\log q_\theta(x_i). \]
+Dies über die Parameter $\theta$ eines Modells zu minimieren ist genau die
+\emph{Maximum-Likelihood-Schätzung}: Die rechte Seite ist die negative
+Log-Likelihood geteilt durch $N$. Deshalb trainiert man Klassifikatoren, etwa neuronale
+Netze mit Softmax-Ausgang (Kapitel~\ref{kap:nn}), mit dem Kreuzentropie-Verlust
+$-\log q_\theta(y_i\mid x_i)$ der richtigen Klasse, und Sprachmodelle mit der Kreuzentropie
+des nächsten Wortes.
+
+\section{Kullback-Leibler-Divergenz}\index{kullback-leibler-divergenz@Kullback-Leibler-Divergenz}
+
+Die Lücke zwischen Kreuzentropie und Entropie ist die zusätzliche Information, die das
+Modell kostet:
+\[ H(p,q)-H(p)=-\sum_xp(x)\log q(x)+\sum_xp(x)\log p(x)=\sum_xp(x)\log\frac{p(x)}{q(x)}. \]
+
+\begin{definition}[Kullback-Leibler-Divergenz]
+Die KL-Divergenz (relative Entropie) von $q$ bezüglich $p$ ist
+\[ D_{\mathrm{KL}}(p\,\Vert\,q)=\E_{X\sim p}\Big(\log\frac{p(X)}{q(X)}\Big)=\sum_{x\in R_X}p(x)\log\frac{p(x)}{q(x)}. \]
+\end{definition}
+
+Damit gilt die Zerlegung
+\[ \underbrace{H(p,q)}_{\text{Beschreibung mit }q}=\underbrace{H(p)}_{\text{Unsicherheit der Daten}}
+   +\underbrace{D_{\mathrm{KL}}(p\,\Vert\,q)}_{\text{Modellfehler}}. \]
+Den ersten Term kann kein Modell verkleinern; ein besseres Modell verkleinert nur den
+zweiten. Für die beiden Modelle aus Beispiel~\ref{bsp:zweimodelle} ist
+$D_{\mathrm{KL}}(p\Vert q_1)=0.278$ Bit und $D_{\mathrm{KL}}(p\Vert q_2)=0.064$ Bit.
+
+\begin{satz}[Gibbs-Ungleichung]
+$D_{\mathrm{KL}}(p\,\Vert\,q)\ge0$, mit Gleichheit genau für $p=q$.
+\end{satz}
+\emph{Begründung:} Mit $\ln y\le y-1$ (Gleichheit nur bei $y=1$) gilt
+\[ -D_{\mathrm{KL}}(p\Vert q)=\sum_xp(x)\ln\frac{q(x)}{p(x)}\le\sum_xp(x)\Big(\frac{q(x)}{p(x)}-1\Big)
+   =\sum_xq(x)-1\le0. \]
+Das beweist auch $H(p,q)\ge H(p)$ und, mit gleichverteiltem $q$, $H(p)\le\log M$.
+
+Die KL-Divergenz misst, wie weit $q$ von $p$ entfernt ist, ist aber \emph{kein Abstand}:
+Sie ist nicht symmetrisch. Im Beispiel ist $D_{\mathrm{KL}}(q_2\Vert p)=0.053$ Bit $\neq0.064$
+Bit. Die Reihenfolge zählt: $D_{\mathrm{KL}}(p\Vert q)$ gewichtet die Abweichungen mit dem
+wahren $p$ und ist besonders groß, wo $p$ groß, $q$ aber klein ist.
+
+\paragraph{Stetige Zufallsvariablen.} Für Dichten werden Summen zu Integralen. Die
+\textbf{differentielle Entropie}\index{differentielle entropie@Differentielle Entropie}
+$H(f)=-\int f(x)\log f(x)\,dx$ ist kein absolutes Informationsmaß mehr (sie kann negativ
+werden und ändert sich mit der Einheit), Kreuzentropie und KL-Divergenz behalten aber ihre
+Bedeutung, und $D_{\mathrm{KL}}\ge0$ gilt weiterhin.
+
+\begin{beispiel}[Lebensdauermodell]
+Die Lebensdauer eines Bauteils ist exponentialverteilt mit Rate $\lambda$, wahre mittlere
+Lebensdauer $1/\lambda=5$ Jahre. Die differentielle Entropie ist
+$H(f)=\log_2(e/\lambda)=3.765$ Bit. Ein Modell mit Rate $\mu$ hat
+\[ H(f,g)=-\log_2\mu+\frac{\mu}{\lambda}\log_2e,\qquad
+   D_{\mathrm{KL}}(f\Vert g)=\frac{r-1-\ln r}{\ln2}\text{ Bit},\quad r=\frac\mu\lambda. \]
+Die KL-Divergenz hängt nur vom Verhältnis $r$ ab, also vom relativen Fehler des Modells
+(Abbildung~\ref{fig:kl}, rechts). Ein Modell mit 2.5 Jahren ($r=2$) kostet 0.443 Bit,
+eines mit 10 Jahren ($r=0.5$) nur 0.279 Bit, obwohl beide um den Faktor 2 danebenliegen:
+Die Lebensdauer zu unterschätzen wird stärker bestraft als sie zu überschätzen.
+\end{beispiel}
+
+Für zwei Normalverteilungen gibt es die KL-Divergenz in geschlossener Form:
+\[ D_{\mathrm{KL}}\big(\N(\mu_1,\sigma_1^2)\,\Vert\,\N(\mu_2,\sigma_2^2)\big)
+   =\ln\frac{\sigma_2}{\sigma_1}+\frac{\sigma_1^2+(\mu_1-\mu_2)^2}{2\sigma_2^2}-\frac12\ \text{Nat}. \]
+Bei gleichen Varianzen bleibt nur der quadrierte Abstand der Mittelwerte, gemessen in
+Einheiten von $\sigma$. Das macht gaußsche Policies im Reinforcement Learning leicht
+vergleichbar.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[halb,xlabel={Modellparameter $a=q(1)$},ylabel={Bit},xmin=0.3,xmax=1,ymin=0,ymax=1.6,
+    title={\small Beispiel~\ref{bsp:zweimodelle}},legend style={at={(0.5,0.97)},anchor=north}]
+  \addplot[fill=haupt!12,draw=none,forget plot] coordinates {(0.3,0)(0.3,0.7219)(1,0.7219)(1,0)} \closedcycle;
+  \addplot[haupt,domain=0.3:0.995,samples=150] {-0.2*ln(1-x)/ln(2)-0.8*ln(x)/ln(2)};
+  \addlegendentry{$H(p,q)$}
+  \addplot[black,dashed,line width=0.6pt,domain=0.3:1] {0.7219};
+  \addlegendentry{$H(p)$}
+  \addplot[only marks,mark=*,mark size=1.8pt,akzent,forget plot] coordinates {(0.5,1)(0.9,0.786)(0.8,0.7219)};
+  \draw[{Stealth[length=1.6mm]}-{Stealth[length=1.6mm]},akzent!80!black,line width=0.7pt] (axis cs:0.5,0.7219) -- (axis cs:0.5,1);
+  \node[font=\scriptsize,anchor=east,akzent!80!black] at (axis cs:0.49,0.86) {$D_{\mathrm{KL}}(p\Vert q_1)$};
+  \node[font=\scriptsize,anchor=south] at (axis cs:0.9,0.80) {$q_2$};
+  \node[font=\scriptsize,anchor=north] at (axis cs:0.8,0.70) {$q=p$};
+  \node[font=\scriptsize] at (axis cs:0.65,0.35) {Unsicherheit der Daten};
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[halb,xlabel={$r=\mu/\lambda$},ylabel={$D_{\mathrm{KL}}(f\Vert g)$ in Bit},xmin=0,xmax=3,ymin=0,ymax=1.6,
+    title={\small Lebensdauermodell}]
+  \addplot[haupt,domain=0.08:3,samples=150] {(x-1-ln(x))/ln(2)};
+  \addplot[only marks,mark=*,mark size=1.8pt,akzent] coordinates {(0.5,0.2787)(2,0.4427)(1,0)};
+  \node[font=\scriptsize,anchor=south west] at (axis cs:0.5,0.32) {10 Jahre};
+  \node[font=\scriptsize,anchor=north west] at (axis cs:2,0.42) {2.5 Jahre};
+  \node[font=\scriptsize,anchor=south] at (axis cs:1,0.04) {wahr};
+\end{axis}
+\end{tikzpicture}
+\caption{Links: Die Kreuzentropie ist nie kleiner als die Entropie (graue Fläche); die
+Lücke ist die KL-Divergenz und verschwindet nur für $q=p$. Rechts: Die KL-Divergenz des
+exponentiellen Lebensdauermodells ist im relativen Fehler $r$ unsymmetrisch.}
+\label{fig:kl}
+\end{figure}
+
+\begin{herleitung}{KL-Divergenz zweier Normalverteilungen}
+Der Logarithmus des Dichtequotienten ist
+\[ \ln\frac{f_1(x)}{f_2(x)}=\ln\frac{\sigma_2}{\sigma_1}-\frac{(x-\mu_1)^2}{2\sigma_1^2}+\frac{(x-\mu_2)^2}{2\sigma_2^2}. \]
+Gemittelt wird mit $X\sim\N(\mu_1,\sigma_1^2)$. Der zweite Term ergibt $-\frac12$, weil $\E((X-\mu_1)^2)=\sigma_1^2$. Für den
+dritten schreibt man $X-\mu_2=(X-\mu_1)+(\mu_1-\mu_2)$; der gemischte Term fällt weg, und es ist
+$\E((X-\mu_2)^2)=\sigma_1^2+(\mu_1-\mu_2)^2$. Zusammen ist das die angegebene Formel.
+\end{herleitung}
+
+\paragraph{Wo diese Größen wieder auftauchen.} Entropie und KL-Divergenz sind die Sprache
+vieler Verfahren in späteren Teilen: TRPO und PPO begrenzen die KL-Divergenz zwischen alter
+und neuer Policy, GRPO hält die Policy mit einem KL-Term nahe an einer Referenz
+(Kapitel~\ref{kap:fortgeschritten}), SAC belohnt eine hohe Entropie der Policy, damit sie
+weiter exploriert (Abschnitt~\ref{sec:sac}), KLD-Resampling wählt die Partikelzahl so, dass
+der KL-Fehler der Partikeldarstellung klein bleibt (Abschnitt~\ref{sec:resampling}), und die
+Kreuzentropie ist der Standardverlust für Klassifikation.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Größe & Definition & Frage\\\midrule
+Informationsgehalt & $I(x)=-\log p(x)$ & Wie überraschend ist $x$?\\
+Entropie & $H(p)=\E_p\big(I(X)\big)$ & Wie unsicher sind die Daten?\\
+Kreuzentropie & $H(p,q)=-\E_p\big(\log q(X)\big)$ & Wie gut beschreibt $q$ die Daten?\\
+KL-Divergenz & $D_{\mathrm{KL}}(p\Vert q)=H(p,q)-H(p)$ & Wie groß ist der Modellfehler?\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Die Entropie misst Unsicherheit, kann aber kein Modell bewerten. Dazu braucht man die
+Kreuzentropie, die in die nicht reduzierbare Unsicherheit $H(p)$ und den Modellfehler
+$D_{\mathrm{KL}}(p\Vert q)\ge0$ zerfällt. Die Kreuzentropie auf Daten zu minimieren ist
+Maximum Likelihood.
+\end{engersatz}
